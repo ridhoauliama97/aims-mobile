@@ -1,6 +1,6 @@
 # AIMS Mobile — Audit Internal v1
 
-- Status: menunggu persetujuan
+- Status: disetujui (2026-12-10)
 - Tanggal: 2026-12-10
 - Repo: `git@github.com:ridhoauliama97/aims-mobile.git`
 - Backend: `Z:\aims\aims` (NestJS + Fastify + Prisma)
@@ -185,6 +185,8 @@ Satu perubahan kecil di `apps/api`:
 - Test: plan milik auditor lain tidak muncul saat `mine=true`; lead auditor dan anggota tim muncul; tanpa `mine` perilaku lama tidak berubah.
 - Tanpa migration. Butuh deploy ulang API sebelum app dipakai.
 - Filter status tidak ditambahkan; tab difilter di client.
+
+**Keputusan scope (disetujui):** opsi (a) — akses auditor diatur lewat provisioning, bukan perubahan aturan backend. `mine=true` tetap digabung dengan `scopeUnitFilter`. Tidak ada perubahan backend di luar filter `mine`.
 
 **Prasyarat operasional (wajib dicek sebelum uji lapangan):**
 
