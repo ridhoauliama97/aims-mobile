@@ -6,6 +6,7 @@ import '../api/audit_api.dart';
 import '../cache/audit_cache.dart';
 import '../media/media_storage.dart';
 import '../models/audit_execution.dart';
+import '../models/finding.dart';
 import 'outbox_operation.dart';
 import 'outbox_queue.dart';
 
@@ -64,9 +65,14 @@ class SyncEngine {
               operation.payload['response'] as String,
               operation.payload['remarks'] as String?,
             );
-            final execution = await cache.loadExecution(operation.executionId);
-            if (execution != null) {
-              await cache.saveExecution(execution.withResponse(operation.entityId, response));
+            if (response.findingId != null) {
+              final fresh = await executionApi.execution(operation.executionId);
+              await cache.saveExecution(fresh);
+            } else {
+              final execution = await cache.loadExecution(operation.executionId);
+              if (execution != null) {
+                await cache.saveExecution(execution.withResponse(operation.entityId, response));
+              }
             }
             changed.add(operation.executionId);
           case OutboxKind.evidence:
@@ -112,13 +118,25 @@ class SyncEngine {
             await media.delete(path);
             changed.add(operation.executionId);
           case OutboxKind.finding:
-            await queue.markFailed(operation.id, 'Temuan belum didukung di versi ini.');
-            return SyncOutcome(
-              status: SyncStatus.failed,
-              operation: operation,
-              failure: const AppFailure(message: 'Temuan belum didukung di versi ini.'),
-              changedExecutionIds: changed,
+            final finding = await executionApi.raiseFinding(
+              operation.entityId,
+              FindingDraft.fromJson(operation.payload),
             );
+            final execution = await cache.loadExecution(operation.executionId);
+            if (execution != null) {
+              await cache.saveExecution(
+                execution.withFinding(
+                  operation.entityId,
+                  AuditFindingRef(
+                    id: finding.id,
+                    findingNo: finding.findingNo,
+                    status: finding.status,
+                    title: finding.title,
+                  ),
+                ),
+              );
+            }
+            changed.add(operation.executionId);
         }
         await queue.remove(operation.id);
       } on DioException catch (error) {
@@ -146,6 +164,18 @@ class SyncEngine {
             operation: operation,
             failure: failure,
           );
+        }
+        if (operation.kind == OutboxKind.finding &&
+            failure.statusCode == 409 &&
+            failure.message.toLowerCase().contains('already has a finding')) {
+          final fresh = await executionApi.execution(operation.executionId);
+          final matches = fresh.items.where((item) => item.id == operation.entityId);
+          if (matches.isNotEmpty && matches.first.finding != null) {
+            await cache.saveExecution(fresh);
+            changed.add(operation.executionId);
+            await queue.remove(operation.id);
+            continue;
+          }
         }
         await queue.markFailed(operation.id, failure.message);
         return SyncOutcome(

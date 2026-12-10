@@ -7,6 +7,7 @@ import '../models/attachment.dart';
 import '../models/audit_execution.dart';
 import '../models/audit_plan.dart';
 import '../models/checklist_template.dart';
+import '../models/finding.dart';
 import '../models/page_result.dart';
 
 abstract interface class AuditPlanApi {
@@ -89,6 +90,8 @@ abstract interface class AuditExecutionApi {
   Future<AuditExecution> execution(String executionId);
 
   Future<AuditResponse> respond(String itemId, String response, String? remarks);
+
+  Future<Finding> raiseFinding(String itemId, FindingDraft draft);
 }
 
 class HttpAuditExecutionApi implements AuditExecutionApi {
@@ -109,6 +112,15 @@ class HttpAuditExecutionApi implements AuditExecutionApi {
       data: {'response': response, 'remarks': remarks},
     );
     return AuditResponse.fromJson(result.data!);
+  }
+
+  @override
+  Future<Finding> raiseFinding(String itemId, FindingDraft draft) async {
+    final result = await _dio.post<Map<String, dynamic>>(
+      '/audit-execution-items/$itemId/finding',
+      data: draft.toJson(),
+    );
+    return Finding.fromJson(result.data!);
   }
 }
 

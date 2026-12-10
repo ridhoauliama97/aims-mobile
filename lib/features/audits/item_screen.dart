@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
 import '../../core/widgets/async_view.dart';
+import '../../data/models/audit_execution.dart';
 import '../../data/outbox/sync_engine.dart';
 import '../sync/sync_banner.dart';
 import '../sync/sync_controller.dart';
+import 'finding_form_screen.dart';
 import 'item_controller.dart';
 import 'widgets/evidence_strip.dart';
 import 'widgets/response_selector.dart';
@@ -65,12 +67,31 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
     );
   }
 
+  Future<void> _openFindingForm(AuditExecutionItem item) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (context) => FindingFormScreen(
+          executionId: widget.executionId,
+          itemId: item.id,
+        ),
+      ),
+    );
+    if (saved == true && context.mounted) {
+      ref.invalidate(itemControllerProvider(_key));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<AsyncValue<ItemState>>(itemControllerProvider(_key), (previous, next) {
       final text = next.value?.draftRemarks ?? '';
       if (!_focus.hasFocus && _remarks.text != text) {
         _remarks.text = text;
+      }
+    });
+    ref.listen<SyncState>(syncControllerProvider, (previous, next) {
+      if (previous?.lastStatus != SyncStatus.done && next.lastStatus == SyncStatus.done) {
+        ref.invalidate(itemControllerProvider(_key));
       }
     });
     final value = ref.watch(itemControllerProvider(_key));
@@ -94,6 +115,8 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
               builder: (state) {
                 final item = state.item;
                 final pending = sync.pendingItemIds.contains(item.id);
+                final pendingRespond = sync.pendingRespondItemIds.contains(item.id);
+                final pendingFinding = sync.pendingFindingItemIds.contains(item.id);
                 final failed = pending && sync.lastStatus == SyncStatus.failed;
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
@@ -171,6 +194,48 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                       itemId: item.id,
                       enabled: item.response != null,
                     ),
+                    const SizedBox(height: 20),
+                    if (item.finding != null)
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AimsColors.pending.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: AimsColors.pending.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.flag_outlined, size: 18, color: AimsColors.pending),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Temuan ${item.finding!.findingNo ?? ''} · ${item.finding!.status}',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AimsColors.ink,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else if (item.response?.response == 'non_comply')
+                      OutlinedButton.icon(
+                        onPressed: pendingRespond || pendingFinding
+                            ? null
+                            : () => _openFindingForm(item),
+                        icon: const Icon(Icons.flag_outlined, size: 18),
+                        label: Text(
+                          pendingRespond
+                              ? 'Sinkronkan jawaban dulu'
+                              : pendingFinding
+                              ? 'Temuan menunggu sinkron'
+                              : 'Buat Temuan',
+                        ),
+                      ),
                     if (state.error != null) ...[
                       const SizedBox(height: 12),
                       Text(

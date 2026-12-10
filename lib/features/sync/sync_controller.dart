@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/data_providers.dart';
 import '../../core/http/app_failure.dart';
+import '../../data/outbox/outbox_operation.dart';
 import '../../data/outbox/outbox_queue.dart';
 import '../../data/outbox/sync_engine.dart';
 import '../audits/checklist_controller.dart';
@@ -14,6 +15,8 @@ class SyncState {
     this.syncing = false,
     this.pending = 0,
     this.pendingItemIds = const {},
+    this.pendingRespondItemIds = const {},
+    this.pendingFindingItemIds = const {},
     this.lastStatus = SyncStatus.idle,
     this.failure,
   });
@@ -21,6 +24,8 @@ class SyncState {
   final bool syncing;
   final int pending;
   final Set<String> pendingItemIds;
+  final Set<String> pendingRespondItemIds;
+  final Set<String> pendingFindingItemIds;
   final SyncStatus lastStatus;
   final AppFailure? failure;
 
@@ -28,6 +33,8 @@ class SyncState {
     bool? syncing,
     int? pending,
     Set<String>? pendingItemIds,
+    Set<String>? pendingRespondItemIds,
+    Set<String>? pendingFindingItemIds,
     SyncStatus? lastStatus,
     AppFailure? failure,
     bool clearFailure = false,
@@ -36,6 +43,8 @@ class SyncState {
       syncing: syncing ?? this.syncing,
       pending: pending ?? this.pending,
       pendingItemIds: pendingItemIds ?? this.pendingItemIds,
+      pendingRespondItemIds: pendingRespondItemIds ?? this.pendingRespondItemIds,
+      pendingFindingItemIds: pendingFindingItemIds ?? this.pendingFindingItemIds,
       lastStatus: lastStatus ?? this.lastStatus,
       failure: clearFailure ? null : (failure ?? this.failure),
     );
@@ -83,7 +92,9 @@ class SyncController extends Notifier<SyncState> {
     state = SyncState(
       syncing: false,
       pending: queue.pendingCount,
-      pendingItemIds: _itemIds(queue),
+      pendingItemIds: _itemIds(queue, null),
+      pendingRespondItemIds: _itemIds(queue, OutboxKind.respond),
+      pendingFindingItemIds: _itemIds(queue, OutboxKind.finding),
       lastStatus: outcome.status,
       failure: outcome.failure,
     );
@@ -105,12 +116,16 @@ class SyncController extends Notifier<SyncState> {
     }
     state = state.copyWith(
       pending: queue.pendingCount,
-      pendingItemIds: _itemIds(queue),
+      pendingItemIds: _itemIds(queue, null),
+      pendingRespondItemIds: _itemIds(queue, OutboxKind.respond),
+      pendingFindingItemIds: _itemIds(queue, OutboxKind.finding),
     );
   }
 
-  Set<String> _itemIds(OutboxQueue queue) =>
-      queue.operations.map((operation) => operation.entityId).toSet();
+  Set<String> _itemIds(OutboxQueue queue, OutboxKind? kind) => queue.operations
+      .where((operation) => kind == null || operation.kind == kind)
+      .map((operation) => operation.entityId)
+      .toSet();
 }
 
 final syncControllerProvider = NotifierProvider<SyncController, SyncState>(

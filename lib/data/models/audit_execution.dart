@@ -156,6 +156,7 @@ class AuditResponse {
     required this.response,
     required this.remarks,
     required this.respondedAt,
+    this.findingId,
   });
 
   factory AuditResponse.fromJson(Map<String, dynamic> json) {
@@ -164,6 +165,7 @@ class AuditResponse {
       response: json['response'] as String? ?? '',
       remarks: json['remarks'] as String?,
       respondedAt: json['responded_at'] as String?,
+      findingId: json['finding_id'] as String?,
     );
   }
 
@@ -171,6 +173,7 @@ class AuditResponse {
   final String response;
   final String? remarks;
   final String? respondedAt;
+  final String? findingId;
 
   AuditResponse copyWith({
     String? response,
@@ -183,6 +186,7 @@ class AuditResponse {
       response: response ?? this.response,
       remarks: clearRemarks ? null : (remarks ?? this.remarks),
       respondedAt: respondedAt ?? this.respondedAt,
+      findingId: findingId,
     );
   }
 
@@ -191,6 +195,7 @@ class AuditResponse {
     'response': response,
     'remarks': remarks,
     'responded_at': respondedAt,
+    'finding_id': findingId,
   };
 }
 
@@ -222,6 +227,20 @@ class AuditFindingRef {
     'status': status,
     'title': title,
   };
+}
+
+extension AuditExecutionFinding on AuditExecution {
+  AuditExecution withFinding(String itemId, AuditFindingRef finding) {
+    return AuditExecution(
+      id: id,
+      executionNo: executionNo,
+      status: status,
+      plan: plan,
+      items: items
+          .map((item) => item.id == itemId ? item.copyWith(finding: finding) : item)
+          .toList(growable: false),
+    );
+  }
 }
 
 extension AuditExecutionEvidence on AuditExecution {

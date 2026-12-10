@@ -9,6 +9,7 @@ import 'package:aims_mobile/data/models/attachment.dart';
 import 'package:aims_mobile/data/models/audit_execution.dart';
 import 'package:aims_mobile/data/models/audit_plan.dart';
 import 'package:aims_mobile/data/models/checklist_template.dart';
+import 'package:aims_mobile/data/models/finding.dart';
 import 'package:aims_mobile/data/models/page_result.dart';
 import 'package:aims_mobile/features/sync/sync_controller.dart';
 import 'package:dio/dio.dart';
@@ -182,6 +183,20 @@ class FakeAuditExecutionApi implements AuditExecutionApi {
           remarks: remarks,
           respondedAt: null,
         );
+  }
+
+  Finding? findingResult;
+  Object? findingError;
+  int findingCalls = 0;
+
+  @override
+  Future<Finding> raiseFinding(String itemId, FindingDraft draft) async {
+    findingCalls += 1;
+    if (findingError != null) {
+      throw findingError!;
+    }
+    return findingResult ??
+        const Finding(id: 'f1', findingNo: 'F-1', status: 'open', title: 'Temuan');
   }
 }
 
