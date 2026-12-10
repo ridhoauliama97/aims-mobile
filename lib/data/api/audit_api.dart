@@ -23,6 +23,8 @@ abstract interface class AuditPlanApi {
     String? auditeeUnitId,
     String? comment,
   });
+
+  Future<AuditPlanDetail> submitAudit(String planId, {String? comment});
 }
 
 class HttpAuditPlanApi implements AuditPlanApi {
@@ -79,6 +81,17 @@ class HttpAuditPlanApi implements AuditPlanApi {
       data: {
         'audit_checklist_template_version_id': versionId,
         'auditee_organization_unit_id': auditeeUnitId,
+        if (comment != null && comment.trim().isNotEmpty) 'comment': comment.trim(),
+      },
+    );
+    return detail(planId);
+  }
+
+  @override
+  Future<AuditPlanDetail> submitAudit(String planId, {String? comment}) async {
+    await _dio.post<void>(
+      '/audit-plans/$planId/transitions/submit',
+      data: {
         if (comment != null && comment.trim().isNotEmpty) 'comment': comment.trim(),
       },
     );

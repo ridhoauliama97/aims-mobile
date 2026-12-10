@@ -7,6 +7,7 @@ import '../features/audits/audit_list_screen.dart';
 import '../features/audits/checklist_screen.dart';
 import '../features/audits/item_screen.dart';
 import '../features/auth/login_screen.dart';
+import '../features/profile/profile_screen.dart';
 import '../features/session/session_controller.dart';
 import '../features/splash/splash_screen.dart';
 
@@ -57,19 +58,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           itemId: state.pathParameters['itemId']!,
         ),
       ),
-      GoRoute(path: '/profile', builder: (context, state) => const _ProfilePlaceholder()),
+      GoRoute(path: '/profile', builder: (context, state) => const ProfileScreen()),
     ],
   );
 });
-
-class _ProfilePlaceholder extends StatelessWidget {
-  const _ProfilePlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Profil')),
-      body: const Center(child: Text('Profil')),
-    );
-  }
-}

@@ -60,4 +60,10 @@ class AuditPlanRepository {
     await _cache.savePlan(plan);
     return plan;
   }
+
+  Future<AuditPlanDetail> submit(String planId, {String? comment}) async {
+    final plan = await _api.submitAudit(planId, comment: comment);
+    await _cache.savePlan(plan);
+    return plan;
+  }
 }

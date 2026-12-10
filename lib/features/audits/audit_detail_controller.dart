@@ -11,15 +11,22 @@ class AuditDetailState {
     this.starting = false,
     this.startError,
     this.refreshError,
+    this.submitting = false,
+    this.submitError,
   });
 
   final AuditPlanDetail plan;
   final bool starting;
   final AppFailure? startError;
   final AppFailure? refreshError;
+  final bool submitting;
+  final AppFailure? submitError;
 
   bool get canStart =>
       plan.execution == null && plan.actions.any((action) => action.actionCode == 'start');
+
+  bool get canSubmit =>
+      plan.execution != null && plan.actions.any((action) => action.actionCode == 'submit');
 
   AuditDetailState copyWith({
     AuditPlanDetail? plan,
@@ -28,12 +35,17 @@ class AuditDetailState {
     AppFailure? refreshError,
     bool clearStartError = false,
     bool clearRefreshError = false,
+    bool? submitting,
+    AppFailure? submitError,
+    bool clearSubmitError = false,
   }) {
     return AuditDetailState(
       plan: plan ?? this.plan,
       starting: starting ?? this.starting,
       startError: clearStartError ? null : (startError ?? this.startError),
       refreshError: clearRefreshError ? null : (refreshError ?? this.refreshError),
+      submitting: submitting ?? this.submitting,
+      submitError: clearSubmitError ? null : (submitError ?? this.submitError),
     );
   }
 }
@@ -95,6 +107,23 @@ class AuditDetailController extends AsyncNotifier<AuditDetailState> {
     } on AppFailure catch (failure) {
       state = AsyncData(current.copyWith(starting: false, startError: failure));
       return null;
+    }
+  }
+
+  Future<bool> submit({String? comment}) async {
+    final current = state.value;
+    final repository = ref.read(auditPlanRepositoryProvider);
+    if (current == null || repository == null) {
+      return false;
+    }
+    state = AsyncData(current.copyWith(submitting: true, clearSubmitError: true));
+    try {
+      final plan = await repository.submit(planId, comment: comment);
+      state = AsyncData(AuditDetailState(plan: plan));
+      return true;
+    } on AppFailure catch (failure) {
+      state = AsyncData(current.copyWith(submitting: false, submitError: failure));
+      return false;
     }
   }
 }

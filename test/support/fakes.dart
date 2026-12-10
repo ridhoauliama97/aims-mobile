@@ -109,8 +109,11 @@ class FakeAuditPlanApi implements AuditPlanApi {
   List<ChecklistTemplate> templates = const [];
   Object? error;
   Object? startError;
+  AuditPlanDetail? submitResult;
+  Object? submitError;
   int calls = 0;
   int startCalls = 0;
+  int submitCalls = 0;
 
   @override
   Future<PageResult<AuditPlanSummary>> listMyPlans({int page = 1, int pageSize = 50}) async {
@@ -147,6 +150,15 @@ class FakeAuditPlanApi implements AuditPlanApi {
       throw startError!;
     }
     return startResult ?? detailResult!;
+  }
+
+  @override
+  Future<AuditPlanDetail> submitAudit(String planId, {String? comment}) async {
+    submitCalls += 1;
+    if (submitError != null) {
+      throw submitError!;
+    }
+    return submitResult ?? detailResult!;
   }
 }
 

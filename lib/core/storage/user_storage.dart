@@ -14,4 +14,11 @@ class UserStorage {
       ..createSync(recursive: true);
     return LocalStore(directory);
   }
+
+  Future<void> clear(String userId) async {
+    final directory = Directory(p.join(base.path, 'users', userId));
+    if (await directory.exists()) {
+      await directory.delete(recursive: true);
+    }
+  }
 }

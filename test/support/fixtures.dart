@@ -43,11 +43,11 @@ AuditPlanDetail detailFixture({
   bool withExecution = false,
   List<String> actions = const ['start'],
 }) => AuditPlanDetail(
-  summary: const AuditPlanSummary(
+  summary: AuditPlanSummary(
     id: 'p1',
     planNo: 'AP-2026-0001',
     title: 'Audit QA',
-    status: 'scheduled',
+    status: status,
     plannedStart: null,
     plannedEnd: null,
     organizationUnitId: 'u1',

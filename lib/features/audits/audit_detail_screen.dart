@@ -9,6 +9,7 @@ import '../../core/widgets/async_view.dart';
 import '../../core/widgets/status_badge.dart';
 import 'audit_detail_controller.dart';
 import 'start_audit_sheet.dart';
+import 'submit_dialog.dart';
 
 class AuditDetailScreen extends ConsumerStatefulWidget {
   const AuditDetailScreen({super.key, required this.planId});
@@ -26,6 +27,28 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
     Future.microtask(
       () => ref.read(auditDetailControllerProvider(widget.planId).notifier).refresh(),
     );
+  }
+
+  Future<void> _submitAudit() async {
+    final executionId = ref
+        .read(auditDetailControllerProvider(widget.planId))
+        .value
+        ?.plan
+        .execution
+        ?.id;
+    if (executionId == null) {
+      return;
+    }
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (context) => SubmitDialog(
+        planId: widget.planId,
+        executionId: executionId,
+      ),
+    );
+    if (submitted == true && mounted) {
+      await ref.read(auditDetailControllerProvider(widget.planId).notifier).refresh();
+    }
   }
 
   Future<void> _startAudit() async {
@@ -162,6 +185,7 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
               state: value.value!,
               onStart: _startAudit,
               onOpen: () => context.push('/executions/${value.value!.plan.execution!.id}'),
+              onSubmit: _submitAudit,
             ),
     );
   }
@@ -196,11 +220,17 @@ class _InfoBlock extends StatelessWidget {
 }
 
 class _ActionBar extends StatelessWidget {
-  const _ActionBar({required this.state, required this.onStart, required this.onOpen});
+  const _ActionBar({
+    required this.state,
+    required this.onStart,
+    required this.onOpen,
+    required this.onSubmit,
+  });
 
   final AuditDetailState state;
   final Future<void> Function() onStart;
   final VoidCallback onOpen;
+  final VoidCallback onSubmit;
 
   @override
   Widget build(BuildContext context) {
@@ -218,7 +248,25 @@ class _ActionBar extends StatelessWidget {
             : const Text('Mulai Audit'),
       );
     } else if (plan.execution != null) {
-      action = FilledButton(onPressed: onOpen, child: const Text('Buka Checklist'));
+      action = Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: onOpen,
+              child: const Text('Buka Checklist'),
+            ),
+          ),
+          if (state.canSubmit) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton(
+                onPressed: onSubmit,
+                child: const Text('Ajukan Audit'),
+              ),
+            ),
+          ],
+        ],
+      );
     }
     if (action == null) {
       return const SizedBox.shrink();
