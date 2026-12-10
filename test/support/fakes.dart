@@ -4,6 +4,7 @@ import 'package:aims_mobile/core/session/session_store.dart';
 import 'package:aims_mobile/data/api/auth_api.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
 import 'package:aims_mobile/data/api/audit_api.dart';
+import 'package:aims_mobile/data/models/audit_execution.dart';
 import 'package:aims_mobile/data/models/audit_plan.dart';
 import 'package:aims_mobile/data/models/checklist_template.dart';
 import 'package:aims_mobile/data/models/page_result.dart';
@@ -142,5 +143,22 @@ class FakeAuditPlanApi implements AuditPlanApi {
       throw startError!;
     }
     return startResult ?? detailResult!;
+  }
+}
+
+class FakeAuditExecutionApi implements AuditExecutionApi {
+  AuditExecution? result;
+  Object? error;
+  int calls = 0;
+  final List<String> requestedIds = [];
+
+  @override
+  Future<AuditExecution> execution(String executionId) async {
+    calls += 1;
+    requestedIds.add(executionId);
+    if (error != null) {
+      throw error!;
+    }
+    return result!;
   }
 }

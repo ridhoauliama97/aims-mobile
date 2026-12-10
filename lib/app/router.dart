@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/audits/audit_detail_screen.dart';
 import '../features/audits/audit_list_screen.dart';
+import '../features/audits/checklist_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/session/session_controller.dart';
 import '../features/splash/splash_screen.dart';
@@ -44,8 +45,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/executions/:executionId',
-        builder: (context, state) => _ExecutionPlaceholder(
+        builder: (context, state) => ChecklistScreen(
           executionId: state.pathParameters['executionId']!,
+        ),
+      ),
+      GoRoute(
+        path: '/executions/:executionId/items/:itemId',
+        builder: (context, state) => _ItemPlaceholder(
+          executionId: state.pathParameters['executionId']!,
+          itemId: state.pathParameters['itemId']!,
         ),
       ),
       GoRoute(path: '/profile', builder: (context, state) => const _ProfilePlaceholder()),
@@ -53,16 +61,17 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
-class _ExecutionPlaceholder extends StatelessWidget {
-  const _ExecutionPlaceholder({required this.executionId});
+class _ItemPlaceholder extends StatelessWidget {
+  const _ItemPlaceholder({required this.executionId, required this.itemId});
 
   final String executionId;
+  final String itemId;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Checklist')),
-      body: Center(child: Text('Checklist $executionId')),
+      appBar: AppBar(title: const Text('Item Checklist')),
+      body: Center(child: Text('Item $itemId')),
     );
   }
 }

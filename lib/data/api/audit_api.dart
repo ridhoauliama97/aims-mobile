@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../models/audit_execution.dart';
 import '../models/audit_plan.dart';
 import '../models/checklist_template.dart';
 import '../models/page_result.dart';
@@ -77,5 +78,21 @@ class HttpAuditPlanApi implements AuditPlanApi {
       },
     );
     return detail(planId);
+  }
+}
+
+abstract interface class AuditExecutionApi {
+  Future<AuditExecution> execution(String executionId);
+}
+
+class HttpAuditExecutionApi implements AuditExecutionApi {
+  HttpAuditExecutionApi(this._dio);
+
+  final Dio _dio;
+
+  @override
+  Future<AuditExecution> execution(String executionId) async {
+    final response = await _dio.get<Map<String, dynamic>>('/audit-executions/$executionId');
+    return AuditExecution.fromJson(response.data!);
   }
 }

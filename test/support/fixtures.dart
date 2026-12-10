@@ -1,3 +1,4 @@
+import 'package:aims_mobile/data/models/audit_execution.dart';
 import 'package:aims_mobile/data/models/audit_plan.dart';
 import 'package:aims_mobile/data/models/checklist_template.dart';
 import 'package:aims_mobile/data/models/workflow_action.dart';
@@ -76,3 +77,42 @@ AuditPlanDetail detailFixture({
 
 ChecklistTemplate templateFixture(String id, {String? versionId = 'v1'}) =>
     ChecklistTemplate(id: id, code: 'C-$id', name: 'Checklist $id', currentVersionId: versionId);
+
+AuditExecution executionFixture() => const AuditExecution(
+  id: 'e1',
+  executionNo: 'AE-2026-0001',
+  status: 'in_progress',
+  plan: AuditExecutionPlanRef(
+    id: 'p1',
+    planNo: 'AP-2026-0001',
+    title: 'Audit QA',
+    status: 'in_progress',
+  ),
+  items: [
+    AuditExecutionItem(
+      id: 'i1',
+      itemNo: '1.1',
+      sectionTitle: 'Kepemimpinan',
+      questionText: 'Apakah pemimpin menetapkan sasaran?',
+      guidance: null,
+      response: AuditResponse(
+        id: 'r1',
+        response: 'comply',
+        remarks: 'Baik',
+        respondedAt: '2026-12-01T00:00:00.000Z',
+      ),
+      evidenceCount: 0,
+      finding: null,
+    ),
+    AuditExecutionItem(
+      id: 'i2',
+      itemNo: '2.1',
+      sectionTitle: 'Operasi',
+      questionText: 'Apakah proses berjalan?',
+      guidance: 'Periksa rekaman.',
+      response: null,
+      evidenceCount: 2,
+      finding: null,
+    ),
+  ],
+);

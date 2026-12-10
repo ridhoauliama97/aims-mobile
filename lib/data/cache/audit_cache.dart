@@ -1,4 +1,5 @@
 import '../../core/storage/local_store.dart';
+import '../models/audit_execution.dart';
 import '../models/audit_plan.dart';
 import '../models/page_result.dart';
 
@@ -51,5 +52,13 @@ class AuditCache {
   Future<AuditPlanDetail?> loadPlan(String planId) async {
     final data = await _store.readJson('plans/$planId.json');
     return data == null ? null : AuditPlanDetail.fromJson(data);
+  }
+
+  Future<void> saveExecution(AuditExecution execution) =>
+      _store.writeJson('executions/${execution.id}.json', execution.toJson());
+
+  Future<AuditExecution?> loadExecution(String executionId) async {
+    final data = await _store.readJson('executions/$executionId.json');
+    return data == null ? null : AuditExecution.fromJson(data);
   }
 }

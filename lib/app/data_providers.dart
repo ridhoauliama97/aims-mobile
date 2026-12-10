@@ -5,6 +5,7 @@ import '../data/api/audit_api.dart';
 import '../data/api/lookup_api.dart';
 import '../data/cache/audit_cache.dart';
 import '../data/models/checklist_template.dart';
+import '../data/repositories/audit_execution_repository.dart';
 import '../data/repositories/audit_plan_repository.dart';
 import '../data/repositories/lookup_repository.dart';
 import '../features/session/session_controller.dart';
@@ -56,4 +57,17 @@ final checklistTemplatesProvider = FutureProvider<List<ChecklistTemplate>>((ref)
     return const [];
   }
   return repository.checklistTemplates();
+});
+
+
+final auditExecutionApiProvider = Provider<AuditExecutionApi>(
+  (ref) => HttpAuditExecutionApi(ref.watch(apiClientProvider).dio),
+);
+
+final auditExecutionRepositoryProvider = Provider<AuditExecutionRepository?>((ref) {
+  final cache = ref.watch(auditCacheProvider);
+  if (cache == null) {
+    return null;
+  }
+  return AuditExecutionRepository(ref.watch(auditExecutionApiProvider), cache);
 });
