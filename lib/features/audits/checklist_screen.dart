@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
 import '../../core/widgets/async_view.dart';
+import '../sync/sync_banner.dart';
 import 'checklist_controller.dart';
 import 'widgets/checklist_item_tile.dart';
 
@@ -32,7 +33,11 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(title)),
-      body: AsyncView<ChecklistState>(
+      body: Column(
+        children: [
+          const SyncBanner(),
+          Expanded(
+            child: AsyncView<ChecklistState>(
         value: value,
         onRetry: () =>
             ref.read(checklistControllerProvider(widget.executionId).notifier).refresh(),
@@ -130,6 +135,9 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
           );
         },
       ),
-    );
+    ),
+  ],
+),
+);
   }
 }

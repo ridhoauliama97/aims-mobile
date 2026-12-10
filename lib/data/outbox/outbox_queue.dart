@@ -1,0 +1,158 @@
+import 'package:uuid/uuid.dart';
+
+import 'outbox_operation.dart';
+import 'outbox_store.dart';
+
+class OutboxQueue {
+  OutboxQueue(this._store, {Uuid? uuid}) : _uuid = uuid ?? const Uuid();
+
+  final OutboxStore _store;
+  final Uuid _uuid;
+  List<OutboxOperation> _operations = [];
+  bool _loaded = false;
+
+  List<OutboxOperation> get operations => List.unmodifiable(_operations);
+
+  int get pendingCount => _operations.length;
+
+  Future<void> ensureLoaded() async {
+    if (_loaded) {
+      return;
+    }
+    _operations = await _store.load();
+    _loaded = true;
+  }
+
+  List<OutboxOperation> pendingForItem(String itemId) => _operations
+      .where((operation) => operation.entityId == itemId)
+      .toList(growable: false);
+
+  Future<void> enqueueRespond(
+    String executionId,
+    String itemId,
+    String response,
+    String? remarks,
+  ) async {
+    await ensureLoaded();
+    final payload = <String, dynamic>{
+      'response': response,
+      'remarks': remarks,
+    };
+    final index = _operations.indexWhere(
+      (operation) => operation.kind == OutboxKind.respond && operation.entityId == itemId,
+    );
+    if (index >= 0) {
+      _operations[index] = _operations[index].copyWith(
+        payload: payload,
+        failed: false,
+        clearError: true,
+      );
+    } else {
+      _operations.add(
+        OutboxOperation(
+          id: _uuid.v4(),
+          kind: OutboxKind.respond,
+          executionId: executionId,
+          entityId: itemId,
+          payload: payload,
+          createdAt: DateTime.now(),
+        ),
+      );
+    }
+    await _persist();
+  }
+
+  Future<void> enqueueFinding(
+    String executionId,
+    String itemId,
+    Map<String, dynamic> payload,
+  ) async {
+    await ensureLoaded();
+    _operations.add(
+      OutboxOperation(
+        id: _uuid.v4(),
+        kind: OutboxKind.finding,
+        executionId: executionId,
+        entityId: itemId,
+        payload: payload,
+        createdAt: DateTime.now(),
+      ),
+    );
+    await _persist();
+  }
+
+  Future<void> enqueueEvidence(
+    String executionId,
+    String itemId, {
+    required String mediaPath,
+    required String fileName,
+    required String contentType,
+    required String idempotencyKey,
+  }) async {
+    await ensureLoaded();
+    _operations.add(
+      OutboxOperation(
+        id: _uuid.v4(),
+        kind: OutboxKind.evidence,
+        executionId: executionId,
+        entityId: itemId,
+        mediaPath: mediaPath,
+        fileName: fileName,
+        contentType: contentType,
+        idempotencyKey: idempotencyKey,
+        createdAt: DateTime.now(),
+      ),
+    );
+    await _persist();
+  }
+
+  Future<void> remove(String id) async {
+    await ensureLoaded();
+    _operations.removeWhere((operation) => operation.id == id);
+    await _persist();
+  }
+
+  Future<void> discard(String id) async {
+    await ensureLoaded();
+    final operation = _operations.firstWhere((item) => item.id == id);
+    if (operation.kind == OutboxKind.respond) {
+      _operations.removeWhere(
+        (item) =>
+            item.executionId == operation.executionId &&
+            item.entityId == operation.entityId,
+      );
+    } else {
+      _operations.removeWhere((item) => item.id == id);
+    }
+    await _persist();
+  }
+
+  Future<void> markFailed(String id, String message) async {
+    await ensureLoaded();
+    final index = _operations.indexWhere((operation) => operation.id == id);
+    if (index < 0) {
+      return;
+    }
+    _operations[index] = _operations[index].copyWith(
+      attempts: _operations[index].attempts + 1,
+      lastError: message,
+      failed: true,
+    );
+    await _persist();
+  }
+
+  Future<void> retry(String id) async {
+    await ensureLoaded();
+    final index = _operations.indexWhere((operation) => operation.id == id);
+    if (index < 0) {
+      return;
+    }
+    _operations[index] = _operations[index].copyWith(
+      failed: false,
+      clearError: true,
+    );
+    await _persist();
+  }
+
+  Future<void> _persist() => _store.save(_operations);
+}

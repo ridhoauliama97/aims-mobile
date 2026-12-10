@@ -10,6 +10,8 @@ class AuditCache {
 
   final LocalStore _store;
 
+  LocalStore get store => _store;
+
   Future<void> savePlans(PageResult<AuditPlanSummary> page, {required bool append}) async {
     var items = page.items;
     if (append) {

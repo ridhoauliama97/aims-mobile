@@ -6,6 +6,7 @@ import '../../app/theme.dart';
 import '../../core/widgets/async_view.dart';
 import '../../data/models/audit_plan.dart';
 import '../session/session_controller.dart';
+import '../sync/sync_banner.dart';
 import 'audit_list_controller.dart';
 import 'widgets/audit_card.dart';
 
@@ -62,6 +63,7 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
             }
             return Column(
               children: [
+                const SyncBanner(),
                 if (state.refreshError != null)
                   Container(
                     width: double.infinity,

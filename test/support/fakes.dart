@@ -8,6 +8,7 @@ import 'package:aims_mobile/data/models/audit_execution.dart';
 import 'package:aims_mobile/data/models/audit_plan.dart';
 import 'package:aims_mobile/data/models/checklist_template.dart';
 import 'package:aims_mobile/data/models/page_result.dart';
+import 'package:aims_mobile/features/sync/sync_controller.dart';
 import 'package:dio/dio.dart';
 
 class InMemorySessionStore implements SessionStore {
@@ -152,6 +153,10 @@ class FakeAuditExecutionApi implements AuditExecutionApi {
   int calls = 0;
   final List<String> requestedIds = [];
 
+  AuditResponse? respondResult;
+  Object? respondError;
+  int respondCalls = 0;
+
   @override
   Future<AuditExecution> execution(String executionId) async {
     calls += 1;
@@ -161,4 +166,27 @@ class FakeAuditExecutionApi implements AuditExecutionApi {
     }
     return result!;
   }
+
+  @override
+  Future<AuditResponse> respond(String itemId, String response, String? remarks) async {
+    respondCalls += 1;
+    if (respondError != null) {
+      throw respondError!;
+    }
+    return respondResult ??
+        AuditResponse(
+          id: 'r-$respondCalls',
+          response: response,
+          remarks: remarks,
+          respondedAt: null,
+        );
+  }
+}
+
+class FakeSyncController extends SyncController {
+  @override
+  SyncState build() => const SyncState();
+
+  @override
+  Future<void> syncNow() async {}
 }

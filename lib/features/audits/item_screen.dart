@@ -1,0 +1,243 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme.dart';
+import '../../core/widgets/async_view.dart';
+import '../../data/outbox/sync_engine.dart';
+import '../sync/sync_banner.dart';
+import '../sync/sync_controller.dart';
+import 'item_controller.dart';
+import 'widgets/response_selector.dart';
+
+class ItemScreen extends ConsumerStatefulWidget {
+  const ItemScreen({
+    super.key,
+    required this.executionId,
+    required this.itemId,
+  });
+
+  final String executionId;
+  final String itemId;
+
+  @override
+  ConsumerState<ItemScreen> createState() => _ItemScreenState();
+}
+
+class _ItemScreenState extends ConsumerState<ItemScreen> {
+  final _remarks = TextEditingController();
+  final _focus = FocusNode();
+  Timer? _debounce;
+
+  ({String executionId, String itemId}) get _key =>
+      (executionId: widget.executionId, itemId: widget.itemId);
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_onFocusChanged);
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _focus
+      ..removeListener(_onFocusChanged)
+      ..dispose();
+    _remarks.dispose();
+    super.dispose();
+  }
+
+  void _onFocusChanged() {
+    if (!_focus.hasFocus) {
+      _debounce?.cancel();
+      ref.read(itemControllerProvider(_key).notifier).saveRemarks(_remarks.text);
+    }
+  }
+
+  void _remarksChanged(String text) {
+    _debounce?.cancel();
+    _debounce = Timer(
+      const Duration(milliseconds: 500),
+      () => ref.read(itemControllerProvider(_key).notifier).saveRemarks(text),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<AsyncValue<ItemState>>(itemControllerProvider(_key), (previous, next) {
+      final text = next.value?.draftRemarks ?? '';
+      if (!_focus.hasFocus && _remarks.text != text) {
+        _remarks.text = text;
+      }
+    });
+    final value = ref.watch(itemControllerProvider(_key));
+    final sync = ref.watch(syncControllerProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          value.value?.item.itemNo == null
+              ? 'Item Checklist'
+              : 'Item ${value.value!.item.itemNo}',
+        ),
+      ),
+      body: Column(
+        children: [
+          const SyncBanner(),
+          Expanded(
+            child: AsyncView<ItemState>(
+              value: value,
+              onRetry: () => ref.invalidate(itemControllerProvider(_key)),
+              builder: (state) {
+                final item = state.item;
+                final pending = sync.pendingItemIds.contains(item.id);
+                final failed = pending && sync.lastStatus == SyncStatus.failed;
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                  children: [
+                    if (item.sectionTitle != null)
+                      Text(
+                        item.sectionTitle!,
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    const SizedBox(height: 6),
+                    Text(
+                      item.questionText,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    if (item.guidance != null) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AimsColors.slate.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.info_outline, size: 16, color: AimsColors.muted),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                item.guidance!,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    ResponseSelector(
+                      value: item.response?.response,
+                      onSelected: (response) => ref
+                          .read(itemControllerProvider(_key).notifier)
+                          .selectResponse(response),
+                    ),
+                    if (item.finding != null) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          const Icon(Icons.lock_outline, size: 15, color: AimsColors.muted),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Jawaban dikunci pada Tidak sesuai karena sudah ada temuan.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 24),
+                    Text('Catatan', style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _remarks,
+                      focusNode: _focus,
+                      maxLines: 3,
+                      onChanged: _remarksChanged,
+                      decoration: const InputDecoration(
+                        hintText: 'Tambahkan catatan untuk item ini.',
+                      ),
+                    ),
+                    if (state.error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        state.error!.message,
+                        style: const TextStyle(color: AimsColors.nonComply),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    _StatusLine(
+                      pending: pending,
+                      failed: failed,
+                      onRetry: () =>
+                          ref.read(syncControllerProvider.notifier).syncNow(),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusLine extends StatelessWidget {
+  const _StatusLine({
+    required this.pending,
+    required this.failed,
+    required this.onRetry,
+  });
+
+  final bool pending;
+  final bool failed;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (pending && failed) {
+      return Row(
+        children: [
+          const Icon(Icons.error_outline, size: 16, color: AimsColors.nonComply),
+          const SizedBox(width: 6),
+          const Expanded(
+            child: Text(
+              'Gagal disinkronkan.',
+              style: TextStyle(fontSize: 13, color: AimsColors.nonComply),
+            ),
+          ),
+          TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+        ],
+      );
+    }
+    if (pending) {
+      return const Row(
+        children: [
+          Icon(Icons.cloud_upload_outlined, size: 16, color: AimsColors.pending),
+          SizedBox(width: 6),
+          Text(
+            'Menunggu sinkron.',
+            style: TextStyle(fontSize: 13, color: AimsColors.pending),
+          ),
+        ],
+      );
+    }
+    return const Row(
+      children: [
+        Icon(Icons.check_circle_outline, size: 16, color: AimsColors.comply),
+        SizedBox(width: 6),
+        Text(
+          'Tersimpan.',
+          style: TextStyle(fontSize: 13, color: AimsColors.muted),
+        ),
+      ],
+    );
+  }
+}

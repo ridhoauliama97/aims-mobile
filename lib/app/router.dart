@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../features/audits/audit_detail_screen.dart';
 import '../features/audits/audit_list_screen.dart';
 import '../features/audits/checklist_screen.dart';
+import '../features/audits/item_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/session/session_controller.dart';
 import '../features/splash/splash_screen.dart';
@@ -51,7 +52,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/executions/:executionId/items/:itemId',
-        builder: (context, state) => _ItemPlaceholder(
+        builder: (context, state) => ItemScreen(
           executionId: state.pathParameters['executionId']!,
           itemId: state.pathParameters['itemId']!,
         ),
@@ -60,21 +61,6 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
-
-class _ItemPlaceholder extends StatelessWidget {
-  const _ItemPlaceholder({required this.executionId, required this.itemId});
-
-  final String executionId;
-  final String itemId;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Item Checklist')),
-      body: Center(child: Text('Item $itemId')),
-    );
-  }
-}
 
 class _ProfilePlaceholder extends StatelessWidget {
   const _ProfilePlaceholder();

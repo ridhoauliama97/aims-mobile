@@ -83,6 +83,8 @@ class HttpAuditPlanApi implements AuditPlanApi {
 
 abstract interface class AuditExecutionApi {
   Future<AuditExecution> execution(String executionId);
+
+  Future<AuditResponse> respond(String itemId, String response, String? remarks);
 }
 
 class HttpAuditExecutionApi implements AuditExecutionApi {
@@ -94,5 +96,14 @@ class HttpAuditExecutionApi implements AuditExecutionApi {
   Future<AuditExecution> execution(String executionId) async {
     final response = await _dio.get<Map<String, dynamic>>('/audit-executions/$executionId');
     return AuditExecution.fromJson(response.data!);
+  }
+
+  @override
+  Future<AuditResponse> respond(String itemId, String response, String? remarks) async {
+    final result = await _dio.put<Map<String, dynamic>>(
+      '/audit-execution-items/$itemId/response',
+      data: {'response': response, 'remarks': remarks},
+    );
+    return AuditResponse.fromJson(result.data!);
   }
 }

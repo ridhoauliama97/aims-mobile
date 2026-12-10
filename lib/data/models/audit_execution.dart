@@ -172,6 +172,20 @@ class AuditResponse {
   final String? remarks;
   final String? respondedAt;
 
+  AuditResponse copyWith({
+    String? response,
+    String? remarks,
+    bool clearRemarks = false,
+    String? respondedAt,
+  }) {
+    return AuditResponse(
+      id: id,
+      response: response ?? this.response,
+      remarks: clearRemarks ? null : (remarks ?? this.remarks),
+      respondedAt: respondedAt ?? this.respondedAt,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'response': response,

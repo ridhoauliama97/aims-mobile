@@ -78,11 +78,11 @@ AuditPlanDetail detailFixture({
 ChecklistTemplate templateFixture(String id, {String? versionId = 'v1'}) =>
     ChecklistTemplate(id: id, code: 'C-$id', name: 'Checklist $id', currentVersionId: versionId);
 
-AuditExecution executionFixture() => const AuditExecution(
+AuditExecution executionFixture({AuditFindingRef? finding}) => AuditExecution(
   id: 'e1',
   executionNo: 'AE-2026-0001',
   status: 'in_progress',
-  plan: AuditExecutionPlanRef(
+  plan: const AuditExecutionPlanRef(
     id: 'p1',
     planNo: 'AP-2026-0001',
     title: 'Audit QA',
@@ -97,14 +97,14 @@ AuditExecution executionFixture() => const AuditExecution(
       guidance: null,
       response: AuditResponse(
         id: 'r1',
-        response: 'comply',
+        response: finding == null ? 'comply' : 'non_comply',
         remarks: 'Baik',
         respondedAt: '2026-12-01T00:00:00.000Z',
       ),
       evidenceCount: 0,
-      finding: null,
+      finding: finding,
     ),
-    AuditExecutionItem(
+    const AuditExecutionItem(
       id: 'i2',
       itemNo: '2.1',
       sectionTitle: 'Operasi',

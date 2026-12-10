@@ -1,9 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/storage/user_storage.dart';
+import '../core/connectivity/connectivity_monitor.dart';
+import '../core/connectivity/connectivity_plus_monitor.dart';
 import '../data/api/audit_api.dart';
 import '../data/api/lookup_api.dart';
 import '../data/cache/audit_cache.dart';
+import '../data/outbox/outbox_queue.dart';
+import '../data/outbox/outbox_store.dart';
+import '../data/outbox/sync_engine.dart';
 import '../data/models/checklist_template.dart';
 import '../data/repositories/audit_execution_repository.dart';
 import '../data/repositories/audit_plan_repository.dart';
@@ -71,3 +76,29 @@ final auditExecutionRepositoryProvider = Provider<AuditExecutionRepository?>((re
   }
   return AuditExecutionRepository(ref.watch(auditExecutionApiProvider), cache);
 });
+
+
+final outboxQueueProvider = Provider<OutboxQueue?>((ref) {
+  final cache = ref.watch(auditCacheProvider);
+  if (cache == null) {
+    return null;
+  }
+  return OutboxQueue(OutboxStore(cache.store));
+});
+
+final syncEngineProvider = Provider<SyncEngine?>((ref) {
+  final queue = ref.watch(outboxQueueProvider);
+  final cache = ref.watch(auditCacheProvider);
+  if (queue == null || cache == null) {
+    return null;
+  }
+  return SyncEngine(
+    queue: queue,
+    executionApi: ref.watch(auditExecutionApiProvider),
+    cache: cache,
+  );
+});
+
+final connectivityMonitorProvider = Provider<ConnectivityMonitor>(
+  (ref) => ConnectivityPlusMonitor(),
+);
