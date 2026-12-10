@@ -1,0 +1,110 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/providers.dart';
+import '../../core/http/app_failure.dart';
+import '../../data/models/user_profile.dart';
+
+sealed class SessionState {
+  const SessionState();
+}
+
+class SessionRestoring extends SessionState {
+  const SessionRestoring();
+}
+
+class SessionAuthenticated extends SessionState {
+  const SessionAuthenticated({required this.profile, this.offline = false});
+
+  final UserProfile profile;
+  final bool offline;
+}
+
+class SessionUnauthenticated extends SessionState {
+  const SessionUnauthenticated({this.message});
+
+  final String? message;
+}
+
+class SessionController extends Notifier<SessionState> {  @override
+  SessionState build() {
+    ref.read(sessionInterceptorProvider).onUnauthorized = forceLogout;
+    return const SessionRestoring();
+  }
+
+  Future<void> restore() async {
+    state = const SessionRestoring();
+    final store = ref.read(sessionStoreProvider);
+    final cookie = await store.readCookie();
+    if (cookie == null) {
+      state = const SessionUnauthenticated();
+      return;
+    }
+
+    final interceptor = ref.read(sessionInterceptorProvider);
+    interceptor.setToken(cookie);
+    try {
+      final profile = await ref.read(authApiProvider).me();
+      await store.writeProfile(profile.toJson());
+      state = SessionAuthenticated(profile: profile);
+    } on AppFailure catch (failure) {
+      if (failure.isUnauthorized) {
+        await store.clearCookie();
+        await store.clearProfile();
+        interceptor.setToken(null);
+        state = const SessionUnauthenticated(
+          message: 'Sesi berakhir. Silakan masuk lagi.',
+        );
+        return;
+      }
+      await _restoreOffline(failure.message);
+    } catch (_) {
+      await _restoreOffline('Tidak dapat terhubung ke server.');
+    }
+  }
+
+  Future<void> login(String username, String password) async {
+    try {
+      await ref.read(authApiProvider).login(username, password);
+      final profile = await ref.read(authApiProvider).me();
+      await ref.read(sessionStoreProvider).writeProfile(profile.toJson());
+      state = SessionAuthenticated(profile: profile);
+    } on AppFailure {
+      rethrow;
+    }
+  }
+
+  Future<void> logout() async {
+    try {
+      await ref.read(authApiProvider).logout();
+    } catch (_) {
+      // The local session is cleared even when the server is unreachable.
+    }
+    ref.read(sessionInterceptorProvider).setToken(null);
+    final store = ref.read(sessionStoreProvider);
+    await store.clearCookie();
+    await store.clearProfile();
+    state = const SessionUnauthenticated();
+  }
+
+  void forceLogout() {
+    ref.read(sessionInterceptorProvider).setToken(null);
+    unawaited(ref.read(sessionStoreProvider).clearCookie());
+    unawaited(ref.read(sessionStoreProvider).clearProfile());
+    state = const SessionUnauthenticated(message: 'Sesi berakhir. Silakan masuk lagi.');
+  }
+
+  Future<void> _restoreOffline(String message) async {
+    final cached = await ref.read(sessionStoreProvider).readProfile();
+    if (cached == null) {
+      state = SessionUnauthenticated(message: message);
+      return;
+    }
+    state = SessionAuthenticated(profile: UserProfile.fromJson(cached), offline: true);
+  }
+}
+
+final sessionControllerProvider = NotifierProvider<SessionController, SessionState>(
+  SessionController.new,
+);

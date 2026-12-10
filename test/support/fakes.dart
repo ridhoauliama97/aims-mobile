@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:aims_mobile/core/session/session_store.dart';
+import 'package:aims_mobile/data/api/auth_api.dart';
+import 'package:aims_mobile/data/models/user_profile.dart';
 import 'package:dio/dio.dart';
 
 class InMemorySessionStore implements SessionStore {
@@ -54,4 +56,33 @@ class FakeAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+class FakeAuthApi implements AuthApi {
+  UserProfile? profile;
+  Object? loginError;
+  Object? meError;
+  int loginCalls = 0;
+
+  @override
+  Future<void> login(String username, String password) async {
+    loginCalls += 1;
+    if (loginError != null) {
+      throw loginError!;
+    }
+  }
+
+  @override
+  Future<UserProfile> me() async {
+    if (meError != null) {
+      throw meError!;
+    }
+    return profile!;
+  }
+
+  @override
+  Future<void> logout() async {}
+
+  @override
+  Future<Uint8List> avatar() async => Uint8List(0);
 }
