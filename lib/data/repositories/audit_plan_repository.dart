@@ -1,0 +1,44 @@
+import '../../core/http/app_failure.dart';
+import '../api/audit_api.dart';
+import '../cache/audit_cache.dart';
+import '../models/audit_plan.dart';
+import '../models/page_result.dart';
+
+class AuditPlanRepository {
+  AuditPlanRepository(this._api, this._cache);
+
+  final AuditPlanApi _api;
+  final AuditCache _cache;
+
+  Future<PageResult<AuditPlanSummary>?> cachedPlans() => _cache.loadPlans();
+
+  Future<PageResult<AuditPlanSummary>> fetchFirstPage() async {
+    final page = await _api.listMyPlans();
+    await _cache.savePlans(page, append: false);
+    return page;
+  }
+
+  Future<PageResult<AuditPlanSummary>> fetchNextPage(int page) async {
+    final result = await _api.listMyPlans(page: page);
+    await _cache.savePlans(result, append: true);
+    return result;
+  }
+
+  Future<AuditPlanDetail> detail(String planId) async {
+    try {
+      final plan = await _api.detail(planId);
+      await _cache.savePlan(plan);
+      return plan;
+    } on AppFailure catch (failure) {
+      if (failure.isNetwork) {
+        final cached = await _cache.loadPlan(planId);
+        if (cached != null) {
+          return cached;
+        }
+      }
+      rethrow;
+    }
+  }
+
+  Future<AuditPlanDetail?> cachedDetail(String planId) => _cache.loadPlan(planId);
+}

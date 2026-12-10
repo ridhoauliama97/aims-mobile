@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/audits/audit_list_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/session/session_controller.dart';
 import '../features/splash/splash_screen.dart';
@@ -33,20 +34,28 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
-      GoRoute(path: '/audits', builder: (context, state) => const _AuditsPlaceholder()),
+      GoRoute(path: '/audits', builder: (context, state) => const AuditListScreen()),
+      GoRoute(
+        path: '/audits/:planId',
+        builder: (context, state) => _DetailPlaceholder(
+          planId: state.pathParameters['planId']!,
+        ),
+      ),
       GoRoute(path: '/profile', builder: (context, state) => const _ProfilePlaceholder()),
     ],
   );
 });
 
-class _AuditsPlaceholder extends StatelessWidget {
-  const _AuditsPlaceholder();
+class _DetailPlaceholder extends StatelessWidget {
+  const _DetailPlaceholder({required this.planId});
+
+  final String planId;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Audit Saya')),
-      body: const Center(child: Text('Audit Saya')),
+      appBar: AppBar(title: const Text('Detail Audit')),
+      body: Center(child: Text('Detail audit $planId')),
     );
   }
 }

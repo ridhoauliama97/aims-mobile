@@ -108,3 +108,8 @@ class SessionController extends Notifier<SessionState> {  @override
 final sessionControllerProvider = NotifierProvider<SessionController, SessionState>(
   SessionController.new,
 );
+
+final currentUserIdProvider = Provider<String?>((ref) {
+  final session = ref.watch(sessionControllerProvider);
+  return session is SessionAuthenticated ? session.profile.id : null;
+});

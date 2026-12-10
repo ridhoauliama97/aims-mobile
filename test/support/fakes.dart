@@ -3,6 +3,9 @@ import 'dart:typed_data';
 import 'package:aims_mobile/core/session/session_store.dart';
 import 'package:aims_mobile/data/api/auth_api.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
+import 'package:aims_mobile/data/api/audit_api.dart';
+import 'package:aims_mobile/data/models/audit_plan.dart';
+import 'package:aims_mobile/data/models/page_result.dart';
 import 'package:dio/dio.dart';
 
 class InMemorySessionStore implements SessionStore {
@@ -85,4 +88,37 @@ class FakeAuthApi implements AuthApi {
 
   @override
   Future<Uint8List> avatar() async => Uint8List(0);
+}
+
+class FakeAuditPlanApi implements AuditPlanApi {
+  PageResult<AuditPlanSummary> firstPage = const PageResult(
+    items: [],
+    page: 1,
+    pageSize: 50,
+    total: 0,
+  );
+  PageResult<AuditPlanSummary>? nextPage;
+  AuditPlanDetail? detailResult;
+  Object? error;
+  int calls = 0;
+
+  @override
+  Future<PageResult<AuditPlanSummary>> listMyPlans({int page = 1, int pageSize = 50}) async {
+    calls += 1;
+    if (error != null) {
+      throw error!;
+    }
+    if (page == 1) {
+      return firstPage;
+    }
+    return nextPage ?? firstPage;
+  }
+
+  @override
+  Future<AuditPlanDetail> detail(String planId) async {
+    if (detailResult == null) {
+      throw UnimplementedError();
+    }
+    return detailResult!;
+  }
 }
