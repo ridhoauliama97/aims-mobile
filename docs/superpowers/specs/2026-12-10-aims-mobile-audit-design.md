@@ -39,6 +39,7 @@ Alasan: eksekusi audit sekarang dilakukan lewat web desktop dan kertas. Petugas 
 - iOS, tablet, landscape.
 - Push notification. Status sinkron hanya terlihat di dalam app.
 - Offline browsing penuh. Cache hanya untuk audit yang pernah dibuka.
+- Mengangkat temuan saat offline. Temuan memerlukan response yang sudah terkonfirmasi server (lihat §8.6).
 - Mode gelap.
 - Fitur akun: ganti password, avatar, tanda tangan (tetap di web).
 
@@ -62,6 +63,11 @@ Alasan: eksekusi audit sekarang dilakukan lewat web desktop dan kertas. Petugas 
 - `audit.require_all_items_answered` adalah konfigurasi per unit yang tidak dapat dibaca app. App **tidak** memblokir submit karena item kosong; app menampilkan ringkasan dan membiarkan server memutuskan.
 - Response yang sudah punya temuan tidak boleh berubah dari `non_comply` ke nilai lain.
 - `POST /audit-plans/:id/transitions/start` mengembalikan **plan**, bukan execution. App harus mengambil ulang detail plan untuk mendapat `execution.id`.
+- Workflow hanya mengizinkan `start` dari status `scheduled`. Aksi lain tersedia sesuai `plan.actions`; app **tidak boleh** menebak aksi dari status.
+- `GET /audit-plans?mine=true` tidak memakai filter status (backend hanya menerima satu status). Tab "Akan datang"/"Berjalan"/"Selesai" difilter di client dari satu hasil daftar.
+- App mempertahankan profil minimal (id, username, nama, role, permission, scope) di lokal setelah `/auth/me` sukses, agar audit yang sudah di-cache tetap bisa dibuka setelah proses app mati saat WiFi down.
+- 409 dengan pesan "still being processed" dari idempotency adalah transient, bukan kegagalan permanen.
+- Cache dan antrean disimpan per user (`users/<userId>/...`) agar HP perusahaan yang dipakai berganti user tidak mencampur data.
 - Cookie disimpan di secure storage. Base URL API lewat `--dart-define=API_BASE_URL`; default emulator `http://10.0.2.2:4000`.
 - Android only. Portrait only. Flutter 3.50 / Dart 3.14 (stable saat ini).
 
@@ -105,9 +111,11 @@ Aturan: UI tidak memanggil Dio langsung; hanya repository. Repository memakai ca
 
 - `POST /auth/login` → 204 + `Set-Cookie`. Interceptor menangkap `aims_session` dan menyimpannya di secure storage.
 - Setiap request menambahkan header `Cookie: aims_session=<value>`.
-- `GET /auth/me` setelah login untuk profil + permission. Profil di-cache di memori; tidak persist.
-- 401 di mana pun: hapus cookie, hentikan flush outbox, arahkan ke login dengan pesan "Sesi berakhir. Silakan masuk lagi." Data lokal tetap.
-- Logout: panggil `POST /auth/logout`, hapus cookie, cache, dan outbox. Jika ada operasi tertunda, tampilkan konfirmasi bahwa data yang belum tersinkron akan hilang.
+- `GET /auth/me` setelah login untuk profil + permission. Profil minimal dipersist (bukan password) agar app bisa masuk mode offline.
+- **Cold start offline**: jika cookie ada dan `/auth/me` gagal karena jaringan (bukan 401), app memakai profil minimal terakhir, menampilkan banner "Mode offline", dan tetap membuka daftar/audit yang sudah di-cache. Operasi baru tetap masuk antrean.
+- 401 di mana pun: hapus cookie, hentikan flush outbox, arahkan ke login dengan pesan "Sesi berakhir. Silakan masuk lagi." Antrean dan cache user tersebut **tidak dihapus**.
+- Logout: panggil `POST /auth/logout`, hapus cookie dan profil aktif. Cache/antrean user tetap tersimpan; jika ada operasi tertunda, tampilkan konfirmasi dengan opsi "Keluar dan pertahankan data" atau "Keluar dan buang data".
+- Login sebagai user berbeda: app tidak pernah mem-flush antrean milik user lain. Antrean user lama menunggu sampai user tersebut login kembali.
 - Tidak ada refresh token. App tidak menyimpan kredensial.
 
 ### 8.4 API client
@@ -120,8 +128,8 @@ Aturan: UI tidak memanggil Dio langsung; hanya repository. Repository memakai ca
 
 ### 8.5 Cache lokal
 
-- Lokasi: application support directory. Penulisan atomik (tulis file sementara lalu rename).
-- `cache/audit-list-<filter>.json` — hasil sukses terakhir per tab.
+- Lokasi: application support directory, di bawah `users/<userId>/`. Penulisan atomik (tulis file sementara lalu rename). Tidak ada data satu user yang bisa dibaca atau dikirim atas nama user lain.
+- `cache/audit-list.json` — hasil sukses terakhir `mine=true` (tab difilter di client).
 - `cache/audit-<planId>.json` dan `cache/execution-<executionId>.json` — detail plan + execution (item, response, jumlah bukti, temuan).
 - `media/<uuid>.jpg` — foto yang belum terunggah; dihapus setelah upload sukses.
 - Buka detail: tampilkan cache dulu, lalu refresh di latar belakang jika online. Jika offline dan cache tidak ada, tampilkan penjelasan + tombol coba lagi.
@@ -140,12 +148,13 @@ Operasi yang diantrekan:
 Aturan:
 
 - Transisi (`start`, `submit`) **online-only**, tidak masuk antrean. Submit hanya aktif jika antrean kosong.
+- Operasi `finding` baru dibuat setelah response `non_comply` **terkonfirmasi server** dan item sudah di-refresh (memastikan mode otomatis tidak sudah membuat temuan). Karena itu, mengangkat temuan saat offline tidak didukung di v1.
 - Flush FIFO. Karena finding/bukti bergantung pada response, posisi antrean tidak boleh berubah saat payload respond diganti.
 - Pemicu flush: app dibuka, koneksi kembali, pull-to-refresh, dan tombol "Sinkron sekarang".
 - Sukses → hapus operasi, perbarui cache, hapus file media jika operasi evidence.
 - Gagal jaringan/timeout/5xx → hentikan flush, simpan operasi, tampilkan status "Menunggu koneksi". Coba lagi nanti.
-- Gagal 400/409/422 → tandai `failed`, tampilkan di layar Sinkronisasi dengan aksi **Coba lagi** atau **Buang** (konfirmasi). Tidak pernah dibuang otomatis.
-- 401 → hentikan flush dan minta login ulang.
+- Gagal 400/409/422 → tandai `failed`, tampilkan di layar Sinkronisasi dengan aksi **Coba lagi** atau **Buang** (konfirmasi). Tidak pernah dibuang otomatis. Pengecualian: 409 dengan pesan "still being processed" (idempotency lock) diperlakukan transient dan dicoba lagi setelah beberapa detik.
+- 401 → hentikan flush dan minta login ulang. Antrean tidak dihapus.
 - **Ambigu (request terkirim, respons hilang)**:
   - `respond` aman diulang karena PUT idempotent.
   - `evidence` aman karena `Idempotency-Key`.
@@ -163,7 +172,7 @@ Aturan:
 
 ### 8.8 State dan navigasi
 
-- Provider utama: `sessionProvider`, `brandingProvider`, `auditListProvider(filter)`, `auditDetailProvider(planId)`, `executionProvider(executionId)`, `outboxProvider`, `syncControllerProvider`.
+- Provider utama: `sessionProvider`, `brandingProvider`, `auditListProvider`, `auditDetailProvider(planId)`, `executionProvider(executionId)`, `outboxProvider`, `syncControllerProvider`.
 - Router: splash → login ↔ audit list → detail → checklist → item. Redirect berbasis status sesi.
 - Semua teks UI Bahasa Indonesia. Format tanggal `id_ID` (contoh: "10 Des 2026").
 
@@ -175,12 +184,19 @@ Satu perubahan kecil di `apps/api`:
 - `AuditPlanService.list`: jika `mine`, tambahkan `OR: [{ lead_auditor_user_id: principal.userId }, { audit_auditors: { some: { user_id: principal.userId } } }]` ke `AND`.
 - Test: plan milik auditor lain tidak muncul saat `mine=true`; lead auditor dan anggota tim muncul; tanpa `mine` perilaku lama tidak berubah.
 - Tanpa migration. Butuh deploy ulang API sebelum app dipakai.
+- Filter status tidak ditambahkan; tab difilter di client.
+
+**Prasyarat operasional (wajib dicek sebelum uji lapangan):**
+
+- `mine=true` tetap digabung dengan `scopeUnitFilter`. Auditor yang ditugaskan ke plan di luar access scope-nya tidak akan melihat plan itu. Pastikan setiap auditor lapangan punya scope `ALL` atau unit organisasi yang mencakup unit yang diaudit.
+- Hasil cek data dev: 3 auditor, 2 dengan scope `ALL`, 1 dengan scope organisasi; satu-satunya audit assignment berada di dalam scope. Data produksi harus dicek dengan cara yang sama.
+- Checklist published harus cocok dengan ISO version program audit; jika tidak, `start` ditolak. Idealnya hanya satu template aktif per standar.
 
 ## 10. Layar dan alur
 
 ### 10.1 Splash
 
-Logo + nama app dari `/branding` (fallback "AIMS"). Cek cookie → `/auth/me`. Ada sesi → Audit Saya; tidak ada → Login.
+Logo + nama app dari `/branding` (fallback "AIMS"). Cek cookie → `/auth/me`. Ada sesi → Audit Saya. Tidak ada sesi → Login. Jika jaringan gagal dan profil minimal tersimpan → masuk mode offline dengan banner.
 
 ### 10.2 Login
 
@@ -188,22 +204,25 @@ Logo, NIK, password, tombol "Masuk". State: loading, salah kredensial, throttle 
 
 ### 10.3 Audit Saya
 
-- Tab/filter: **Akan datang** (`planned`, `scheduled`, `rescheduled`), **Berjalan** (`in_progress`), **Selesai** (`submitted`, `verification`, `completed`, `closed`), **Semua**.
+- Tab/filter: **Akan datang** (`planned`, `scheduled`, `rescheduled`), **Berjalan** (`in_progress`), **Selesai** (`submitted`, `verification`, `completed`, `closed`), **Semua**. Semua tab difilter di client dari satu hasil daftar.
 - Kartu/baris: `plan_no` (mono), judul, badge status, rentang jadwal, unit, peran (Lead/Anggota), badge sinkron jika ada operasi tertunda untuk audit itu.
 - Pull-to-refresh; empty state "Belum ada audit untuk Anda"; error state dengan coba lagi.
-- Sumber: `GET /audit-plans?mine=true&status=...&page=1&page_size=50`.
+- Sumber: `GET /audit-plans?mine=true&page=1&page_size=50`; muat halaman berikutnya saat scroll jika `total > 50`.
 
 ### 10.4 Detail Audit
 
-Header: judul + status. Isi: jadwal, objective, scope, tim auditor, unit auditee, temuan yang sudah ada. Aksi utama:
+Header: judul + status. Isi: jadwal, objective, scope, tim auditor, unit auditee, temuan yang sudah ada. Aksi utama **diturunkan dari `plan.actions`**, bukan dari status:
 
-- status `planned`/`scheduled`/`rescheduled` → **Mulai Audit**.
+- `start` ada di `actions` dan belum ada execution → **Mulai Audit**.
 - sudah ada execution → **Buka Checklist** (progress jawaban).
-- `submitted`/`completed` → baca saja.
+- tidak ada aksi yang tersedia → tampilan baca saja dengan penjelasan status.
+- `start` tidak tersedia pada status `planned`/`rescheduled`; backend hanya mengizinkan dari `scheduled`.
 
 ### 10.5 Mulai Audit
 
 Bottom sheet: pilih checklist published (`GET /audit-checklist-templates?is_active=true`, nilai `current_version_id`; otomatis terpilih jika hanya satu), unit auditee opsional, catatan opsional. Submit → `POST /audit-plans/:id/transitions/start`, lalu refetch detail, lalu buka checklist. Online-only.
+
+Jika lebih dari satu template aktif, tampilkan semuanya. App tidak memiliki informasi ISO version di list template, jadi ketidakcocokan baru diketahui dari respons server; tampilkan pesan "Checklist tidak cocok dengan standar program audit ini" dan biarkan user memilih yang lain. Prasyarat operasional: satu template aktif per standar.
 
 ### 10.6 Checklist
 
@@ -217,13 +236,13 @@ Bottom sheet: pilih checklist published (`GET /audit-checklist-templates?is_acti
 - Tiga tombol besar: **Sesuai**, **Tidak sesuai**, **N/A**. Memilih langsung menyimpan lokal + antre.
 - Catatan (textarea).
 - Foto: kamera / galeri; tombol nonaktif sampai ada jawaban (backend mensyaratkan response).
-- **Buat Temuan** hanya untuk `non_comply` dan jika belum ada temuan. Jika mode otomatis membuat temuan, tombol berubah menjadi tautan "Lihat temuan" setelah refresh.
+- **Buat Temuan** hanya untuk `non_comply`, belum ada temuan, dan response sudah terkonfirmasi server. Selama response masih menunggu sinkron, tombol menampilkan "Sinkronkan jawaban dulu". Jika mode otomatis membuat temuan saat response tersinkron, item menampilkan nomor temuan dan tombol berubah menjadi "Lihat temuan".
 - Response yang sudah punya temuan dikunci pada `non_comply`.
 - Status simpan: "Tersimpan" / "Menunggu sinkron" / "Gagal — coba lagi".
 
 ### 10.8 Form Temuan
 
-Field: judul (opsional, otomatis jika kosong), deskripsi, jenis temuan, klasifikasi. Field detail (condition, criteria, cause, impact, recommendation, due date) tersedia di bagian "Detail tambahan" yang bisa dibuka; semuanya opsional di backend. Setelah sukses, item menampilkan nomor temuan.
+Field: judul (opsional, otomatis jika kosong), deskripsi, jenis temuan, klasifikasi. Field detail (condition, criteria, cause, impact, recommendation, due date) tersedia di bagian "Detail tambahan" yang bisa dibuka; semuanya opsional di backend. Form hanya bisa dibuka saat online dan response sudah tersinkron. Setelah sukses, item menampilkan nomor temuan.
 
 ### 10.9 Submit
 
@@ -254,9 +273,9 @@ Memakai prinsip `frontend-design`, `ui-taste`, `ui-ux-pro-max`, dan `ui-design`.
 
 ## 13. Testing
 
-- **Unit**: cookie interceptor (set/clear), outbox (FIFO, coalesce in-place, klasifikasi retry, recovery finding ambigu), pemetaan error, parser model dengan fixture JSON, guard submit.
-- **Widget**: login (validasi + error), daftar audit (loading/kosong/error), item (pilih jawaban, badge tertunda, tombol temuan), form temuan.
-- **Manual E2E** ke API lokal: login → daftar → mulai → jawab → foto → temuan → submit; lalu ulangi dengan WiFi dimatikan di tengah pengisian dan nyalakan kembali.
+- **Unit**: cookie interceptor (set/clear), outbox (FIFO, coalesce in-place, klasifikasi retry, 409 idempotency transient, recovery finding ambigu, isolasi per user), offline cold start dengan profil tersimpan, pemetaan error, parser model dengan fixture JSON, guard submit.
+- **Widget**: login (validasi + error), daftar audit (loading/kosong/error), item (pilih jawaban, badge tertunda, tombol temuan terkunci saat response belum tersinkron), form temuan.
+- **Manual E2E** ke API lokal: login → daftar → mulai → jawab → foto → temuan → submit; lalu ulangi dengan WiFi dimatikan di tengah pengisian dan nyalakan kembali. Uji juga app dimatikan saat offline lalu dibuka lagi.
 - Tidak ada golden test di v1.
 
 ## 14. Fase pengiriman
@@ -287,8 +306,11 @@ Setiap fase diakhiri commit + push ke `main`.
 | Risiko | Mitigasi |
 |---|---|
 | `mine=true` belum ter-deploy | Cek `/health` + perilaku filter sebelum uji app; dokumentasikan di README |
+| Auditor tidak punya scope atas unit yang diaudit | Prasyarat operasional §9; cek data produksi sebelum uji lapangan; pesan 404 yang jelas di app |
+| Hanya satu template aktif tapi ISO version tidak cocok | Cek `audit_question_banks.iso_standard_version_id` vs program; perbaiki data, bukan app |
 | Sesi 8 jam habis di tengah audit | Jawaban tetap lokal; login ulang lalu flush; jangan hapus outbox saat 401 |
-| Server membuat temuan otomatis | Refresh item setelah respond; jangan tampilkan tombol temuan jika sudah ada |
+| HP perusahaan dipakai berganti user | Cache/antrean per user; flush hanya untuk user pemilik; konfirmasi saat logout |
+| Server membuat temuan otomatis | Refresh item setelah respond; tombol temuan hanya aktif setelah response tersinkron |
 | Retry temuan membuat duplikat | Cek `finding` di item sebelum retry; tandai ambigu sebagai `failed` bila perlu |
 | Foto memenuhi storage | Kompresi + hapus file setelah upload sukses; tampilkan ukuran antrean |
 | Cookie berubah menjadi Bearer di masa depan | Perubahan terisolasi di interceptor |
