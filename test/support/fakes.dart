@@ -1,0 +1,57 @@
+import 'dart:typed_data';
+
+import 'package:aims_mobile/core/session/session_store.dart';
+import 'package:dio/dio.dart';
+
+class InMemorySessionStore implements SessionStore {
+  InMemorySessionStore({String? initialCookie, Map<String, dynamic>? initialProfile})
+    : _cookie = initialCookie,
+      _profile = initialProfile;
+
+  String? _cookie;
+  Map<String, dynamic>? _profile;
+
+  @override
+  Future<String?> readCookie() async => _cookie;
+
+  @override
+  Future<void> writeCookie(String value) async {
+    _cookie = value;
+  }
+
+  @override
+  Future<void> clearCookie() async {
+    _cookie = null;
+  }
+
+  @override
+  Future<Map<String, dynamic>?> readProfile() async => _profile;
+
+  @override
+  Future<void> writeProfile(Map<String, dynamic> json) async {
+    _profile = json;
+  }
+
+  @override
+  Future<void> clearProfile() async {
+    _profile = null;
+  }
+}
+
+class FakeAdapter implements HttpClientAdapter {
+  RequestOptions? lastRequest;
+  ResponseBody respond = ResponseBody.fromString('{}', 200);
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    lastRequest = options;
+    return respond;
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
