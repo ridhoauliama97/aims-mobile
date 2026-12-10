@@ -9,6 +9,7 @@ import '../../data/outbox/sync_engine.dart';
 import '../sync/sync_banner.dart';
 import '../sync/sync_controller.dart';
 import 'item_controller.dart';
+import 'widgets/evidence_strip.dart';
 import 'widgets/response_selector.dart';
 
 class ItemScreen extends ConsumerStatefulWidget {
@@ -163,6 +164,12 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                       decoration: const InputDecoration(
                         hintText: 'Tambahkan catatan untuk item ini.',
                       ),
+                    ),
+                    const SizedBox(height: 24),
+                    EvidenceStrip(
+                      executionId: widget.executionId,
+                      itemId: item.id,
+                      enabled: item.response != null,
                     ),
                     if (state.error != null) ...[
                       const SizedBox(height: 12),

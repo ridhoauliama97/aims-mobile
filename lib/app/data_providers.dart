@@ -8,7 +8,10 @@ import '../data/api/lookup_api.dart';
 import '../data/cache/audit_cache.dart';
 import '../data/outbox/outbox_queue.dart';
 import '../data/outbox/outbox_store.dart';
+import '../data/media/media_picker.dart';
+import '../data/media/media_storage.dart';
 import '../data/outbox/sync_engine.dart';
+import '../data/repositories/evidence_repository.dart';
 import '../data/models/checklist_template.dart';
 import '../data/repositories/audit_execution_repository.dart';
 import '../data/repositories/audit_plan_repository.dart';
@@ -102,3 +105,31 @@ final syncEngineProvider = Provider<SyncEngine?>((ref) {
 final connectivityMonitorProvider = Provider<ConnectivityMonitor>(
   (ref) => ConnectivityPlusMonitor(),
 );
+
+
+final mediaPickerProvider = Provider<MediaPicker>((ref) => ImagePickerMediaPicker());
+
+final mediaStorageProvider = Provider<MediaStorage?>((ref) {
+  final cache = ref.watch(auditCacheProvider);
+  if (cache == null) {
+    return null;
+  }
+  return MediaStorage(cache.store.root);
+});
+
+final evidenceApiProvider = Provider<EvidenceApi>(
+  (ref) => HttpEvidenceApi(ref.watch(apiClientProvider).dio),
+);
+
+final evidenceRepositoryProvider = Provider<EvidenceRepository?>((ref) {
+  final queue = ref.watch(outboxQueueProvider);
+  final media = ref.watch(mediaStorageProvider);
+  if (queue == null || media == null) {
+    return null;
+  }
+  return EvidenceRepository(
+    api: ref.watch(evidenceApiProvider),
+    queue: queue,
+    media: media,
+  );
+});

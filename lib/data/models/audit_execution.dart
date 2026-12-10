@@ -223,3 +223,17 @@ class AuditFindingRef {
     'title': title,
   };
 }
+
+extension AuditExecutionEvidence on AuditExecution {
+  AuditExecution withEvidenceCount(String itemId, int count) {
+    return AuditExecution(
+      id: id,
+      executionNo: executionNo,
+      status: status,
+      plan: plan,
+      items: items
+          .map((item) => item.id == itemId ? item.copyWith(evidenceCount: count) : item)
+          .toList(growable: false),
+    );
+  }
+}

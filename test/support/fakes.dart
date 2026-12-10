@@ -1,9 +1,11 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:aims_mobile/core/session/session_store.dart';
 import 'package:aims_mobile/data/api/auth_api.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
 import 'package:aims_mobile/data/api/audit_api.dart';
+import 'package:aims_mobile/data/models/attachment.dart';
 import 'package:aims_mobile/data/models/audit_execution.dart';
 import 'package:aims_mobile/data/models/audit_plan.dart';
 import 'package:aims_mobile/data/models/checklist_template.dart';
@@ -189,4 +191,42 @@ class FakeSyncController extends SyncController {
 
   @override
   Future<void> syncNow() async {}
+}
+
+class FakeEvidenceApi implements EvidenceApi {
+  Attachment? uploadResult;
+  Object? uploadError;
+  int uploadCalls = 0;
+  final List<String> keys = [];
+  final List<String> fileNames = [];
+
+  @override
+  Future<Attachment> upload(
+    String itemId,
+    File file, {
+    required String idempotencyKey,
+    required String fileName,
+    required String contentType,
+  }) async {
+    uploadCalls += 1;
+    keys.add(idempotencyKey);
+    fileNames.add(fileName);
+    if (uploadError != null) {
+      throw uploadError!;
+    }
+    return uploadResult ??
+        Attachment(
+          attachmentId: 'a-$uploadCalls',
+          fileName: fileName,
+          contentType: contentType,
+          sizeBytes: await file.length(),
+          createdAt: DateTime.now().toIso8601String(),
+        );
+  }
+
+  @override
+  Future<List<Attachment>> list(String itemId) async => const [];
+
+  @override
+  Future<Uint8List> download(String attachmentId) async => Uint8List(0);
 }

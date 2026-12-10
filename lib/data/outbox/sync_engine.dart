@@ -1,8 +1,11 @@
 import 'package:dio/dio.dart';
+import 'package:path/path.dart' as p;
 
 import '../../core/http/app_failure.dart';
 import '../api/audit_api.dart';
 import '../cache/audit_cache.dart';
+import '../media/media_storage.dart';
+import '../models/audit_execution.dart';
 import 'outbox_operation.dart';
 import 'outbox_queue.dart';
 
@@ -27,11 +30,15 @@ class SyncEngine {
     required this.queue,
     required this.executionApi,
     required this.cache,
+    this.evidenceApi,
+    this.mediaStorage,
   });
 
   final OutboxQueue queue;
   final AuditExecutionApi executionApi;
   final AuditCache cache;
+  final EvidenceApi? evidenceApi;
+  final MediaStorage? mediaStorage;
 
   Future<SyncOutcome> flush() async {
     await queue.ensureLoaded();
@@ -63,13 +70,47 @@ class SyncEngine {
             }
             changed.add(operation.executionId);
           case OutboxKind.evidence:
-            await queue.markFailed(operation.id, 'Unggah bukti belum didukung di versi ini.');
-            return SyncOutcome(
-              status: SyncStatus.failed,
-              operation: operation,
-              failure: const AppFailure(message: 'Unggah bukti belum didukung di versi ini.'),
-              changedExecutionIds: changed,
+            final api = evidenceApi;
+            final media = mediaStorage;
+            final path = operation.mediaPath;
+            final key = operation.idempotencyKey;
+            if (api == null || media == null || path == null || key == null) {
+              await queue.markFailed(operation.id, 'Bukti foto tidak dapat diunggah.');
+              return SyncOutcome(
+                status: SyncStatus.failed,
+                operation: operation,
+                failure: const AppFailure(message: 'Bukti foto tidak dapat diunggah.'),
+                changedExecutionIds: changed,
+              );
+            }
+            final file = await media.file(path);
+            if (file == null) {
+              await queue.markFailed(operation.id, 'File foto tidak ditemukan.');
+              return SyncOutcome(
+                status: SyncStatus.failed,
+                operation: operation,
+                failure: const AppFailure(message: 'File foto tidak ditemukan.'),
+                changedExecutionIds: changed,
+              );
+            }
+            await api.upload(
+              operation.entityId,
+              file,
+              idempotencyKey: key,
+              fileName: operation.fileName ?? p.basename(path),
+              contentType: operation.contentType ?? 'image/jpeg',
             );
+            final execution = await cache.loadExecution(operation.executionId);
+            if (execution != null) {
+              final matches = execution.items.where((item) => item.id == operation.entityId);
+              if (matches.isNotEmpty) {
+                await cache.saveExecution(
+                  execution.withEvidenceCount(operation.entityId, matches.first.evidenceCount + 1),
+                );
+              }
+            }
+            await media.delete(path);
+            changed.add(operation.executionId);
           case OutboxKind.finding:
             await queue.markFailed(operation.id, 'Temuan belum didukung di versi ini.');
             return SyncOutcome(

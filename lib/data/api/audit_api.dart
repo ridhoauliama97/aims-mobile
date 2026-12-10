@@ -1,5 +1,9 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
+import '../models/attachment.dart';
 import '../models/audit_execution.dart';
 import '../models/audit_plan.dart';
 import '../models/checklist_template.dart';
@@ -105,5 +109,67 @@ class HttpAuditExecutionApi implements AuditExecutionApi {
       data: {'response': response, 'remarks': remarks},
     );
     return AuditResponse.fromJson(result.data!);
+  }
+}
+
+abstract interface class EvidenceApi {
+  Future<Attachment> upload(
+    String itemId,
+    File file, {
+    required String idempotencyKey,
+    required String fileName,
+    required String contentType,
+  });
+
+  Future<List<Attachment>> list(String itemId);
+
+  Future<Uint8List> download(String attachmentId);
+}
+
+class HttpEvidenceApi implements EvidenceApi {
+  HttpEvidenceApi(this._dio);
+
+  final Dio _dio;
+
+  @override
+  Future<Attachment> upload(
+    String itemId,
+    File file, {
+    required String idempotencyKey,
+    required String fileName,
+    required String contentType,
+  }) async {
+    final length = await file.length();
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/audit-execution-items/$itemId/evidence',
+      data: file.openRead(),
+      options: Options(
+        headers: {
+          Headers.contentLengthHeader: length,
+          Headers.contentTypeHeader: contentType,
+          'x-file-name': fileName,
+          'idempotency-key': idempotencyKey,
+        },
+      ),
+    );
+    return Attachment.fromJson(response.data!);
+  }
+
+  @override
+  Future<List<Attachment>> list(String itemId) async {
+    final response = await _dio.get<List<dynamic>>('/audit-execution-items/$itemId/evidence');
+    return (response.data ?? const [])
+        .whereType<Map>()
+        .map((row) => Attachment.fromJson(Map<String, dynamic>.from(row)))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<Uint8List> download(String attachmentId) async {
+    final response = await _dio.get<List<int>>(
+      '/attachments/$attachmentId/download',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return Uint8List.fromList(response.data ?? const []);
   }
 }
