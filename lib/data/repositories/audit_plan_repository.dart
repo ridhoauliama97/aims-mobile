@@ -14,20 +14,20 @@ class AuditPlanRepository {
   Future<PageResult<AuditPlanSummary>?> cachedPlans() => _cache.loadPlans();
 
   Future<PageResult<AuditPlanSummary>> fetchFirstPage() async {
-    final page = await _api.listMyPlans();
+    final page = await mapDioFailure(() => _api.listMyPlans());
     await _cache.savePlans(page, append: false);
     return page;
   }
 
   Future<PageResult<AuditPlanSummary>> fetchNextPage(int page) async {
-    final result = await _api.listMyPlans(page: page);
+    final result = await mapDioFailure(() => _api.listMyPlans(page: page));
     await _cache.savePlans(result, append: true);
     return result;
   }
 
   Future<AuditPlanDetail> detail(String planId) async {
     try {
-      final plan = await _api.detail(planId);
+      final plan = await mapDioFailure(() => _api.detail(planId));
       await _cache.savePlan(plan);
       return plan;
     } on AppFailure catch (failure) {
@@ -43,7 +43,8 @@ class AuditPlanRepository {
 
   Future<AuditPlanDetail?> cachedDetail(String planId) => _cache.loadPlan(planId);
 
-  Future<List<ChecklistTemplate>> checklistTemplates() => _api.checklistTemplates();
+  Future<List<ChecklistTemplate>> checklistTemplates() =>
+      mapDioFailure(() => _api.checklistTemplates());
 
   Future<AuditPlanDetail> start(
     String planId, {
@@ -51,18 +52,20 @@ class AuditPlanRepository {
     String? auditeeUnitId,
     String? comment,
   }) async {
-    final plan = await _api.startAudit(
-      planId,
-      versionId: versionId,
-      auditeeUnitId: auditeeUnitId,
-      comment: comment,
+    final plan = await mapDioFailure(
+      () => _api.startAudit(
+        planId,
+        versionId: versionId,
+        auditeeUnitId: auditeeUnitId,
+        comment: comment,
+      ),
     );
     await _cache.savePlan(plan);
     return plan;
   }
 
   Future<AuditPlanDetail> submit(String planId, {String? comment}) async {
-    final plan = await _api.submitAudit(planId, comment: comment);
+    final plan = await mapDioFailure(() => _api.submitAudit(planId, comment: comment));
     await _cache.savePlan(plan);
     return plan;
   }

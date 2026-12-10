@@ -45,7 +45,7 @@ class SessionController extends Notifier<SessionState> {  @override
     final interceptor = ref.read(sessionInterceptorProvider);
     interceptor.setToken(cookie);
     try {
-      final profile = await ref.read(authApiProvider).me();
+      final profile = await mapDioFailure(() => ref.read(authApiProvider).me());
       await store.writeProfile(profile.toJson());
       state = SessionAuthenticated(profile: profile);
     } on AppFailure catch (failure) {
@@ -66,8 +66,10 @@ class SessionController extends Notifier<SessionState> {  @override
 
   Future<void> login(String username, String password) async {
     try {
-      await ref.read(authApiProvider).login(username, password);
-      final profile = await ref.read(authApiProvider).me();
+      await mapDioFailure(
+        () => ref.read(authApiProvider).login(username, password),
+      );
+      final profile = await mapDioFailure(() => ref.read(authApiProvider).me());
       await ref.read(sessionStoreProvider).writeProfile(profile.toJson());
       state = SessionAuthenticated(profile: profile);
     } on AppFailure {

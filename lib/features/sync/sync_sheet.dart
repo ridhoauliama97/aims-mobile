@@ -101,8 +101,7 @@ class _OperationTile extends ConsumerWidget {
       ),
     );
     if (confirmed == true) {
-      await ref.read(outboxQueueProvider)?.discard(operation.id);
-      await ref.read(syncControllerProvider.notifier).syncNow();
+      await ref.read(syncControllerProvider.notifier).discard(operation);
     }
   }
 

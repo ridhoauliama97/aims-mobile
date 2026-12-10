@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
+import '../../core/http/app_failure.dart';
 import '../api/audit_api.dart';
 import '../media/media_storage.dart';
 import '../models/attachment.dart';
@@ -32,7 +33,9 @@ class EvidenceRepository {
     );
   }
 
-  Future<List<Attachment>> list(String itemId) => api.list(itemId);
+  Future<List<Attachment>> list(String itemId) =>
+      mapDioFailure(() => api.list(itemId));
 
-  Future<Uint8List> download(String attachmentId) => api.download(attachmentId);
+  Future<Uint8List> download(String attachmentId) =>
+      mapDioFailure(() => api.download(attachmentId));
 }

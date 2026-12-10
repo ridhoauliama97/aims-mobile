@@ -20,6 +20,21 @@ final profileFixture = UserProfile(
   scopeKind: 'organization',
 );
 
+final secondProfileFixture = UserProfile(
+  id: 'user-2',
+  username: '5678',
+  fullname: 'Auditor Dua',
+  email: null,
+  phone: null,
+  division: null,
+  company: null,
+  avatarUrl: null,
+  signatureUrl: null,
+  roles: const ['AUDITOR'],
+  permissions: const ['audit_plans:read'],
+  scopeKind: 'organization',
+);
+
 const brandingFixture = Branding(
   appName: 'AIMS',
   appSubtitle: 'Audit & Improvement Management System',

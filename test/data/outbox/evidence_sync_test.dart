@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:aims_mobile/app/data_providers.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/audit_cache.dart';
 import 'package:aims_mobile/data/media/media_storage.dart';
@@ -7,6 +8,7 @@ import 'package:aims_mobile/data/outbox/outbox_queue.dart';
 import 'package:aims_mobile/data/outbox/outbox_store.dart';
 import 'package:aims_mobile/data/outbox/sync_engine.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fakes.dart';
@@ -105,6 +107,25 @@ void main() {
     expect(outcome.status, SyncStatus.transient);
     expect(queue.pendingCount, 1);
     expect(photo.existsSync(), isTrue);
+  });
+
+  test('the production sync engine provider includes evidence dependencies', () async {
+    final container = ProviderContainer(
+      overrides: [
+        auditCacheProvider.overrideWithValue(cache),
+        outboxQueueProvider.overrideWithValue(queue),
+        auditExecutionApiProvider.overrideWithValue(FakeAuditExecutionApi()),
+        evidenceApiProvider.overrideWithValue(api),
+        mediaStorageProvider.overrideWithValue(media),
+      ],
+    );
+    addTearDown(container.dispose);
+    await enqueue();
+
+    final outcome = await container.read(syncEngineProvider)!.flush();
+
+    expect(outcome.status, SyncStatus.done);
+    expect(api.uploadCalls, 1);
   });
 
   test('a retry reuses the same idempotency key', () async {

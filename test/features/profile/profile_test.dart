@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:aims_mobile/app/providers.dart';
 import 'package:aims_mobile/core/storage/user_storage.dart';
 import 'package:aims_mobile/features/profile/profile_controller.dart';
+import 'package:aims_mobile/features/profile/profile_screen.dart';
 import 'package:aims_mobile/features/session/session_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,6 +61,20 @@ void main() {
 
     expect(outbox.existsSync(), isTrue);
     expect(container.read(sessionControllerProvider), isA<SessionUnauthenticated>());
+  });
+
+  test('the avatar follows the current user', () async {
+    auth.avatarBytes = Uint8List.fromList([1]);
+    expect(await container.read(avatarProvider.future), [1]);
+
+    await container
+        .read(profileControllerProvider.notifier)
+        .logout(discardPending: false);
+    auth.profile = secondProfileFixture;
+    auth.avatarBytes = Uint8List.fromList([2]);
+    await container.read(sessionControllerProvider.notifier).login('5678', 'secret');
+
+    expect(await container.read(avatarProvider.future), [2]);
   });
 
   test('discardPending removes only the current user data', () async {

@@ -13,6 +13,10 @@ import '../sync/sync_controller.dart';
 import 'profile_controller.dart';
 
 final avatarProvider = FutureProvider<Uint8List?>((ref) async {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) {
+    return null;
+  }
   try {
     return await ref.watch(authApiProvider).avatar();
   } catch (_) {

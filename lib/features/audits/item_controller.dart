@@ -6,6 +6,7 @@ import '../../app/data_providers.dart';
 import '../../core/http/app_failure.dart';
 import '../../data/models/audit_execution.dart';
 import '../sync/sync_controller.dart';
+import 'checklist_controller.dart';
 
 class ItemState {
   const ItemState({
@@ -78,15 +79,16 @@ class ItemController extends AsyncNotifier<ItemState> {
       remarks: current.draftRemarks,
       respondedAt: DateTime.now().toIso8601String(),
     );
+    await ref
+        .read(outboxQueueProvider)
+        ?.enqueueRespond(key.executionId, key.itemId, value, current.draftRemarks);
     final execution = await repository.updateLocalResponse(
       key.executionId,
       key.itemId,
       response,
     );
     final updatedItem = execution.items.firstWhere((item) => item.id == key.itemId);
-    await ref
-        .read(outboxQueueProvider)
-        ?.enqueueRespond(key.executionId, key.itemId, value, current.draftRemarks);
+    ref.invalidate(checklistControllerProvider(key.executionId));
     state = AsyncData(current.copyWith(item: updatedItem, clearError: true));
     unawaited(ref.read(syncControllerProvider.notifier).syncNow());
   }
@@ -110,15 +112,16 @@ class ItemController extends AsyncNotifier<ItemState> {
       remarks: remarks,
       clearRemarks: remarks == null,
     );
+    await ref
+        .read(outboxQueueProvider)
+        ?.enqueueRespond(key.executionId, key.itemId, response.response, remarks);
     final execution = await repository.updateLocalResponse(
       key.executionId,
       key.itemId,
       updatedResponse,
     );
     final updatedItem = execution.items.firstWhere((item) => item.id == key.itemId);
-    await ref
-        .read(outboxQueueProvider)
-        ?.enqueueRespond(key.executionId, key.itemId, response.response, remarks);
+    ref.invalidate(checklistControllerProvider(key.executionId));
     state = AsyncData(
       current.copyWith(
         item: updatedItem,

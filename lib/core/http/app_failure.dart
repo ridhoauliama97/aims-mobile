@@ -17,14 +17,15 @@ class AppFailure implements Exception {
     final body = _asMap(error.response?.data);
     final code = body?['code'] as String?;
     final correlationId = body?['correlationId'] as String?;
+    final isLogin = error.requestOptions.path.endsWith('/auth/login');
 
     if (status == 401) {
       return AppFailure(
-        message: 'Sesi berakhir. Silakan masuk lagi.',
+        message: isLogin ? 'NIK atau password salah.' : 'Sesi berakhir. Silakan masuk lagi.',
         code: code,
         correlationId: correlationId,
         statusCode: status,
-        isUnauthorized: true,
+        isUnauthorized: !isLogin,
       );
     }
     if (status == 429) {
@@ -62,6 +63,9 @@ class AppFailure implements Exception {
   final bool isNetwork;
   final bool isUnauthorized;
 
+  bool get isTransient =>
+      statusCode == 429 || (statusCode != null && statusCode! >= 500);
+
   static Map<String, dynamic>? _asMap(Object? data) {
     if (data is Map<String, dynamic>) {
       return data;
@@ -87,4 +91,14 @@ class AppFailure implements Exception {
 
   @override
   String toString() => message;
+}
+
+Future<T> mapDioFailure<T>(Future<T> Function() action) async {
+  try {
+    return await action();
+  } on AppFailure {
+    rethrow;
+  } on DioException catch (error) {
+    throw AppFailure.fromDio(error);
+  }
 }

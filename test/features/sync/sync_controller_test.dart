@@ -1,0 +1,185 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:aims_mobile/app/data_providers.dart';
+import 'package:aims_mobile/app/providers.dart';
+import 'package:aims_mobile/core/connectivity/connectivity_monitor.dart';
+import 'package:aims_mobile/core/storage/local_store.dart';
+import 'package:aims_mobile/data/cache/audit_cache.dart';
+import 'package:aims_mobile/data/outbox/outbox_queue.dart';
+import 'package:aims_mobile/data/media/media_storage.dart';
+import 'package:aims_mobile/data/outbox/outbox_operation.dart';
+import 'package:aims_mobile/data/outbox/outbox_store.dart';
+import 'package:aims_mobile/data/outbox/sync_engine.dart';
+import 'package:aims_mobile/features/session/session_controller.dart';
+import 'package:aims_mobile/features/sync/sync_controller.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/fakes.dart';
+import '../../support/fixtures.dart';
+
+class _FakeConnectivity implements ConnectivityMonitor {
+  final controller = StreamController<bool>.broadcast();
+
+  @override
+  Stream<bool> get onOnline => controller.stream;
+
+  @override
+  Future<bool> isOnline() async => true;
+}
+
+class _BlockingEngine extends SyncEngine {
+  _BlockingEngine({
+    required super.queue,
+    required super.executionApi,
+    required super.cache,
+  });
+
+  final completer = Completer<void>();
+
+  @override
+  Future<SyncOutcome> flush({bool Function()? shouldContinue}) async {
+    await completer.future;
+    for (final operation in queue.operations.toList()) {
+      await queue.remove(operation.id);
+    }
+    return const SyncOutcome(status: SyncStatus.done);
+  }
+}
+
+class _NoopEngine extends SyncEngine {
+  _NoopEngine({
+    required super.queue,
+    required super.executionApi,
+    required super.cache,
+  });
+
+  @override
+  Future<SyncOutcome> flush({bool Function()? shouldContinue}) async =>
+      const SyncOutcome(status: SyncStatus.idle);
+}
+
+class _ThrowingEngine extends SyncEngine {
+  _ThrowingEngine({
+    required super.queue,
+    required super.executionApi,
+    required super.cache,
+  });
+
+  @override
+  Future<SyncOutcome> flush({bool Function()? shouldContinue}) async {
+    throw StateError('boom');
+  }
+}
+
+void main() {
+  late Directory dir;
+  late AuditCache cache;
+  late OutboxQueue queue;
+  late _FakeConnectivity monitor;
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('aims-sync-controller');
+    cache = AuditCache(LocalStore(dir));
+    queue = OutboxQueue(OutboxStore(LocalStore(dir)));
+    await queue.ensureLoaded();
+    monitor = _FakeConnectivity();
+  });
+
+  tearDown(() async {
+    await monitor.controller.close();
+    await dir.delete(recursive: true);
+  });
+
+  ProviderContainer containerWith(SyncEngine engine, {MediaStorage? media}) {
+    final container = ProviderContainer(
+      overrides: [
+        sessionStoreProvider.overrideWithValue(
+          InMemorySessionStore(initialProfile: profileFixture.toJson()),
+        ),
+        authApiProvider.overrideWithValue(FakeAuthApi()..profile = profileFixture),
+        currentUserIdProvider.overrideWithValue('user-1'),
+        outboxQueueProvider.overrideWithValue(queue),
+        auditCacheProvider.overrideWithValue(cache),
+        connectivityMonitorProvider.overrideWithValue(monitor),
+        syncEngineProvider.overrideWithValue(engine),
+        if (media != null) mediaStorageProvider.overrideWithValue(media),
+      ],
+    );
+    addTearDown(container.dispose);
+    return container;
+  }
+
+  test('pending is published from the queue before the flush completes', () async {
+    final engine = _BlockingEngine(
+      queue: queue,
+      executionApi: FakeAuditExecutionApi(),
+      cache: cache,
+    );
+    final container = containerWith(engine);
+    await queue.enqueueRespond('e1', 'i1', 'comply', null);
+
+    final flush = container.read(syncControllerProvider.notifier).syncNow();
+    await Future<void>.delayed(Duration.zero);
+
+    final running = container.read(syncControllerProvider);
+    expect(running.syncing, isTrue);
+    expect(running.pending, 1);
+
+    engine.completer.complete();
+    await flush;
+
+    expect(container.read(syncControllerProvider).syncing, isFalse);
+    expect(container.read(syncControllerProvider).pending, 0);
+  });
+
+  test('discarding a respond reverts the cache and removes dependent media', () async {
+    final media = MediaStorage(dir);
+    final photo = File('${dir.path}/photo.jpg')..writeAsBytesSync([1, 2, 3]);
+    await cache.saveExecution(executionFixture());
+    await queue.enqueueRespond('e1', 'i1', 'non_comply', null);
+    await queue.enqueueEvidence(
+      'e1',
+      'i1',
+      mediaPath: photo.path,
+      fileName: 'photo.jpg',
+      contentType: 'image/jpeg',
+      idempotencyKey: 'key-1',
+    );
+    final engine = _NoopEngine(
+      queue: queue,
+      executionApi: FakeAuditExecutionApi(),
+      cache: cache,
+    );
+    final container = containerWith(engine, media: media);
+    final respond = queue.operations.firstWhere(
+      (operation) => operation.kind == OutboxKind.respond,
+    );
+
+    await container.read(syncControllerProvider.notifier).discard(respond);
+
+    expect(queue.pendingCount, 0);
+    final cached = await cache.loadExecution('e1');
+    expect(cached!.items.first.response, isNull);
+    expect(photo.existsSync(), isFalse);
+  });
+
+  test('an unexpected flush error clears syncing instead of wedging it', () async {
+    final engine = _ThrowingEngine(
+      queue: queue,
+      executionApi: FakeAuditExecutionApi(),
+      cache: cache,
+    );
+    final container = containerWith(engine);
+    await queue.enqueueRespond('e1', 'i1', 'comply', null);
+
+    final outcome = await container.read(syncControllerProvider.notifier).syncNow();
+
+    expect(outcome?.status, SyncStatus.failed);
+    final state = container.read(syncControllerProvider);
+    expect(state.syncing, isFalse);
+    expect(state.pending, 1);
+    expect(state.failure?.message, contains('Sinkronisasi gagal'));
+  });
+}

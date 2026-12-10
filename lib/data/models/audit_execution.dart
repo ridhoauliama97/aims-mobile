@@ -229,6 +229,22 @@ class AuditFindingRef {
   };
 }
 
+extension AuditExecutionResponseClear on AuditExecution {
+  AuditExecution withoutResponse(String itemId) {
+    return AuditExecution(
+      id: id,
+      executionNo: executionNo,
+      status: status,
+      plan: plan,
+      items: items
+          .map(
+            (item) => item.id == itemId ? item.copyWith(clearResponse: true) : item,
+          )
+          .toList(growable: false),
+    );
+  }
+}
+
 extension AuditExecutionFinding on AuditExecution {
   AuditExecution withFinding(String itemId, AuditFindingRef finding) {
     return AuditExecution(

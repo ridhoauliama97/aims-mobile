@@ -11,6 +11,7 @@ import 'package:aims_mobile/data/models/audit_plan.dart';
 import 'package:aims_mobile/data/models/checklist_template.dart';
 import 'package:aims_mobile/data/models/finding.dart';
 import 'package:aims_mobile/data/models/page_result.dart';
+import 'package:aims_mobile/data/outbox/sync_engine.dart';
 import 'package:aims_mobile/features/sync/sync_controller.dart';
 import 'package:dio/dio.dart';
 
@@ -52,6 +53,7 @@ class InMemorySessionStore implements SessionStore {
 class FakeAdapter implements HttpClientAdapter {
   RequestOptions? lastRequest;
   ResponseBody respond = ResponseBody.fromString('{}', 200);
+  Object? error;
 
   @override
   Future<ResponseBody> fetch(
@@ -60,6 +62,9 @@ class FakeAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     lastRequest = options;
+    if (error != null) {
+      throw error!;
+    }
     return respond;
   }
 
@@ -92,8 +97,10 @@ class FakeAuthApi implements AuthApi {
   @override
   Future<void> logout() async {}
 
+  Uint8List avatarBytes = Uint8List(0);
+
   @override
-  Future<Uint8List> avatar() async => Uint8List(0);
+  Future<Uint8List> avatar() async => avatarBytes;
 }
 
 class FakeAuditPlanApi implements AuditPlanApi {
@@ -170,6 +177,7 @@ class FakeAuditExecutionApi implements AuditExecutionApi {
 
   AuditResponse? respondResult;
   Object? respondError;
+  Future<void>? respondGate;
   int respondCalls = 0;
 
   @override
@@ -185,6 +193,10 @@ class FakeAuditExecutionApi implements AuditExecutionApi {
   @override
   Future<AuditResponse> respond(String itemId, String response, String? remarks) async {
     respondCalls += 1;
+    final gate = respondGate;
+    if (gate != null) {
+      await gate;
+    }
     if (respondError != null) {
       throw respondError!;
     }
@@ -217,7 +229,7 @@ class FakeSyncController extends SyncController {
   SyncState build() => const SyncState();
 
   @override
-  Future<void> syncNow() async {}
+  Future<SyncOutcome?> syncNow() async => null;
 }
 
 class FakeEvidenceApi implements EvidenceApi {

@@ -7,6 +7,7 @@ import '../../core/widgets/async_view.dart';
 import '../../data/models/audit_plan.dart';
 import '../session/session_controller.dart';
 import '../sync/sync_banner.dart';
+import '../sync/sync_controller.dart';
 import 'audit_list_controller.dart';
 import 'widgets/audit_card.dart';
 
@@ -21,15 +22,17 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(
-      () => ref.read(auditListControllerProvider.notifier).refresh(silent: true),
-    );
+    Future.microtask(() async {
+      await ref.read(auditListControllerProvider.notifier).refresh(silent: true);
+      await ref.read(syncControllerProvider.notifier).syncNow();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(auditListControllerProvider);
     final userId = ref.watch(currentUserIdProvider);
+    final session = ref.watch(sessionControllerProvider);
 
     return DefaultTabController(
       length: 4,
@@ -56,14 +59,34 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
           value: value,
           onRetry: () => ref.read(auditListControllerProvider.notifier).refresh(),
           builder: (state) {
-            Future<void> refresh() =>
-                ref.read(auditListControllerProvider.notifier).refresh();
+            Future<void> refresh() async {
+              await ref.read(syncControllerProvider.notifier).syncNow();
+              await ref.read(auditListControllerProvider.notifier).refresh();
+            }
             void loadMore() {
               ref.read(auditListControllerProvider.notifier).loadMore();
             }
             return Column(
               children: [
                 const SyncBanner(),
+                if (session is SessionAuthenticated && session.offline)
+                  Container(
+                    width: double.infinity,
+                    color: AimsColors.navy.withValues(alpha: 0.06),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.cloud_off_outlined, size: 16, color: AimsColors.navy),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Mode offline — menampilkan data tersimpan.',
+                            style: TextStyle(fontSize: 13),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (state.refreshError != null)
                   Container(
                     width: double.infinity,

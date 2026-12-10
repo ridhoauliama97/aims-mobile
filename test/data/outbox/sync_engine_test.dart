@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/audit_cache.dart';
 import 'package:aims_mobile/data/outbox/outbox_queue.dart';
 import 'package:aims_mobile/data/outbox/outbox_store.dart';
+import 'package:aims_mobile/data/models/audit_execution.dart';
 import 'package:aims_mobile/data/outbox/sync_engine.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,6 +100,81 @@ void main() {
     expect(outcome.status, SyncStatus.failed);
     expect(outcome.operation?.entityId, 'i1');
     expect(queue.operations.first.failed, isTrue);
+    expect(queue.pendingCount, 2);
+  });
+
+  test('a 5xx response is transient and keeps the op unfailed', () async {
+    await queue.enqueueRespond('e1', 'i1', 'comply', null);
+    api.respondError = _dioError(
+      status: 503,
+      data: {'message': 'Service unavailable'},
+    );
+
+    final outcome = await engine.flush();
+
+    expect(outcome.status, SyncStatus.transient);
+    expect(queue.pendingCount, 1);
+    expect(queue.operations.single.failed, isFalse);
+  });
+
+  test('an in-flight respond is not replaced by a newer answer', () async {
+    await cache.saveExecution(executionFixture());
+    await queue.enqueueRespond('e1', 'i1', 'non_comply', null);
+    final gate = Completer<void>();
+    api.respondGate = gate.future;
+
+    final firstFlush = engine.flush();
+    await Future<void>.delayed(Duration.zero);
+    await queue.enqueueRespond('e1', 'i1', 'comply', null);
+    gate.complete();
+    await firstFlush;
+
+    expect(api.respondCalls, 1);
+    expect(queue.pendingCount, 1);
+    expect(queue.operations.single.payload['response'], 'comply');
+
+    final secondOutcome = await engine.flush();
+
+    expect(secondOutcome.status, SyncStatus.done);
+    expect(api.respondCalls, 2);
+    expect(queue.pendingCount, 0);
+  });
+
+  test('an automatic finding in the respond result refreshes the cache', () async {
+    await cache.saveExecution(executionFixture());
+    await queue.enqueueRespond('e1', 'i1', 'non_comply', null);
+    api.respondResult = const AuditResponse(
+      id: 'r2',
+      response: 'non_comply',
+      remarks: null,
+      respondedAt: null,
+      findingId: 'f-auto',
+    );
+    api.result = executionFixture(
+      finding: const AuditFindingRef(
+        id: 'f-auto',
+        findingNo: 'F-AUTO',
+        status: 'open',
+        title: 'Temuan otomatis',
+      ),
+    );
+
+    final outcome = await engine.flush();
+
+    expect(outcome.status, SyncStatus.done);
+    final cached = await cache.loadExecution('e1');
+    expect(cached!.items.first.finding?.findingNo, 'F-AUTO');
+  });
+
+  test('shouldContinue stops the loop before later operations', () async {
+    await queue.enqueueRespond('e1', 'i1', 'comply', null);
+    await queue.enqueueRespond('e1', 'i2', 'comply', null);
+    var checks = 0;
+
+    final outcome = await engine.flush(shouldContinue: () => checks++ < 2);
+
+    expect(outcome.status, SyncStatus.idle);
+    expect(api.respondCalls, 1);
     expect(queue.pendingCount, 2);
   });
 

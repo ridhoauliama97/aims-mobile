@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/data_providers.dart';
 import '../../core/http/app_failure.dart';
+import '../../data/models/audit_execution.dart';
 import '../../data/outbox/outbox_operation.dart';
 import '../../data/outbox/outbox_queue.dart';
 import '../../data/outbox/sync_engine.dart';
@@ -53,11 +54,20 @@ class SyncState {
 
 class SyncController extends Notifier<SyncState> {
   bool _disposed = false;
+  bool _cancelled = false;
+  Timer? _retryTimer;
 
   @override
   SyncState build() {
     final queue = ref.watch(outboxQueueProvider);
     final monitor = ref.watch(connectivityMonitorProvider);
+    ref.listen<SessionState>(sessionControllerProvider, (previous, next) {
+      if (next is SessionUnauthenticated) {
+        _cancelled = true;
+      } else if (next is SessionAuthenticated) {
+        _cancelled = false;
+      }
+    });
     unawaited(_load(queue));
     final subscription = monitor.onOnline.listen((online) {
       if (online) {
@@ -66,44 +76,122 @@ class SyncController extends Notifier<SyncState> {
     });
     ref.onDispose(() {
       _disposed = true;
+      _retryTimer?.cancel();
       subscription.cancel();
     });
     return const SyncState();
   }
 
-  Future<void> syncNow() async {
-    if (_disposed || state.syncing || ref.read(currentUserIdProvider) == null) {
-      return;
+  Future<SyncOutcome?> syncNow() async {
+    if (_disposed || state.syncing) {
+      return null;
+    }
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null || _cancelled) {
+      return null;
     }
     final engine = ref.read(syncEngineProvider);
     final queue = ref.read(outboxQueueProvider);
     if (engine == null || queue == null) {
-      return;
-    }
-    state = state.copyWith(syncing: true, clearFailure: true);
-    final outcome = await engine.flush();
-    if (_disposed) {
-      return;
+      return null;
     }
     await queue.ensureLoaded();
     if (_disposed) {
-      return;
+      return null;
     }
-    state = SyncState(
-      syncing: false,
+
+    state = state.copyWith(
+      syncing: true,
       pending: queue.pendingCount,
       pendingItemIds: _itemIds(queue, null),
       pendingRespondItemIds: _itemIds(queue, OutboxKind.respond),
       pendingFindingItemIds: _itemIds(queue, OutboxKind.finding),
-      lastStatus: outcome.status,
-      failure: outcome.failure,
+      clearFailure: true,
     );
+
+    SyncOutcome? outcome;
+    try {
+      outcome = await engine.flush(
+        shouldContinue: () =>
+            !_disposed &&
+            !_cancelled &&
+            ref.read(currentUserIdProvider) == userId,
+      );
+    } catch (_) {
+      outcome = const SyncOutcome(
+        status: SyncStatus.failed,
+        failure: AppFailure(message: 'Sinkronisasi gagal. Coba lagi.'),
+      );
+    } finally {
+      if (!_disposed) {
+        await queue.ensureLoaded();
+        state = SyncState(
+          syncing: false,
+          pending: queue.pendingCount,
+          pendingItemIds: _itemIds(queue, null),
+          pendingRespondItemIds: _itemIds(queue, OutboxKind.respond),
+          pendingFindingItemIds: _itemIds(queue, OutboxKind.finding),
+          lastStatus: outcome?.status ?? SyncStatus.failed,
+          failure: outcome?.failure,
+        );
+      }
+    }
+
+    if (_disposed) {
+      return outcome;
+    }
     for (final executionId in outcome.changedExecutionIds) {
       ref.invalidate(checklistControllerProvider(executionId));
     }
     if (outcome.status == SyncStatus.unauthorized) {
       ref.read(sessionControllerProvider.notifier).forceLogout();
     }
+    if (outcome.status == SyncStatus.done &&
+        queue.pendingCount > 0 &&
+        !_cancelled) {
+      unawaited(syncNow());
+    }
+    if (outcome.status == SyncStatus.transient) {
+      _scheduleRetry(const Duration(seconds: 5));
+    } else if (outcome.status == SyncStatus.offline) {
+      _scheduleRetry(const Duration(seconds: 20));
+    }
+    return outcome;
+  }
+
+  Future<void> discard(OutboxOperation operation) async {
+    final queue = ref.read(outboxQueueProvider);
+    if (queue == null) {
+      return;
+    }
+    final cache = ref.read(auditCacheProvider);
+    final media = ref.read(mediaStorageProvider);
+    if (operation.kind == OutboxKind.respond) {
+      final dependents = queue.operations
+          .where(
+            (item) =>
+                item.executionId == operation.executionId &&
+                item.entityId == operation.entityId,
+          )
+          .toList(growable: false);
+      for (final dependent in dependents) {
+        if (dependent.kind == OutboxKind.evidence && dependent.mediaPath != null) {
+          await media?.delete(dependent.mediaPath!);
+        }
+      }
+      if (cache != null) {
+        final execution = await cache.loadExecution(operation.executionId);
+        if (execution != null) {
+          await cache.saveExecution(execution.withoutResponse(operation.entityId));
+        }
+      }
+      ref.invalidate(checklistControllerProvider(operation.executionId));
+    } else if (operation.kind == OutboxKind.evidence &&
+        operation.mediaPath != null) {
+      await media?.delete(operation.mediaPath!);
+    }
+    await queue.discard(operation.id);
+    await syncNow();
   }
 
   Future<void> _load(OutboxQueue? queue) async {
@@ -120,6 +208,15 @@ class SyncController extends Notifier<SyncState> {
       pendingRespondItemIds: _itemIds(queue, OutboxKind.respond),
       pendingFindingItemIds: _itemIds(queue, OutboxKind.finding),
     );
+  }
+
+  void _scheduleRetry(Duration delay) {
+    _retryTimer?.cancel();
+    _retryTimer = Timer(delay, () {
+      if (!_disposed && !_cancelled) {
+        unawaited(syncNow());
+      }
+    });
   }
 
   Set<String> _itemIds(OutboxQueue queue, OutboxKind? kind) => queue.operations

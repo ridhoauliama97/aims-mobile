@@ -67,7 +67,12 @@ class _SubmitDialogState extends ConsumerState<SubmitDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (execution == null)
-              const LinearProgressIndicator()
+              checklist.hasError
+                  ? const Text(
+                      'Gagal memuat checklist. Tutup dan coba lagi.',
+                      style: TextStyle(fontSize: 13, color: AimsColors.nonComply),
+                    )
+                  : const LinearProgressIndicator()
             else ...[
               Text('$answered/${execution.items.length} item terjawab'),
               const SizedBox(height: 2),

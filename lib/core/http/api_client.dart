@@ -4,10 +4,10 @@ import '../config/api_config.dart';
 import 'session_interceptor.dart';
 
 class ApiClient {
-  ApiClient({required this.sessionInterceptor, String baseUrl = ApiConfig.baseUrl})
+  ApiClient({required this.sessionInterceptor, String? baseUrl})
     : dio = Dio(
         BaseOptions(
-          baseUrl: '$baseUrl/api/v1',
+          baseUrl: '${baseUrl ?? ApiConfig.baseUrl}/api/v1',
           connectTimeout: const Duration(seconds: 10),
           receiveTimeout: const Duration(seconds: 20),
           sendTimeout: const Duration(seconds: 60),

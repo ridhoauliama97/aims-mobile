@@ -1,3 +1,4 @@
+import '../../core/http/app_failure.dart';
 import '../api/audit_api.dart';
 import '../cache/audit_cache.dart';
 import '../models/audit_execution.dart';
@@ -11,7 +12,7 @@ class AuditExecutionRepository {
   Future<AuditExecution?> cached(String executionId) => _cache.loadExecution(executionId);
 
   Future<AuditExecution> refresh(String executionId) async {
-    final execution = await _api.execution(executionId);
+    final execution = await mapDioFailure(() => _api.execution(executionId));
     await _cache.saveExecution(execution);
     return execution;
   }

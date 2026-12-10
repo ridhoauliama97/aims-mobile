@@ -14,12 +14,14 @@ class SyncBanner extends ConsumerWidget {
     final sync = ref.watch(syncControllerProvider);
     final problem =
         sync.lastStatus == SyncStatus.failed ||
-        sync.lastStatus == SyncStatus.unauthorized;
+        sync.lastStatus == SyncStatus.unauthorized ||
+        sync.lastStatus == SyncStatus.transient;
     final visible =
         sync.pending > 0 ||
         sync.lastStatus == SyncStatus.offline ||
         sync.lastStatus == SyncStatus.failed ||
-        sync.lastStatus == SyncStatus.unauthorized;
+        sync.lastStatus == SyncStatus.unauthorized ||
+        sync.lastStatus == SyncStatus.transient;
     if (!visible) {
       return const SizedBox.shrink();
     }
@@ -29,6 +31,7 @@ class SyncBanner extends ConsumerWidget {
       SyncStatus.offline => 'Offline — ${sync.pending} perubahan tersimpan',
       SyncStatus.failed => 'Sinkronisasi gagal — ${sync.pending} perubahan tertunda',
       SyncStatus.unauthorized => 'Sesi berakhir — masuk ulang untuk sinkron',
+      SyncStatus.transient => 'Sedang diproses — mencoba lagi',
       _ => '${sync.pending} perubahan menunggu sinkron',
     };
 

@@ -41,9 +41,14 @@ class SyncEngine {
   final EvidenceApi? evidenceApi;
   final MediaStorage? mediaStorage;
 
-  Future<SyncOutcome> flush() async {
+  Future<SyncOutcome> flush({bool Function()? shouldContinue}) async {
+    bool alive() => shouldContinue?.call() ?? true;
+
     await queue.ensureLoaded();
     if (queue.operations.isEmpty) {
+      return const SyncOutcome(status: SyncStatus.idle);
+    }
+    if (!alive()) {
       return const SyncOutcome(status: SyncStatus.idle);
     }
     final head = queue.operations.first;
@@ -57,6 +62,10 @@ class SyncEngine {
 
     final changed = <String>{};
     for (final operation in queue.operations.toList()) {
+      if (!alive()) {
+        return SyncOutcome(status: SyncStatus.idle, changedExecutionIds: changed);
+      }
+      queue.markInFlight(operation.id);
       try {
         switch (operation.kind) {
           case OutboxKind.respond:
@@ -66,15 +75,25 @@ class SyncEngine {
               operation.payload['remarks'] as String?,
             );
             if (response.findingId != null) {
-              final fresh = await executionApi.execution(operation.executionId);
-              await cache.saveExecution(fresh);
+              try {
+                final fresh = await executionApi.execution(operation.executionId);
+                if (alive()) {
+                  await cache.saveExecution(fresh);
+                }
+              } catch (_) {
+                // The response is saved; the auto-created finding can be
+                // refreshed on the next execution fetch.
+              }
             } else {
               final execution = await cache.loadExecution(operation.executionId);
               if (execution != null) {
-                await cache.saveExecution(execution.withResponse(operation.entityId, response));
+                await cache.saveExecution(
+                  execution.withResponse(operation.entityId, response),
+                );
               }
             }
             changed.add(operation.executionId);
+
           case OutboxKind.evidence:
             final api = evidenceApi;
             final media = mediaStorage;
@@ -106,22 +125,34 @@ class SyncEngine {
               fileName: operation.fileName ?? p.basename(path),
               contentType: operation.contentType ?? 'image/jpeg',
             );
+            if (!alive()) {
+              return SyncOutcome(status: SyncStatus.idle, changedExecutionIds: changed);
+            }
             final execution = await cache.loadExecution(operation.executionId);
             if (execution != null) {
-              final matches = execution.items.where((item) => item.id == operation.entityId);
+              final matches = execution.items.where(
+                (item) => item.id == operation.entityId,
+              );
               if (matches.isNotEmpty) {
                 await cache.saveExecution(
-                  execution.withEvidenceCount(operation.entityId, matches.first.evidenceCount + 1),
+                  execution.withEvidenceCount(
+                    operation.entityId,
+                    matches.first.evidenceCount + 1,
+                  ),
                 );
               }
             }
             await media.delete(path);
             changed.add(operation.executionId);
+
           case OutboxKind.finding:
             final finding = await executionApi.raiseFinding(
               operation.entityId,
               FindingDraft.fromJson(operation.payload),
             );
+            if (!alive()) {
+              return SyncOutcome(status: SyncStatus.idle, changedExecutionIds: changed);
+            }
             final execution = await cache.loadExecution(operation.executionId);
             if (execution != null) {
               await cache.saveExecution(
@@ -138,54 +169,106 @@ class SyncEngine {
             }
             changed.add(operation.executionId);
         }
+
+        if (!alive()) {
+          return SyncOutcome(status: SyncStatus.idle, changedExecutionIds: changed);
+        }
         await queue.remove(operation.id);
-      } on DioException catch (error) {
-        final failure = AppFailure.fromDio(error);
-        if (failure.isNetwork) {
-          return SyncOutcome(
-            status: SyncStatus.offline,
-            changedExecutionIds: changed,
-            failure: failure,
-          );
-        }
-        if (failure.isUnauthorized) {
-          return SyncOutcome(
-            status: SyncStatus.unauthorized,
-            changedExecutionIds: changed,
-            failure: failure,
-          );
-        }
-        if (operation.kind == OutboxKind.evidence &&
-            failure.statusCode == 409 &&
-            failure.message.contains('still being processed')) {
-          return SyncOutcome(
-            status: SyncStatus.transient,
-            changedExecutionIds: changed,
-            operation: operation,
-            failure: failure,
-          );
-        }
-        if (operation.kind == OutboxKind.finding &&
-            failure.statusCode == 409 &&
-            failure.message.toLowerCase().contains('already has a finding')) {
-          final fresh = await executionApi.execution(operation.executionId);
-          final matches = fresh.items.where((item) => item.id == operation.entityId);
-          if (matches.isNotEmpty && matches.first.finding != null) {
-            await cache.saveExecution(fresh);
-            changed.add(operation.executionId);
-            await queue.remove(operation.id);
-            continue;
-          }
-        }
-        await queue.markFailed(operation.id, failure.message);
-        return SyncOutcome(
-          status: SyncStatus.failed,
-          operation: operation,
-          failure: failure,
-          changedExecutionIds: changed,
+      } on AppFailure catch (failure) {
+        final outcome = await _handleFailure(
+          failure,
+          operation,
+          changed,
+          alive,
         );
+        if (outcome != null) {
+          return outcome;
+        }
+      } on DioException catch (error) {
+        final outcome = await _handleFailure(
+          AppFailure.fromDio(error),
+          operation,
+          changed,
+          alive,
+        );
+        if (outcome != null) {
+          return outcome;
+        }
+      } finally {
+        queue.clearInFlight(operation.id);
       }
     }
     return SyncOutcome(status: SyncStatus.done, changedExecutionIds: changed);
+  }
+
+  Future<SyncOutcome?> _handleFailure(
+    AppFailure failure,
+    OutboxOperation operation,
+    Set<String> changed,
+    bool Function() alive,
+  ) async {
+    if (!alive()) {
+      return const SyncOutcome(status: SyncStatus.idle);
+    }
+    if (failure.isNetwork) {
+      return SyncOutcome(
+        status: SyncStatus.offline,
+        changedExecutionIds: changed,
+        failure: failure,
+      );
+    }
+    if (failure.isUnauthorized) {
+      return SyncOutcome(
+        status: SyncStatus.unauthorized,
+        changedExecutionIds: changed,
+        failure: failure,
+      );
+    }
+    if (failure.isTransient) {
+      return SyncOutcome(
+        status: SyncStatus.transient,
+        changedExecutionIds: changed,
+        operation: operation,
+        failure: failure,
+      );
+    }
+    if (operation.kind == OutboxKind.evidence &&
+        failure.statusCode == 409 &&
+        failure.message.contains('still being processed')) {
+      return SyncOutcome(
+        status: SyncStatus.transient,
+        changedExecutionIds: changed,
+        operation: operation,
+        failure: failure,
+      );
+    }
+    if (operation.kind == OutboxKind.finding &&
+        failure.statusCode == 409 &&
+        failure.message.toLowerCase().contains('already has a finding')) {
+      try {
+        final fresh = await executionApi.execution(operation.executionId);
+        final matches = fresh.items.where(
+          (item) => item.id == operation.entityId,
+        );
+        if (matches.isNotEmpty && matches.first.finding != null) {
+          if (alive()) {
+            await cache.saveExecution(fresh);
+            changed.add(operation.executionId);
+            await queue.remove(operation.id);
+            return null;
+          }
+          return const SyncOutcome(status: SyncStatus.idle);
+        }
+      } catch (_) {
+        // Fall through to a failed operation below.
+      }
+    }
+    await queue.markFailed(operation.id, failure.message);
+    return SyncOutcome(
+      status: SyncStatus.failed,
+      operation: operation,
+      failure: failure,
+      changedExecutionIds: changed,
+    );
   }
 }

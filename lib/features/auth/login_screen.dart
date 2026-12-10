@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../data/models/branding.dart';
+import '../session/session_controller.dart';
 import 'login_controller.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -41,6 +42,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final login = ref.watch(loginControllerProvider);
+    final session = ref.watch(sessionControllerProvider);
+    final sessionError = session is SessionUnauthenticated ? session.message : null;
     final branding = ref.watch(brandingProvider).value ?? Branding.fallback;
     final logo = ref.watch(brandingLogoProvider).value;
 
@@ -98,10 +101,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 value == null || value.isEmpty ? 'Password wajib diisi' : null,
                             onFieldSubmitted: (_) => _submit(),
                           ),
-                          if (login.error != null) ...[
+                          if (login.error != null || sessionError != null) ...[
                             const SizedBox(height: 16),
                             Text(
-                              login.error!,
+                              login.error ?? sessionError!,
                               style: const TextStyle(color: AimsColors.nonComply),
                             ),
                           ],

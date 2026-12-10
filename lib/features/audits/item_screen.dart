@@ -247,6 +247,8 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                     _StatusLine(
                       pending: pending,
                       failed: failed,
+                      hasResponse: item.response != null,
+                      hasDraft: state.draftRemarks != null,
                       onRetry: () =>
                           ref.read(syncControllerProvider.notifier).syncNow(),
                     ),
@@ -265,11 +267,15 @@ class _StatusLine extends StatelessWidget {
   const _StatusLine({
     required this.pending,
     required this.failed,
+    required this.hasResponse,
+    required this.hasDraft,
     required this.onRetry,
   });
 
   final bool pending;
   final bool failed;
+  final bool hasResponse;
+  final bool hasDraft;
   final VoidCallback onRetry;
 
   @override
@@ -297,6 +303,22 @@ class _StatusLine extends StatelessWidget {
           Text(
             'Menunggu sinkron.',
             style: TextStyle(fontSize: 13, color: AimsColors.pending),
+          ),
+        ],
+      );
+    }
+    if (!hasResponse) {
+      return Row(
+        children: [
+          const Icon(Icons.edit_note_outlined, size: 16, color: AimsColors.muted),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              hasDraft
+                  ? 'Draft lokal. Pilih jawaban untuk menyimpan.'
+                  : 'Belum dijawab.',
+              style: const TextStyle(fontSize: 13, color: AimsColors.muted),
+            ),
           ),
         ],
       );

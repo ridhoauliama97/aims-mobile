@@ -8,6 +8,7 @@ import '../../core/format/date_format.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/status_badge.dart';
 import 'audit_detail_controller.dart';
+import '../sync/sync_banner.dart';
 import 'start_audit_sheet.dart';
 import 'submit_dialog.dart';
 
@@ -75,7 +76,11 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Detail Audit')),
-      body: AsyncView<AuditDetailState>(
+      body: Column(
+        children: [
+          const SyncBanner(),
+          Expanded(
+            child: AsyncView<AuditDetailState>(
         value: value,
         onRetry: () =>
             ref.read(auditDetailControllerProvider(widget.planId).notifier).refresh(),
@@ -178,6 +183,9 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
             ),
           );
         },
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: value.value == null
           ? null

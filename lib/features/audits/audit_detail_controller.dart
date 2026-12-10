@@ -4,6 +4,7 @@ import '../../app/data_providers.dart';
 import '../../core/http/app_failure.dart';
 import '../../data/models/audit_plan.dart';
 import '../../data/models/checklist_template.dart';
+import 'audit_list_controller.dart';
 
 class AuditDetailState {
   const AuditDetailState({
@@ -103,6 +104,7 @@ class AuditDetailController extends AsyncNotifier<AuditDetailState> {
         comment: comment,
       );
       state = AsyncData(AuditDetailState(plan: plan));
+      ref.invalidate(auditListControllerProvider);
       return plan.execution?.id;
     } on AppFailure catch (failure) {
       state = AsyncData(current.copyWith(starting: false, startError: failure));
@@ -120,6 +122,7 @@ class AuditDetailController extends AsyncNotifier<AuditDetailState> {
     try {
       final plan = await repository.submit(planId, comment: comment);
       state = AsyncData(AuditDetailState(plan: plan));
+      ref.invalidate(auditListControllerProvider);
       return true;
     } on AppFailure catch (failure) {
       state = AsyncData(current.copyWith(submitting: false, submitError: failure));

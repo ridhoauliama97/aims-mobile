@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../core/widgets/async_view.dart';
 import '../sync/sync_banner.dart';
+import '../sync/sync_controller.dart';
 import 'checklist_controller.dart';
 import 'widgets/checklist_item_tile.dart';
 
@@ -21,14 +22,16 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(
-      () => ref.read(checklistControllerProvider(widget.executionId).notifier).refresh(),
-    );
+    Future.microtask(() async {
+      await ref.read(syncControllerProvider.notifier).syncNow();
+      await ref.read(checklistControllerProvider(widget.executionId).notifier).refresh();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(checklistControllerProvider(widget.executionId));
+    final sync = ref.watch(syncControllerProvider);
     final title = value.value?.execution.plan.title ?? 'Checklist';
 
     return Scaffold(
@@ -42,8 +45,10 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
         onRetry: () =>
             ref.read(checklistControllerProvider(widget.executionId).notifier).refresh(),
         builder: (state) {
-          Future<void> refresh() =>
-              ref.read(checklistControllerProvider(widget.executionId).notifier).refresh();
+          Future<void> refresh() async {
+            await ref.read(syncControllerProvider.notifier).syncNow();
+            await ref.read(checklistControllerProvider(widget.executionId).notifier).refresh();
+          }
           final children = <Widget>[
             if (state.refreshError != null)
               Container(
@@ -118,6 +123,7 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
                 for (final item in section.items)
                   ChecklistItemTile(
                     item: item,
+                    pending: sync.pendingItemIds.contains(item.id),
                     onTap: () => context.push(
                       '/executions/${widget.executionId}/items/${item.id}',
                     ),

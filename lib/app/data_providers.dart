@@ -99,6 +99,8 @@ final syncEngineProvider = Provider<SyncEngine?>((ref) {
     queue: queue,
     executionApi: ref.watch(auditExecutionApiProvider),
     cache: cache,
+    evidenceApi: ref.watch(evidenceApiProvider),
+    mediaStorage: ref.watch(mediaStorageProvider),
   );
 });
 

@@ -10,6 +10,7 @@ class OutboxQueue {
   final Uuid _uuid;
   List<OutboxOperation> _operations = [];
   bool _loaded = false;
+  final Set<String> _inFlight = {};
 
   List<OutboxOperation> get operations => List.unmodifiable(_operations);
 
@@ -27,6 +28,12 @@ class OutboxQueue {
       .where((operation) => operation.entityId == itemId)
       .toList(growable: false);
 
+  void markInFlight(String id) => _inFlight.add(id);
+
+  void clearInFlight(String id) => _inFlight.remove(id);
+
+  bool isInFlight(String id) => _inFlight.contains(id);
+
   Future<void> enqueueRespond(
     String executionId,
     String itemId,
@@ -41,7 +48,7 @@ class OutboxQueue {
     final index = _operations.indexWhere(
       (operation) => operation.kind == OutboxKind.respond && operation.entityId == itemId,
     );
-    if (index >= 0) {
+    if (index >= 0 && !_inFlight.contains(_operations[index].id)) {
       _operations[index] = _operations[index].copyWith(
         payload: payload,
         failed: false,
@@ -109,6 +116,7 @@ class OutboxQueue {
   Future<void> remove(String id) async {
     await ensureLoaded();
     _operations.removeWhere((operation) => operation.id == id);
+    _inFlight.remove(id);
     await _persist();
   }
 
@@ -124,6 +132,7 @@ class OutboxQueue {
     } else {
       _operations.removeWhere((item) => item.id == id);
     }
+    _inFlight.remove(id);
     await _persist();
   }
 

@@ -1,3 +1,4 @@
+import '../../core/http/app_failure.dart';
 import '../api/lookup_api.dart';
 
 class LookupRepository {
@@ -7,8 +8,23 @@ class LookupRepository {
   Map<String, String>? _organizationUnits;
   Map<String, String>? _users;
 
-  Future<Map<String, String>> organizationUnits() async =>
-      _organizationUnits ??= await _api.organizationUnits();
+  Future<Map<String, String>> organizationUnits() async {
+    final cached = _organizationUnits;
+    if (cached != null) {
+      return cached;
+    }
+    final loaded = await mapDioFailure(() => _api.organizationUnits());
+    _organizationUnits = loaded;
+    return loaded;
+  }
 
-  Future<Map<String, String>> users() async => _users ??= await _api.users();
+  Future<Map<String, String>> users() async {
+    final cached = _users;
+    if (cached != null) {
+      return cached;
+    }
+    final loaded = await mapDioFailure(() => _api.users());
+    _users = loaded;
+    return loaded;
+  }
 }

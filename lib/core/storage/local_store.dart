@@ -33,8 +33,8 @@ class LocalStore {
     await target.parent.create(recursive: true);
     final temp = File('${target.path}.tmp');
     await temp.writeAsString(jsonEncode(value), flush: true);
-    // shortcut: Windows rename cannot replace an existing file, so delete first; revisit if atomicity becomes critical.
-    if (await target.exists()) {
+    // On Android/Unix rename replaces atomically; Windows needs delete-first.
+    if (Platform.isWindows && await target.exists()) {
       await target.delete();
     }
     await temp.rename(target.path);

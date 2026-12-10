@@ -49,7 +49,8 @@ class SessionInterceptor extends Interceptor {
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
-    if (err.response?.statusCode == 401) {
+    final isLogin = err.requestOptions.path.endsWith('/auth/login');
+    if (err.response?.statusCode == 401 && !isLogin) {
       _clear();
       onUnauthorized?.call();
     }
