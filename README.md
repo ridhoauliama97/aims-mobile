@@ -34,7 +34,7 @@ flutter analyze
 flutter test
 ```
 
-Current suite: 70 tests covering the session interceptor, per-user storage, audit list cache, detail/start, checklist progress, outbox ordering/retry, evidence idempotency, finding reconciliation, submit guard, and logout isolation.
+Current suite: 87 tests covering the session interceptor, per-user storage, audit list cache, detail/start, checklist progress, outbox ordering/retry and session scoping, evidence idempotency, finding reconciliation, submit guard, logout isolation, and real HTTP failure mapping.
 
 ## Build
 
