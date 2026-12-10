@@ -260,7 +260,7 @@ Memakai prinsip `frontend-design`, `ui-taste`, `ui-ux-pro-max`, dan `ui-design`.
 
 - **Karakter**: tenang, padat informasi, tanpa dekorasi. Satu elemen yang berani: rail status vertikal di tiap item checklist. Sisanya disiplin.
 - **Warna**: Ink `#0F172A`, Slate `#334155`, Muted `#64748B`, Paper `#F8FAFC`, Surface `#FFFFFF`, Border `#E2E8F0`. Brand navy `#1E3A5F` (header/identitas, selaras web), aksi biru `#2563EB` (selaras web). Sinyal: sesuai `#16A34A`, tidak sesuai `#DC2626`, N/A `#64748B`, tertunda `#D97706`. Tidak memakai warna sinyal untuk dekorasi.
-- **Tipografi**: Plus Jakarta Sans (UI, judul, isi) + JetBrains Mono (kode audit, nomor item, timestamp). Body 16sp, line-height 1.5; skala 28/20/16/14/12. Font dibundel agar tetap tampil offline.
+- **Tipografi**: Barlow (UI, isi) + Barlow Semi Condensed (judul) + IBM Plex Mono (kode audit, nomor item, timestamp). Barlow dipilih karena karakter industrial-signage dan tersedia sebagai static weight sehingga rendering konsisten di Android; IBM Plex Mono memisahkan data teknis dari teks. Body 16sp, line-height 1.5; skala 28/20/16/14/12. Font dibundel agar tetap tampil offline.
 - **Layout**: gutter 16dp, grid 8dp, radius 12dp hanya untuk kartu dan sheet — bukan semua elemen. Baris checklist memakai divider, bukan kartu bertumpuk. Aksi utama berupa bottom bar full-width 52dp dengan safe area.
 - **Ikon**: satu keluarga (Material Symbols outlined). Tanpa emoji sebagai ikon.
 - **Motion**: 150–220 ms ease-out untuk pemilihan jawaban, badge sinkron, dan transisi sheet. Tidak ada animasi masuk per section. Hormati `MediaQuery.disableAnimations`.
