@@ -2,6 +2,7 @@ import '../../core/http/app_failure.dart';
 import '../api/audit_api.dart';
 import '../cache/audit_cache.dart';
 import '../models/audit_plan.dart';
+import '../models/checklist_template.dart';
 import '../models/page_result.dart';
 
 class AuditPlanRepository {
@@ -41,4 +42,22 @@ class AuditPlanRepository {
   }
 
   Future<AuditPlanDetail?> cachedDetail(String planId) => _cache.loadPlan(planId);
+
+  Future<List<ChecklistTemplate>> checklistTemplates() => _api.checklistTemplates();
+
+  Future<AuditPlanDetail> start(
+    String planId, {
+    required String versionId,
+    String? auditeeUnitId,
+    String? comment,
+  }) async {
+    final plan = await _api.startAudit(
+      planId,
+      versionId: versionId,
+      auditeeUnitId: auditeeUnitId,
+      comment: comment,
+    );
+    await _cache.savePlan(plan);
+    return plan;
+  }
 }

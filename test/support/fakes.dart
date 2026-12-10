@@ -5,6 +5,7 @@ import 'package:aims_mobile/data/api/auth_api.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
 import 'package:aims_mobile/data/api/audit_api.dart';
 import 'package:aims_mobile/data/models/audit_plan.dart';
+import 'package:aims_mobile/data/models/checklist_template.dart';
 import 'package:aims_mobile/data/models/page_result.dart';
 import 'package:dio/dio.dart';
 
@@ -99,8 +100,12 @@ class FakeAuditPlanApi implements AuditPlanApi {
   );
   PageResult<AuditPlanSummary>? nextPage;
   AuditPlanDetail? detailResult;
+  AuditPlanDetail? startResult;
+  List<ChecklistTemplate> templates = const [];
   Object? error;
+  Object? startError;
   int calls = 0;
+  int startCalls = 0;
 
   @override
   Future<PageResult<AuditPlanSummary>> listMyPlans({int page = 1, int pageSize = 50}) async {
@@ -120,5 +125,22 @@ class FakeAuditPlanApi implements AuditPlanApi {
       throw UnimplementedError();
     }
     return detailResult!;
+  }
+
+  @override
+  Future<List<ChecklistTemplate>> checklistTemplates() async => templates;
+
+  @override
+  Future<AuditPlanDetail> startAudit(
+    String planId, {
+    required String versionId,
+    String? auditeeUnitId,
+    String? comment,
+  }) async {
+    startCalls += 1;
+    if (startError != null) {
+      throw startError!;
+    }
+    return startResult ?? detailResult!;
   }
 }

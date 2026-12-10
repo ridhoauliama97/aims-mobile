@@ -1,4 +1,6 @@
 import 'package:aims_mobile/data/models/audit_plan.dart';
+import 'package:aims_mobile/data/models/checklist_template.dart';
+import 'package:aims_mobile/data/models/workflow_action.dart';
 import 'package:aims_mobile/data/models/branding.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
 
@@ -34,3 +36,43 @@ AuditPlanSummary planFixture(String id, {String status = 'planned'}) => AuditPla
   organizationUnitId: null,
   leadAuditorUserId: null,
 );
+
+AuditPlanDetail detailFixture({
+  String status = 'scheduled',
+  bool withExecution = false,
+  List<String> actions = const ['start'],
+}) => AuditPlanDetail(
+  summary: const AuditPlanSummary(
+    id: 'p1',
+    planNo: 'AP-2026-0001',
+    title: 'Audit QA',
+    status: 'scheduled',
+    plannedStart: null,
+    plannedEnd: null,
+    organizationUnitId: 'u1',
+    leadAuditorUserId: 'user-1',
+  ),
+  objective: 'Memastikan proses sesuai standar.',
+  auditType: 'internal',
+  execution: withExecution
+      ? const AuditExecutionRef(id: 'e1', executionNo: 'AE-1', status: 'in_progress')
+      : null,
+  actions: actions
+      .map(
+        (code) => WorkflowAction(
+          actionCode: code,
+          name: code,
+          toStateCode: 'x',
+          requiresComment: false,
+          requiresEvidence: false,
+        ),
+      )
+      .toList(),
+  auditors: const [PlanAuditor(userId: 'user-1', isLead: true)],
+  schedules: const [],
+  scopes: const [],
+  findings: const [],
+);
+
+ChecklistTemplate templateFixture(String id, {String? versionId = 'v1'}) =>
+    ChecklistTemplate(id: id, code: 'C-$id', name: 'Checklist $id', currentVersionId: versionId);

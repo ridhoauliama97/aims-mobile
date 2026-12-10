@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/audits/audit_detail_screen.dart';
 import '../features/audits/audit_list_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/session/session_controller.dart';
@@ -37,8 +38,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/audits', builder: (context, state) => const AuditListScreen()),
       GoRoute(
         path: '/audits/:planId',
-        builder: (context, state) => _DetailPlaceholder(
+        builder: (context, state) => AuditDetailScreen(
           planId: state.pathParameters['planId']!,
+        ),
+      ),
+      GoRoute(
+        path: '/executions/:executionId',
+        builder: (context, state) => _ExecutionPlaceholder(
+          executionId: state.pathParameters['executionId']!,
         ),
       ),
       GoRoute(path: '/profile', builder: (context, state) => const _ProfilePlaceholder()),
@@ -46,16 +53,16 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
-class _DetailPlaceholder extends StatelessWidget {
-  const _DetailPlaceholder({required this.planId});
+class _ExecutionPlaceholder extends StatelessWidget {
+  const _ExecutionPlaceholder({required this.executionId});
 
-  final String planId;
+  final String executionId;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Detail Audit')),
-      body: Center(child: Text('Detail audit $planId')),
+      appBar: AppBar(title: const Text('Checklist')),
+      body: Center(child: Text('Checklist $executionId')),
     );
   }
 }

@@ -2,8 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/storage/user_storage.dart';
 import '../data/api/audit_api.dart';
+import '../data/api/lookup_api.dart';
 import '../data/cache/audit_cache.dart';
+import '../data/models/checklist_template.dart';
 import '../data/repositories/audit_plan_repository.dart';
+import '../data/repositories/lookup_repository.dart';
 import '../features/session/session_controller.dart';
 import 'providers.dart';
 
@@ -29,4 +32,28 @@ final auditPlanRepositoryProvider = Provider<AuditPlanRepository?>((ref) {
     return null;
   }
   return AuditPlanRepository(ref.watch(auditPlanApiProvider), cache);
+});
+
+final lookupApiProvider = Provider<LookupApi>(
+  (ref) => HttpLookupApi(ref.watch(apiClientProvider).dio),
+);
+
+final lookupRepositoryProvider = Provider<LookupRepository>(
+  (ref) => LookupRepository(ref.watch(lookupApiProvider)),
+);
+
+final organizationUnitsProvider = FutureProvider<Map<String, String>>(
+  (ref) => ref.watch(lookupRepositoryProvider).organizationUnits(),
+);
+
+final usersProvider = FutureProvider<Map<String, String>>(
+  (ref) => ref.watch(lookupRepositoryProvider).users(),
+);
+
+final checklistTemplatesProvider = FutureProvider<List<ChecklistTemplate>>((ref) async {
+  final repository = ref.watch(auditPlanRepositoryProvider);
+  if (repository == null) {
+    return const [];
+  }
+  return repository.checklistTemplates();
 });
