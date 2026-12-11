@@ -4,6 +4,9 @@ import 'package:aims_mobile/data/models/checklist_template.dart';
 import 'package:aims_mobile/data/models/five_s_assessment.dart';
 import 'package:aims_mobile/data/models/five_s_item.dart';
 import 'package:aims_mobile/data/models/five_s_schedule.dart';
+import 'package:aims_mobile/data/models/p3_assessment.dart';
+import 'package:aims_mobile/data/models/p3_item.dart';
+import 'package:aims_mobile/data/models/p3_schedule.dart';
 import 'package:aims_mobile/data/models/workflow_action.dart';
 import 'package:aims_mobile/data/models/branding.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
@@ -276,3 +279,136 @@ FiveSScheduleDetail fiveSScheduleFixture({
     riskContext: 'Konteks risiko',
   );
 }
+
+P3ScheduleSummary p3ScheduleSummaryFixture({String status = 'scheduled'}) =>
+    P3ScheduleSummary(
+      id: 's1',
+      title: 'P3 Kepala Shift',
+      status: status,
+      leaderEmployeeId: 'emp-leader',
+      assessorUserId: 'user-1',
+      scheduledStart: DateTime.utc(2026, 12, 12, 1),
+      organizationUnitId: 'u1',
+      templateVersionId: 'v1',
+    );
+
+P3ScheduleDetail p3ScheduleDetailFixture({
+  String status = 'scheduled',
+  String? assessmentId,
+  List<WorkflowAction>? actions,
+}) {
+  final resolvedActions =
+      actions ??
+      (status == 'scheduled'
+          ? const [
+              WorkflowAction(
+                actionCode: 'start',
+                name: 'Mulai',
+                toStateCode: 'in_progress',
+                requiresComment: false,
+                requiresEvidence: false,
+              ),
+            ]
+          : const <WorkflowAction>[]);
+  return P3ScheduleDetail(
+    summary: p3ScheduleSummaryFixture(status: status),
+    assessment: assessmentId == null
+        ? null
+        : P3ScheduleAssessmentRef(
+            id: assessmentId,
+            assessmentNo: 'P3A-1',
+            status: status == 'scheduled' ? 'in_progress' : status,
+            totalScore: null,
+          ),
+    actions: resolvedActions,
+    assessmentObjective: 'Tujuan assessment',
+    successCriteria: 'Kriteria keberhasilan',
+    evidenceExpectation: 'Ekspektasi bukti',
+    riskContext: 'Konteks risiko',
+  );
+}
+
+P3Item p3ItemFixture({
+  String id = 'i1',
+  double? score,
+  String? remarks,
+  String? conformity,
+  String? applicability,
+  String? evidenceSummary,
+  int evidenceCount = 0,
+  bool evidenceRequired = false,
+}) => P3Item(
+  id: id,
+  domainId: 'd1',
+  criterion: P3Criterion(
+    criterionNo: '1',
+    description: 'Kriteria 1 Pengajaran',
+    maxScore: 5,
+    weight: null,
+    isRequired: true,
+    evidenceRequired: evidenceRequired,
+    acceptanceCriteria: 'Ada bukti',
+    evidenceGuidance: 'Foto sesi',
+  ),
+  score: score,
+  isGap: false,
+  remarks: remarks,
+  conformityResult: conformity,
+  applicabilityJustification: applicability,
+  objectiveEvidenceSummary: evidenceSummary,
+  evidenceCount: evidenceCount,
+  finding: null,
+);
+
+P3Assessment p3AssessmentFixture({
+  String status = 'in_progress',
+  int itemCount = 2,
+  bool complete = false,
+}) => P3Assessment(
+  id: 'a1',
+  assessmentNo: 'P3A-1',
+  status: status,
+  totalScore: complete ? 80 : null,
+  scheduleId: 's1',
+  leaderEmployeeId: 'emp-leader',
+  templateVersionId: 'v1',
+  assessedAt: DateTime.utc(2026, 12, 12),
+  submittedAt: complete ? DateTime.utc(2026, 12, 12) : null,
+  assessmentObjective: 'Menilai pengajaran',
+  successCriteria: 'Standar diterapkan',
+  evidenceExpectation: 'Foto sesi',
+  riskContext: 'Lini produksi',
+  domains: const [
+    P3Domain(
+      id: 'd1',
+      code: 'PENGAJARAN',
+      name: 'Pengajaran',
+      sequenceNo: 1,
+    ),
+    P3Domain(
+      id: 'd2',
+      code: 'PENGAWASAN',
+      name: 'Pengawasan',
+      sequenceNo: 2,
+    ),
+    P3Domain(
+      id: 'd3',
+      code: 'PENGONTROLAN',
+      name: 'Pengontrolan',
+      sequenceNo: 3,
+    ),
+  ],
+  scores: complete
+      ? const [P3DomainScore(domainId: 'd1', score: 80)]
+      : const [],
+  items: List.generate(
+    itemCount,
+    (index) => p3ItemFixture(
+      id: 'i${index + 1}',
+      score: complete ? 4 : null,
+      remarks: complete ? 'OK' : null,
+      conformity: complete ? 'conforming' : null,
+      evidenceSummary: complete ? 'Bukti' : null,
+    ),
+  ),
+);

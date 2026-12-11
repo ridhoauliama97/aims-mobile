@@ -1,0 +1,150 @@
+import 'workflow_action.dart';
+
+class P3ScheduleSummary {
+  const P3ScheduleSummary({
+    required this.id,
+    required this.title,
+    required this.status,
+    required this.leaderEmployeeId,
+    required this.assessorUserId,
+    required this.scheduledStart,
+    required this.organizationUnitId,
+    required this.templateVersionId,
+  });
+
+  factory P3ScheduleSummary.fromJson(Map<String, dynamic> json) {
+    return P3ScheduleSummary(
+      id: json['id'] as String,
+      title: json['title'] as String?,
+      status: json['status'] as String? ?? '',
+      leaderEmployeeId: json['leader_employee_id'] as String? ?? '',
+      assessorUserId: json['assessor_user_id'] as String?,
+      scheduledStart: _date(json['scheduled_start']),
+      organizationUnitId: json['organization_unit_id'] as String?,
+      templateVersionId: json['p3_template_version_id'] as String?,
+    );
+  }
+
+  final String id;
+  final String? title;
+  final String status;
+  final String leaderEmployeeId;
+  final String? assessorUserId;
+  final DateTime? scheduledStart;
+  final String? organizationUnitId;
+  final String? templateVersionId;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'status': status,
+    'leader_employee_id': leaderEmployeeId,
+    'assessor_user_id': assessorUserId,
+    'scheduled_start': scheduledStart?.toIso8601String(),
+    'organization_unit_id': organizationUnitId,
+    'p3_template_version_id': templateVersionId,
+  };
+}
+
+class P3ScheduleAssessmentRef {
+  const P3ScheduleAssessmentRef({
+    required this.id,
+    required this.assessmentNo,
+    required this.status,
+    required this.totalScore,
+  });
+
+  factory P3ScheduleAssessmentRef.fromJson(Map<String, dynamic> json) {
+    return P3ScheduleAssessmentRef(
+      id: json['id'] as String,
+      assessmentNo: json['assessment_no'] as String?,
+      status: json['status'] as String? ?? '',
+      totalScore: _double(json['total_score']),
+    );
+  }
+
+  final String id;
+  final String? assessmentNo;
+  final String status;
+  final double? totalScore;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'assessment_no': assessmentNo,
+    'status': status,
+    'total_score': totalScore,
+  };
+}
+
+class P3ScheduleDetail {
+  const P3ScheduleDetail({
+    required this.summary,
+    required this.assessment,
+    required this.actions,
+    required this.assessmentObjective,
+    required this.successCriteria,
+    required this.evidenceExpectation,
+    required this.riskContext,
+  });
+
+  factory P3ScheduleDetail.fromJson(Map<String, dynamic> json) {
+    final assessment = json['assessment'];
+    return P3ScheduleDetail(
+      summary: P3ScheduleSummary.fromJson(json),
+      assessment: assessment is Map
+          ? P3ScheduleAssessmentRef.fromJson(
+              Map<String, dynamic>.from(assessment),
+            )
+          : null,
+      actions: (json['actions'] as List? ?? const [])
+          .whereType<Map>()
+          .map((row) => WorkflowAction.fromJson(Map<String, dynamic>.from(row)))
+          .toList(growable: false),
+      assessmentObjective: json['assessment_objective'] as String?,
+      successCriteria: json['success_criteria'] as String?,
+      evidenceExpectation: json['evidence_expectation'] as String?,
+      riskContext: json['risk_context'] as String?,
+    );
+  }
+
+  final P3ScheduleSummary summary;
+  final P3ScheduleAssessmentRef? assessment;
+  final List<WorkflowAction> actions;
+  final String? assessmentObjective;
+  final String? successCriteria;
+  final String? evidenceExpectation;
+  final String? riskContext;
+
+  String get id => summary.id;
+
+  bool get canStart =>
+      summary.status == 'scheduled' &&
+      actions.any((action) => action.actionCode == 'start');
+
+  Map<String, dynamic> toJson() => {
+    ...summary.toJson(),
+    'assessment': assessment?.toJson(),
+    'actions': actions.map((action) => action.toJson()).toList(),
+    'assessment_objective': assessmentObjective,
+    'success_criteria': successCriteria,
+    'evidence_expectation': evidenceExpectation,
+    'risk_context': riskContext,
+  };
+}
+
+DateTime? _date(Object? value) {
+  if (value == null) {
+    return null;
+  }
+  return DateTime.tryParse('$value');
+}
+
+double? _double(Object? value) {
+  if (value == null) {
+    return null;
+  }
+  if (value is num) {
+    return value.toDouble();
+  }
+  return double.tryParse('$value');
+}
