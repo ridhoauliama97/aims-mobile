@@ -145,6 +145,20 @@ class SyncEngine {
             await media.delete(path);
             changed.add(operation.executionId);
 
+          case OutboxKind.fiveSItem:
+            await queue.markFailed(
+              operation.id,
+              'Sinkronisasi 5S belum tersedia.',
+            );
+            return SyncOutcome(
+              status: SyncStatus.failed,
+              operation: operation,
+              failure: const AppFailure(
+                message: 'Sinkronisasi 5S belum tersedia.',
+              ),
+              changedExecutionIds: changed,
+            );
+
           case OutboxKind.finding:
             final finding = await executionApi.raiseFinding(
               operation.entityId,

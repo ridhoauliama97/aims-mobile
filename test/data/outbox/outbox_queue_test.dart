@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:aims_mobile/core/storage/local_store.dart';
+import 'package:aims_mobile/data/outbox/outbox_operation.dart';
 import 'package:aims_mobile/data/outbox/outbox_queue.dart';
 import 'package:aims_mobile/data/outbox/outbox_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,5 +80,47 @@ void main() {
 
     expect(queue.pendingForItem('item-1').single.entityId, 'item-1');
     expect(queue.pendingForItem('item-3'), isEmpty);
+  });
+
+  test('coalesces repeated 5S item edits into one operation', () async {
+    await queue.enqueueFiveSItem('ae1', 'i1', {'remarks': 'A'});
+    await queue.enqueueFiveSItem('ae1', 'i1', {'score': 3});
+    expect(queue.pendingCount, 1);
+    expect(queue.operations.single.payload, {'remarks': 'A', 'score': 3});
+  });
+
+  test('a later edit resets a failed 5S operation', () async {
+    await queue.enqueueFiveSItem('ae1', 'i1', {'score': 9});
+    await queue.markFailed(queue.operations.single.id, 'too high');
+    await queue.enqueueFiveSItem('ae1', 'i1', {'score': 3});
+    final op = queue.operations.single;
+    expect(op.failed, isFalse);
+    expect(op.lastError, isNull);
+    expect(op.payload['score'], 3);
+  });
+
+  test('evidence carries the module and role', () async {
+    await queue.enqueueEvidence(
+      'ae1',
+      'i1',
+      mediaPath: '/tmp/p.jpg',
+      fileName: 'p.jpg',
+      contentType: 'image/jpeg',
+      idempotencyKey: 'k1',
+      module: OutboxModule.fiveS,
+      evidenceRole: 'after',
+    );
+    expect(queue.operations.single.module, OutboxModule.fiveS);
+    expect(queue.operations.single.evidenceRole, 'after');
+  });
+
+  test('discarding a 5S item leaves audit operations intact', () async {
+    await queue.enqueueRespond('e1', 'i1', 'comply', null);
+    await queue.enqueueFiveSItem('ae1', 'i1', {'score': 3});
+    final fiveS = queue.operations.firstWhere(
+      (op) => op.kind == OutboxKind.fiveSItem,
+    );
+    await queue.discard(fiveS.id);
+    expect(queue.operations.single.kind, OutboxKind.respond);
   });
 }

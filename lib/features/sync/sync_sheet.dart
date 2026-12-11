@@ -80,6 +80,7 @@ class _OperationTile extends ConsumerWidget {
     OutboxKind.respond => 'Jawaban item',
     OutboxKind.evidence => 'Foto bukti',
     OutboxKind.finding => 'Temuan',
+    OutboxKind.fiveSItem => 'Penilaian 5S',
   };
 
   Future<void> _discard(BuildContext context, WidgetRef ref) async {
