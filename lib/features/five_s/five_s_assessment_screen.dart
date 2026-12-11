@@ -15,6 +15,7 @@ import 'five_s_assessment_controller.dart';
 import 'five_s_schedule_controller.dart';
 import 'widgets/criterion_card.dart';
 import 'widgets/domain_rail.dart';
+import 'widgets/five_s_evidence_strip.dart';
 
 class FiveSAssessmentScreen extends ConsumerStatefulWidget {
   const FiveSAssessmentScreen({super.key, required this.assessmentId});
@@ -360,7 +361,11 @@ class _FiveSAssessmentScreenState
                                             .discard(operation);
                                       }
                                     },
-                                    evidence: const SizedBox(),
+                                    evidence: FiveSEvidenceStrip(
+                                      assessmentId: assessment.id,
+                                      itemId: item.id,
+                                      enabled: stage != FiveSStage.readOnly,
+                                    ),
                                   ),
                                 ),
                             ],

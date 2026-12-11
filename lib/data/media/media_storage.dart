@@ -11,11 +11,15 @@ class MediaStorage {
   Directory get _mediaDir =>
       Directory(p.join(root.path, 'media'))..createSync(recursive: true);
 
-  Future<File> save(File source, {required String itemId}) async {
+  Future<File> save(
+    File source, {
+    required String itemId,
+    String prefix = 'audit',
+  }) async {
     final target = File(
       p.join(
         _mediaDir.path,
-        'audit-$itemId-${DateTime.now().millisecondsSinceEpoch}.jpg',
+        '$prefix-$itemId-${DateTime.now().millisecondsSinceEpoch}.jpg',
       ),
     );
     final compressed = await FlutterImageCompress.compressAndGetFile(

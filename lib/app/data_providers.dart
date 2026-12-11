@@ -18,6 +18,7 @@ import '../data/models/checklist_template.dart';
 import '../data/models/five_s_schedule.dart';
 import '../data/repositories/audit_execution_repository.dart';
 import '../data/repositories/audit_plan_repository.dart';
+import '../data/repositories/five_s_evidence_repository.dart';
 import '../data/repositories/five_s_repository.dart';
 import '../data/repositories/lookup_repository.dart';
 import '../features/session/session_controller.dart';
@@ -174,3 +175,17 @@ final fiveSAreasProvider = FutureProvider<List<FiveSArea>>((ref) async {
   }
   return repository.areas();
 });
+
+final fiveSEvidenceRepositoryProvider =
+    Provider<FiveSEvidenceRepository?>((ref) {
+      final queue = ref.watch(outboxQueueProvider);
+      final media = ref.watch(mediaStorageProvider);
+      if (queue == null || media == null) {
+        return null;
+      }
+      return FiveSEvidenceRepository(
+        api: ref.watch(fiveSEvidenceApiProvider),
+        queue: queue,
+        media: media,
+      );
+    });
