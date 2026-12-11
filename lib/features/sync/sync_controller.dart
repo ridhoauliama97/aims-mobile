@@ -14,6 +14,7 @@ import '../five_s/five_s_assessment_controller.dart';
 import '../five_s/widgets/five_s_evidence_strip.dart';
 import '../p3/p3_assessment_controller.dart';
 import '../p3/widgets/p3_evidence_strip.dart';
+import '../capa/capa_detail_controller.dart';
 import '../session/session_controller.dart';
 
 class SyncState {
@@ -176,6 +177,9 @@ class SyncController extends Notifier<SyncState> {
     for (final assessmentId in outcome.changedP3AssessmentIds) {
       ref.invalidate(p3AssessmentControllerProvider(assessmentId));
     }
+    for (final capaId in outcome.changedCapaIds) {
+      ref.invalidate(capaDetailControllerProvider(capaId));
+    }
     // Only the item whose photo just uploaded needs a fresh evidence list.
     for (final itemId in fiveSEvidenceItems) {
       final stillPending = queue.operations.any(
@@ -275,6 +279,31 @@ class SyncController extends Notifier<SyncState> {
         state = state.copyWith(
           failure: const AppFailure(
             message: 'Perubahan dibuang, tetapi data P3 gagal dimuat ulang.',
+          ),
+        );
+      }
+      return;
+    }
+    if (operation.module == OutboxModule.capa) {
+      if (operation.kind == OutboxKind.evidence && operation.mediaPath != null) {
+        await media?.delete(operation.mediaPath!);
+      }
+      await queue.discard(operation.id);
+      var refetchFailed = false;
+      final repository = ref.read(capaRepositoryProvider);
+      if (repository != null) {
+        try {
+          await repository.refreshDetail(operation.executionId);
+        } catch (_) {
+          refetchFailed = true;
+        }
+      }
+      ref.invalidate(capaDetailControllerProvider(operation.executionId));
+      await syncNow();
+      if (refetchFailed) {
+        state = state.copyWith(
+          failure: const AppFailure(
+            message: 'Perubahan dibuang, tetapi data CAPA gagal dimuat ulang.',
           ),
         );
       }

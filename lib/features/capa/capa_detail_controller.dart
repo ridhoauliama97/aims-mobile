@@ -1,0 +1,152 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/data_providers.dart';
+import '../../core/http/app_failure.dart';
+import '../../data/models/capa_detail.dart';
+import '../../data/outbox/outbox_operation.dart';
+import '../../data/outbox/outbox_queue.dart';
+import '../session/session_controller.dart';
+import '../sync/sync_controller.dart';
+
+class CapaDetailState {
+  const CapaDetailState({
+    required this.detail,
+    this.refreshError,
+    this.actionError,
+    this.actionRefreshError,
+    this.transitioning = false,
+    this.actionUnknown = false,
+  });
+
+  final CapaDetail detail;
+  final AppFailure? refreshError;
+  final AppFailure? actionError;
+  final AppFailure? actionRefreshError;
+  final bool transitioning;
+  final bool actionUnknown;
+
+  CapaDetailState copyWith({
+    CapaDetail? detail,
+    AppFailure? refreshError,
+    AppFailure? actionError,
+    AppFailure? actionRefreshError,
+    bool clearRefreshError = false,
+    bool clearActionError = false,
+    bool clearActionRefreshError = false,
+    bool? transitioning,
+    bool? actionUnknown,
+  }) {
+    return CapaDetailState(
+      detail: detail ?? this.detail,
+      refreshError: clearRefreshError
+          ? null
+          : (refreshError ?? this.refreshError),
+      actionError: clearActionError ? null : (actionError ?? this.actionError),
+      actionRefreshError: clearActionRefreshError
+          ? null
+          : (actionRefreshError ?? this.actionRefreshError),
+      transitioning: transitioning ?? this.transitioning,
+      actionUnknown: actionUnknown ?? this.actionUnknown,
+    );
+  }
+}
+
+bool capaCanUpdate(SessionState session) =>
+    session is SessionAuthenticated &&
+    session.profile.permissions.contains('corrective_actions:update');
+
+class CapaDetailController extends AsyncNotifier<CapaDetailState> {
+  CapaDetailController(this.capaId);
+
+  final String capaId;
+
+  @override
+  Future<CapaDetailState> build() async {
+    final repository = ref.watch(capaRepositoryProvider);
+    if (repository == null) {
+      throw StateError('Pengguna belum masuk.');
+    }
+    final cached = await repository.cachedDetail(capaId);
+    if (cached != null) {
+      return CapaDetailState(detail: cached);
+    }
+    return CapaDetailState(
+      detail: await repository.refreshDetail(capaId),
+    );
+  }
+
+  Future<void> refresh() async {
+    final repository = ref.read(capaRepositoryProvider);
+    if (repository == null) {
+      return;
+    }
+    final queue = ref.read(outboxQueueProvider);
+    await queue?.ensureLoaded();
+    if (state.value != null && capaPendingCount(queue, capaId) > 0) {
+      return;
+    }
+    try {
+      final detail = await repository.refreshDetail(capaId);
+      state = AsyncData(CapaDetailState(detail: detail));
+    } on AppFailure catch (failure) {
+      final current = state.value;
+      if (current != null) {
+        state = AsyncData(current.copyWith(refreshError: failure));
+      }
+    } catch (_) {
+      // Keep the cached detail when a local write fails.
+    }
+  }
+
+  Future<void> saveField(CapaFieldUpdate update) async {
+    final current = state.value;
+    final repository = ref.read(capaRepositoryProvider);
+    final queue = ref.read(outboxQueueProvider);
+    if (current == null || repository == null || queue == null) {
+      return;
+    }
+    state = AsyncData(
+      current.copyWith(
+        detail: update.applyTo(current.detail),
+        clearActionError: true,
+      ),
+    );
+    try {
+      await queue.enqueueCapaField(capaId, update.toJson());
+      await repository.updateLocalFields(capaId, update);
+    } catch (_) {
+      state = AsyncData(
+        current.copyWith(
+          actionError: const AppFailure(
+            message: 'Gagal menyimpan perubahan lokal.',
+          ),
+        ),
+      );
+      return;
+    }
+    unawaited(ref.read(syncControllerProvider.notifier).syncNow());
+  }
+
+  int pendingCount() =>
+      capaPendingCount(ref.read(outboxQueueProvider), capaId);
+}
+
+int capaPendingCount(OutboxQueue? queue, String capaId) {
+  return queue?.operations
+          .where(
+            (operation) =>
+                operation.module == OutboxModule.capa &&
+                operation.executionId == capaId,
+          )
+          .length ??
+      0;
+}
+
+final capaDetailControllerProvider =
+    AsyncNotifierProvider.family<
+      CapaDetailController,
+      CapaDetailState,
+      String
+    >(CapaDetailController.new);

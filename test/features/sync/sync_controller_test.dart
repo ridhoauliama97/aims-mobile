@@ -17,10 +17,12 @@ import 'package:aims_mobile/data/repositories/p3_evidence_repository.dart';
 import 'package:aims_mobile/data/repositories/p3_repository.dart';
 import 'package:aims_mobile/features/p3/widgets/p3_evidence_strip.dart';
 import 'package:aims_mobile/data/media/media_storage.dart';
+import 'package:aims_mobile/data/models/capa_detail.dart';
 import 'package:aims_mobile/data/outbox/outbox_operation.dart';
 import 'package:aims_mobile/data/outbox/outbox_store.dart';
 import 'package:aims_mobile/data/outbox/sync_engine.dart';
 import 'package:aims_mobile/features/five_s/five_s_assessment_controller.dart';
+import 'package:aims_mobile/features/capa/capa_detail_controller.dart';
 import 'package:aims_mobile/features/p3/p3_assessment_controller.dart';
 import 'package:aims_mobile/features/five_s/widgets/five_s_evidence_strip.dart';
 import 'package:aims_mobile/features/session/session_controller.dart';
@@ -144,6 +146,8 @@ void main() {
     P3Repository? p3Repository,
     P3Cache? p3Cache,
     P3EvidenceRepository? p3EvidenceRepository,
+    CapaRepository? capaRepository,
+    CapaCache? capaCache,
   }) {
     final container = ProviderContainer(
       overrides: [
@@ -174,9 +178,15 @@ void main() {
           ),
         capaApiProvider.overrideWithValue(FakeCapaApi()),
         capaEvidenceApiProvider.overrideWithValue(FakeCapaEvidenceApi()),
-        capaCacheProvider.overrideWithValue(CapaCache(LocalStore(dir))),
+        capaCacheProvider.overrideWithValue(
+          capaCache ?? CapaCache(LocalStore(dir)),
+        ),
         capaRepositoryProvider.overrideWithValue(
-          CapaRepository(FakeCapaApi(), CapaCache(LocalStore(dir))),
+          capaRepository ??
+              CapaRepository(
+                FakeCapaApi(),
+                capaCache ?? CapaCache(LocalStore(dir)),
+              ),
         ),
         if (fiveSCache != null) fiveSCacheProvider.overrideWithValue(fiveSCache),
         connectivityMonitorProvider.overrideWithValue(monitor),
@@ -504,6 +514,45 @@ void main() {
     expect(container.read(syncControllerProvider).pendingP3ItemIds, {'i1'});
     engine.completer.complete();
     await flush;
+  });
+
+  test('discard refetches a CAPA and restores server values', () async {
+    final capaCache = CapaCache(LocalStore(dir));
+    await capaCache.saveDetail(
+      CapaFieldUpdate.title('Lokal').applyTo(capaDetailFixture()),
+    );
+    final api = FakeCapaApi()..detailResult = capaDetailFixture();
+    final repository = CapaRepository(api, capaCache);
+    final engine = _NoopEngine(
+      queue: queue,
+      executionApi: FakeAuditExecutionApi(),
+      cache: cache,
+    );
+    final container = containerWith(
+      engine,
+      capaRepository: repository,
+      capaCache: capaCache,
+    );
+    await queue.enqueueCapaField('c1', {'title': 'Lokal'});
+    await queue.markFailed(queue.operations.single.id, 'too late');
+    final before = await container.read(
+      capaDetailControllerProvider('c1').future,
+    );
+    expect(before.detail.title, 'Lokal');
+
+    await container.read(syncControllerProvider.notifier).discard(
+      queue.operations.single,
+    );
+
+    expect(queue.pendingCount, 0);
+    expect(
+      (await capaCache.loadDetail('c1'))!.title,
+      'Melengkapi log pembuangan limbah B3',
+    );
+    final after = await container.read(
+      capaDetailControllerProvider('c1').future,
+    );
+    expect(after.detail.title, 'Melengkapi log pembuangan limbah B3');
   });
 
   test('publishes pending CAPA ids', () async {

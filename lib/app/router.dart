@@ -15,6 +15,7 @@ import '../features/home/home_screen.dart';
 import '../features/p3/p3_assessment_screen.dart';
 import '../features/p3/p3_list_screen.dart';
 import '../features/p3/p3_schedule_screen.dart';
+import '../features/capa/capa_detail_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/session/session_controller.dart';
 import '../features/splash/splash_screen.dart';
@@ -50,6 +51,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/five-s', builder: (context, state) => const FiveSListScreen()),
       GoRoute(path: '/p3', builder: (context, state) => const P3ListScreen()),
       GoRoute(path: '/capa', builder: (context, state) => const CapaListScreen()),
+      GoRoute(
+        path: '/capa/:id',
+        builder: (context, state) => CapaDetailScreen(
+          capaId: state.pathParameters['id']!,
+        ),
+      ),
       GoRoute(
         path: '/p3/schedules/:id',
         builder: (context, state) => P3ScheduleScreen(
