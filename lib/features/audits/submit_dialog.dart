@@ -25,6 +25,16 @@ class _SubmitDialogState extends ConsumerState<SubmitDialog> {
   final _comment = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    Future.microtask(
+      () => ref
+          .read(auditDetailControllerProvider(widget.planId).notifier)
+          .clearSubmitError(),
+    );
+  }
+
+  @override
   void dispose() {
     _comment.dispose();
     super.dispose();

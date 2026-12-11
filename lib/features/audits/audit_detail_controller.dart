@@ -131,6 +131,13 @@ class AuditDetailController extends AsyncNotifier<AuditDetailState> {
       return false;
     }
   }
+
+  void clearSubmitError() {
+    final current = state.value;
+    if (current?.submitError != null) {
+      state = AsyncData(current!.copyWith(clearSubmitError: true));
+    }
+  }
 }
 
 String? autoSelectedVersion(List<ChecklistTemplate> templates) {
