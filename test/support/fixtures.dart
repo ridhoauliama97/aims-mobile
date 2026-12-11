@@ -280,10 +280,12 @@ FiveSScheduleDetail fiveSScheduleFixture({
   );
 }
 
-P3ScheduleSummary p3ScheduleSummaryFixture({String status = 'scheduled'}) =>
-    P3ScheduleSummary(
-      id: 's1',
-      title: 'P3 Kepala Shift',
+P3ScheduleSummary p3ScheduleSummaryFixture({
+  String id = 's1',
+  String status = 'scheduled',
+}) => P3ScheduleSummary(
+  id: id,
+  title: 'P3 Kepala Shift',
       status: status,
       leaderEmployeeId: 'emp-leader',
       assessorUserId: 'user-1',

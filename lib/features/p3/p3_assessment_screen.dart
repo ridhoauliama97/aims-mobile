@@ -359,13 +359,12 @@ class _P3AssessmentScreenState extends ConsumerState<P3AssessmentScreen> {
                                     onChanged: (update) =>
                                         controller.saveItem(item.id, update),
                                     onInvalidChanged: (invalid) {
-                                      setState(() {
-                                        if (invalid) {
-                                          _invalidItems.add(item.id);
-                                        } else {
-                                          _invalidItems.remove(item.id);
-                                        }
-                                      });
+                                      final changed = invalid
+                                          ? _invalidItems.add(item.id)
+                                          : _invalidItems.remove(item.id);
+                                      if (changed) {
+                                        setState(() {});
+                                      }
                                     },
                                     onRetry: () {
                                       final operation = _itemOperation(

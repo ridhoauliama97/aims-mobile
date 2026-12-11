@@ -109,4 +109,36 @@ void main() {
     expect(find.text('Coba lagi'), findsOneWidget);
     expect(find.text('Buang'), findsOneWidget);
   });
+
+  testWidgets('reports validity on mount and after correction', (tester) async {
+    final flags = <bool>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: P3CriterionCard(
+            item: p3ItemFixture(),
+            editable: true,
+            pending: false,
+            failed: false,
+            onChanged: (_) {},
+            onRetry: () {},
+            onDiscard: () {},
+            evidence: const SizedBox(),
+            onInvalidChanged: flags.add,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(flags, contains(false));
+
+    await tester.enterText(find.byType(TextFormField).first, '9');
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(flags.last, isTrue);
+
+    await tester.enterText(find.byType(TextFormField).first, '4');
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(flags.last, isFalse);
+  });
 }

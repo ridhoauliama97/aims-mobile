@@ -56,4 +56,31 @@ void main() {
     expect(find.text('Skor belum diisi.'), findsWidgets);
     expect(controller.submitCalls, 0);
   });
+
+  testWidgets('disables submit while offline', (tester) async {
+    final controller = _FakeP3AssessmentController('a1');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          syncControllerProvider.overrideWith(FakeSyncController.new),
+          connectivityOnlineProvider.overrideWith(
+            (ref) => Stream.value(false),
+          ),
+          p3EmployeesProvider.overrideWith((ref) async => const {}),
+          p3AssessmentControllerProvider.overrideWith2((id) => controller),
+        ],
+        child: const MaterialApp(
+          home: P3AssessmentScreen(assessmentId: 'a1'),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Butuh koneksi untuk mengirim.'), findsOneWidget);
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Kirim Penilaian'),
+    );
+    expect(button.onPressed, isNull);
+  });
 }

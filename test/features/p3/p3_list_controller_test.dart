@@ -102,7 +102,7 @@ void main() {
         total: 2,
       )
       ..nextPage = PageResult(
-        items: [p3ScheduleSummaryFixture()],
+        items: [p3ScheduleSummaryFixture(id: 's2')],
         page: 2,
         pageSize: 50,
         total: 2,
@@ -121,7 +121,7 @@ void main() {
 
     expect(
       container.read(p3ListControllerProvider).value!.schedules,
-      hasLength(1),
+      hasLength(2),
     );
   });
 }

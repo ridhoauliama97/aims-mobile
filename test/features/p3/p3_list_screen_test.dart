@@ -23,6 +23,22 @@ class _FakeP3ListController extends P3ListController {
   Future<void> refresh({bool silent = false}) async {}
 }
 
+class _EmptyPagedP3ListController extends P3ListController {
+  int loadMoreCalls = 0;
+
+  @override
+  Future<P3ListState> build() async =>
+      const P3ListState(schedules: [], total: 2, page: 1);
+
+  @override
+  Future<void> refresh({bool silent = false}) async {}
+
+  @override
+  Future<void> loadMore() async {
+    loadMoreCalls += 1;
+  }
+}
+
 void main() {
   testWidgets('shows the three tabs and a leader label', (tester) async {
     final router = GoRouter(
@@ -61,5 +77,37 @@ void main() {
     expect(find.text('Selesai'), findsOneWidget);
     expect(find.text('Budi'), findsOneWidget);
     expect(find.text('P3 Kepala Shift'), findsOneWidget);
+  });
+
+  testWidgets('offers paging from an empty tab', (tester) async {
+    final controller = _EmptyPagedP3ListController();
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const P3ListScreen()),
+        GoRoute(
+          path: '/profile',
+          builder: (_, _) => const Text('profile'),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionControllerProvider.overrideWith(FakeSessionController.new),
+          syncControllerProvider.overrideWith(FakeSyncController.new),
+          p3ListControllerProvider.overrideWith(() => controller),
+          p3EmployeesProvider.overrideWith((ref) async => const {}),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.text('Muat lebih banyak').first);
+    await tester.pump();
+
+    expect(controller.loadMoreCalls, 1);
   });
 }

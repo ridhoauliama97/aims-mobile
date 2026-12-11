@@ -4,6 +4,7 @@ import 'package:aims_mobile/app/data_providers.dart';
 import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/p3_cache.dart';
+import 'package:aims_mobile/data/models/p3_schedule.dart';
 import 'package:aims_mobile/data/repositories/p3_repository.dart';
 import 'package:aims_mobile/features/p3/p3_schedule_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,15 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fakes.dart';
 import '../../support/fixtures.dart';
+
+class _FailRefreshRepository extends P3Repository {
+  _FailRefreshRepository(super.api, super.cache);
+
+  @override
+  Future<P3ScheduleDetail> refreshSchedule(String id) async {
+    throw const AppFailure(message: 'offline');
+  }
+}
 
 void main() {
   late Directory dir;
@@ -76,5 +86,32 @@ void main() {
   test('canStart only when scheduled and the start action exists', () {
     expect(p3ScheduleDetailFixture(status: 'scheduled').canStart, isTrue);
     expect(p3ScheduleDetailFixture(status: 'in_progress').canStart, isFalse);
+  });
+
+  test('start success with a failed refresh disables retry and asks to reload', () async {
+    await cache.saveSchedule(
+      p3ScheduleDetailFixture(status: 'scheduled'),
+    );
+    final api = FakeP3Api();
+    final repository = _FailRefreshRepository(api, cache);
+    final container = ProviderContainer(
+      overrides: [p3RepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(container.dispose);
+    await container.read(p3ScheduleControllerProvider('s1').future);
+
+    final id = await container
+        .read(p3ScheduleControllerProvider('s1').notifier)
+        .start();
+
+    final state = container.read(p3ScheduleControllerProvider('s1')).value!;
+    expect(id, isNull);
+    expect(api.startCalls, 1);
+    expect(state.startedUnknown, isTrue);
+    expect(state.canStart, isFalse);
+    expect(
+      state.startError!.message,
+      'Penilaian dimulai. Muat ulang detail.',
+    );
   });
 }

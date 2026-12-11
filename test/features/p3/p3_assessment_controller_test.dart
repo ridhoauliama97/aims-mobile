@@ -171,4 +171,32 @@ void main() {
       'Scoring is not configured',
     );
   });
+
+  test('submit success with a failed refetch stays submitted', () async {
+    await cache.saveAssessment(p3AssessmentFixture(complete: true));
+    final api = FakeP3Api()
+      ..assessmentError = const AppFailure(message: 'offline');
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        p3RepositoryProvider.overrideWithValue(P3Repository(api, cache)),
+        outboxQueueProvider.overrideWithValue(queue),
+      ],
+    );
+    await container.read(p3AssessmentControllerProvider('a1').future);
+
+    final ok = await container
+        .read(p3AssessmentControllerProvider('a1').notifier)
+        .submit();
+
+    final state = container
+        .read(p3AssessmentControllerProvider('a1'))
+        .value!;
+    expect(ok, isTrue);
+    expect(state.assessment.status, 'submitted');
+    expect(
+      state.submitRefreshError!.message,
+      'Penilaian terkirim. Muat ulang untuk melihat skor.',
+    );
+  });
 }

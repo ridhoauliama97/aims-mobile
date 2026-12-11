@@ -89,6 +89,11 @@ class _P3CriterionCardState extends State<P3CriterionCard> {
     ]) {
       controller.addListener(_scheduleSave);
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        widget.onInvalidChanged?.call(false);
+      }
+    });
   }
 
   // Save typed values after a short pause so the calculate guard sees them.
@@ -170,8 +175,8 @@ class _P3CriterionCardState extends State<P3CriterionCard> {
     if (text.isEmpty) {
       if (_scoreError != null) {
         setState(() => _scoreError = null);
-        widget.onInvalidChanged?.call(false);
       }
+      widget.onInvalidChanged?.call(false);
       if (widget.item.score != null) {
         widget.onChanged(P3ItemUpdate.score(null));
       }
@@ -189,8 +194,8 @@ class _P3CriterionCardState extends State<P3CriterionCard> {
     }
     if (_scoreError != null) {
       setState(() => _scoreError = null);
-      widget.onInvalidChanged?.call(false);
     }
+    widget.onInvalidChanged?.call(false);
     if (value != widget.item.score) {
       widget.onChanged(P3ItemUpdate.score(value));
     }

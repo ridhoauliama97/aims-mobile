@@ -229,6 +229,13 @@ class _P3List extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: AimsColors.muted),
             ),
+            if (hasMore) ...[
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: onLoadMore,
+                child: const Text('Muat lebih banyak'),
+              ),
+            ],
           ],
         ),
       );

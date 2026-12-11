@@ -9,20 +9,23 @@ class P3ScheduleState {
   const P3ScheduleState({
     required this.schedule,
     this.starting = false,
+    this.startedUnknown = false,
     this.startError,
     this.refreshError,
   });
 
   final P3ScheduleDetail schedule;
   final bool starting;
+  final bool startedUnknown;
   final AppFailure? startError;
   final AppFailure? refreshError;
 
-  bool get canStart => schedule.canStart;
+  bool get canStart => schedule.canStart && !startedUnknown;
 
   P3ScheduleState copyWith({
     P3ScheduleDetail? schedule,
     bool? starting,
+    bool? startedUnknown,
     AppFailure? startError,
     AppFailure? refreshError,
     bool clearStartError = false,
@@ -31,6 +34,7 @@ class P3ScheduleState {
     return P3ScheduleState(
       schedule: schedule ?? this.schedule,
       starting: starting ?? this.starting,
+      startedUnknown: startedUnknown ?? this.startedUnknown,
       startError: clearStartError ? null : (startError ?? this.startError),
       refreshError: clearRefreshError
           ? null
@@ -100,6 +104,7 @@ class P3ScheduleController extends AsyncNotifier<P3ScheduleState> {
       state = AsyncData(
         current.copyWith(
           starting: false,
+          startedUnknown: true,
           startError: const AppFailure(
             message: 'Penilaian dimulai. Muat ulang detail.',
           ),
@@ -110,6 +115,7 @@ class P3ScheduleController extends AsyncNotifier<P3ScheduleState> {
       state = AsyncData(
         current.copyWith(
           starting: false,
+          startedUnknown: true,
           startError: const AppFailure(
             message: 'Penilaian dimulai. Muat ulang detail.',
           ),

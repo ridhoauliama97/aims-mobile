@@ -269,6 +269,17 @@ class _P3ScheduleScreenState extends ConsumerState<P3ScheduleScreen> {
                               ),
                             ),
                           ),
+                        if (state.startedUnknown)
+                          TextButton(
+                            onPressed: () => ref
+                                .read(
+                                  p3ScheduleControllerProvider(
+                                    widget.scheduleId,
+                                  ).notifier,
+                                )
+                                .refresh(),
+                            child: const Text('Muat ulang detail'),
+                          ),
                       ],
                     ),
                   ),
