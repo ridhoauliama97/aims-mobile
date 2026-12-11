@@ -7,9 +7,11 @@ import 'package:aims_mobile/core/connectivity/connectivity_monitor.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/audit_cache.dart';
 import 'package:aims_mobile/data/cache/five_s_cache.dart';
+import 'package:aims_mobile/data/cache/p3_cache.dart';
 import 'package:aims_mobile/data/outbox/outbox_queue.dart';
 import 'package:aims_mobile/data/repositories/five_s_evidence_repository.dart';
 import 'package:aims_mobile/data/repositories/five_s_repository.dart';
+import 'package:aims_mobile/data/repositories/p3_repository.dart';
 import 'package:aims_mobile/data/media/media_storage.dart';
 import 'package:aims_mobile/data/outbox/outbox_operation.dart';
 import 'package:aims_mobile/data/outbox/outbox_store.dart';
@@ -149,6 +151,12 @@ void main() {
           fiveSEvidenceRepositoryProvider.overrideWithValue(
             fiveSEvidenceRepository,
           ),
+        p3ApiProvider.overrideWithValue(FakeP3Api()),
+        p3EvidenceApiProvider.overrideWithValue(FakeP3EvidenceApi()),
+        p3CacheProvider.overrideWithValue(P3Cache(LocalStore(dir))),
+        p3RepositoryProvider.overrideWithValue(
+          P3Repository(FakeP3Api(), P3Cache(LocalStore(dir))),
+        ),
         if (fiveSCache != null) fiveSCacheProvider.overrideWithValue(fiveSCache),
         connectivityMonitorProvider.overrideWithValue(monitor),
         syncEngineProvider.overrideWithValue(engine),
@@ -377,5 +385,22 @@ void main() {
     await container.read(fiveSEvidenceListProvider('i1').future);
     expect(evidenceApi.listCalls, 2);
     subscription.close();
+  });
+
+  test('publishes pending P3 item ids', () async {
+    final engine = _BlockingEngine(
+      queue: queue,
+      executionApi: FakeAuditExecutionApi(),
+      cache: cache,
+    );
+    final container = containerWith(engine);
+    await queue.enqueueP3Item('a1', 'i1', {'score': 4});
+
+    final flush = container.read(syncControllerProvider.notifier).syncNow();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(container.read(syncControllerProvider).pendingP3ItemIds, {'i1'});
+    engine.completer.complete();
+    await flush;
   });
 }

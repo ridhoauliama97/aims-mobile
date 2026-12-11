@@ -76,13 +76,20 @@ class _OperationTile extends ConsumerWidget {
 
   final OutboxOperation operation;
 
-  String get _label => switch (operation.kind) {
-    OutboxKind.respond => 'Jawaban item',
-    OutboxKind.evidence => 'Foto bukti',
-    OutboxKind.finding => 'Temuan',
-    OutboxKind.fiveSItem => 'Penilaian 5S',
-    OutboxKind.p3Item => 'Penilaian P3',
-  };
+  String get _label {
+    if (operation.module == OutboxModule.p3) {
+      return operation.kind == OutboxKind.evidence
+          ? 'Foto bukti P3'
+          : 'Penilaian P3';
+    }
+    return switch (operation.kind) {
+      OutboxKind.respond => 'Jawaban item',
+      OutboxKind.evidence => 'Foto bukti',
+      OutboxKind.finding => 'Temuan',
+      OutboxKind.fiveSItem => 'Penilaian 5S',
+      OutboxKind.p3Item => 'Penilaian P3',
+    };
+  }
 
   Future<void> _discard(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
