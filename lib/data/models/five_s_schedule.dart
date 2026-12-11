@@ -193,6 +193,7 @@ class FiveSScheduleDetail {
   final String? riskContext;
 
   String get id => summary.id;
+  String get status => summary.status;
 
   bool get canStart => actions.any((action) => action.actionCode == 'start');
   bool get canAssess => actions.any((action) => action.actionCode == 'assess');

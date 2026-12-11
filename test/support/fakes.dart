@@ -292,6 +292,7 @@ class FakeFiveSApi implements FiveSApi {
   );
   PageResult<FiveSScheduleSummary>? nextPage;
   FiveSScheduleDetail? detailResult;
+  FiveSScheduleDetail? startResult;
   FiveSAssessment? assessmentResult;
   FiveSItem? updateResult;
   List<FiveSArea> areasResult = const [];
@@ -337,6 +338,9 @@ class FakeFiveSApi implements FiveSApi {
     startCalls += 1;
     if (startError != null) {
       throw startError!;
+    }
+    if (startResult != null) {
+      detailResult = startResult;
     }
   }
 
