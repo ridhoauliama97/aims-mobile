@@ -76,6 +76,8 @@ class ChecklistController extends AsyncNotifier<ChecklistState> {
       if (current != null) {
         state = AsyncData(current.copyWith(refreshError: failure));
       }
+    } catch (_) {
+      // Keep the cached execution when a local write fails.
     }
   }
 }

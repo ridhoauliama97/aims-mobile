@@ -20,6 +20,26 @@ void main() {
     expect(File('${dir.path}/cache/list.json.tmp').existsSync(), isFalse);
   });
 
+  test('serializes concurrent writes to one file', () async {
+    final dir = await Directory.systemTemp.createTemp('aims-store');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = LocalStore(dir);
+
+    await Future.wait([
+      store.writeJson('cache/x.json', {'n': 1}),
+      store.writeJson('cache/x.json', {'n': 2}),
+      store.writeJson('cache/x.json', {'n': 3}),
+    ]);
+
+    final data = await store.readJson('cache/x.json');
+    expect(data, isNotNull);
+    expect([1, 2, 3], contains(data!['n']));
+    expect(
+      dir.listSync(recursive: true).where((entity) => entity.path.endsWith('.tmp')),
+      isEmpty,
+    );
+  });
+
   test('returns null for a missing file', () async {
     final dir = await Directory.systemTemp.createTemp('aims-store');
     addTearDown(() => dir.delete(recursive: true));

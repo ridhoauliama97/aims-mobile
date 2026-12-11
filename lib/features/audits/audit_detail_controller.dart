@@ -82,6 +82,8 @@ class AuditDetailController extends AsyncNotifier<AuditDetailState> {
       if (current != null) {
         state = AsyncData(current.copyWith(refreshError: failure));
       }
+    } catch (_) {
+      // Keep the cached plan when a local write fails.
     }
   }
 

@@ -164,23 +164,34 @@ class EvidenceStrip extends ConsumerWidget {
                   ),
                 for (final attachment in attachments)
                   _Thumb(
-                    onTap: () => _openRemote(context, ref, attachment),
-                    child: Consumer(
-                      builder: (context, ref, child) {
-                        return ref.watch(attachmentBytesProvider(attachment.attachmentId)).when(
-                          data: (bytes) => Image.memory(bytes, fit: BoxFit.cover),
-                          loading: () => const Center(
-                            child: SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          ),
-                          error: (error, stackTrace) =>
-                              const Icon(Icons.broken_image_outlined),
-                        );
-                      },
-                    ),
+                    onTap: attachment.contentType.startsWith('image/')
+                        ? () => _openRemote(context, ref, attachment)
+                        : null,
+                    child: attachment.contentType.startsWith('image/')
+                        ? Consumer(
+                            builder: (context, ref, child) {
+                              return ref
+                                  .watch(attachmentBytesProvider(attachment.attachmentId))
+                                  .when(
+                                    data: (bytes) => Image.memory(
+                                      bytes,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (context, error, stackTrace) =>
+                                          const Icon(Icons.broken_image_outlined),
+                                    ),
+                                    loading: () => const Center(
+                                      child: SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                      ),
+                                    ),
+                                    error: (error, stackTrace) =>
+                                        const Icon(Icons.broken_image_outlined),
+                                  );
+                            },
+                          )
+                        : const Icon(Icons.insert_drive_file_outlined, color: AimsColors.muted),
                   ),
               ],
             ),
