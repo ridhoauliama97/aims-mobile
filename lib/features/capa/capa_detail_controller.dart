@@ -129,6 +129,89 @@ class CapaDetailController extends AsyncNotifier<CapaDetailState> {
     unawaited(ref.read(syncControllerProvider.notifier).syncNow());
   }
 
+  Future<bool> addRootCause(
+    String description, {
+    String? method,
+    bool isPrimary = false,
+  }) async {
+    final repository = ref.read(capaRepositoryProvider);
+    final current = state.value;
+    if (repository == null || current == null) {
+      return false;
+    }
+    try {
+      await repository.addRootCause(capaId, {
+        'cause_description': description,
+        'method': method,
+        'is_primary': isPrimary,
+      });
+      await refresh();
+      return true;
+    } on AppFailure catch (failure) {
+      state = AsyncData(current.copyWith(actionError: failure));
+      return false;
+    } catch (_) {
+      state = AsyncData(
+        current.copyWith(
+          actionError: const AppFailure(
+            message: 'Gagal menambah akar masalah.',
+          ),
+        ),
+      );
+      return false;
+    }
+  }
+
+  Future<bool> deleteRootCause(String rootCauseId) async {
+    final repository = ref.read(capaRepositoryProvider);
+    final current = state.value;
+    if (repository == null || current == null) {
+      return false;
+    }
+    try {
+      await repository.deleteRootCause(capaId, rootCauseId);
+      await refresh();
+      return true;
+    } on AppFailure catch (failure) {
+      state = AsyncData(current.copyWith(actionError: failure));
+      return false;
+    } catch (_) {
+      state = AsyncData(
+        current.copyWith(
+          actionError: const AppFailure(
+            message: 'Gagal menghapus akar masalah.',
+          ),
+        ),
+      );
+      return false;
+    }
+  }
+
+  Future<bool> changeDueDate(DateTime dueDate, String reason) async {
+    final repository = ref.read(capaRepositoryProvider);
+    final current = state.value;
+    if (repository == null || current == null) {
+      return false;
+    }
+    try {
+      await repository.changeDueDate(capaId, dueDate, reason);
+      await refresh();
+      return true;
+    } on AppFailure catch (failure) {
+      state = AsyncData(current.copyWith(actionError: failure));
+      return false;
+    } catch (_) {
+      state = AsyncData(
+        current.copyWith(
+          actionError: const AppFailure(
+            message: 'Gagal mengubah jatuh tempo.',
+          ),
+        ),
+      );
+      return false;
+    }
+  }
+
   int pendingCount() =>
       capaPendingCount(ref.read(outboxQueueProvider), capaId);
 }

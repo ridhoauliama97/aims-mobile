@@ -10,7 +10,9 @@ import '../session/session_controller.dart';
 import '../sync/sync_banner.dart';
 import '../sync/sync_controller.dart';
 import 'capa_detail_controller.dart';
+import 'widgets/capa_due_date_dialog.dart';
 import 'widgets/capa_plan_form.dart';
+import 'widgets/capa_root_causes_card.dart';
 
 class CapaDetailScreen extends ConsumerStatefulWidget {
   const CapaDetailScreen({super.key, required this.capaId});
@@ -37,6 +39,7 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
   Widget build(BuildContext context) {
     final value = ref.watch(capaDetailControllerProvider(widget.capaId));
     final session = ref.watch(sessionControllerProvider);
+    final online = ref.watch(connectivityOnlineProvider).value ?? true;
     final queue = ref.watch(outboxQueueProvider);
     final users = ref.watch(usersProvider).value ?? const {};
     final employees = ref.watch(employeesProvider).value ?? const {};
@@ -51,6 +54,9 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
         builder: (state) {
           final detail = state.detail;
           final canEdit = detail.isEditable && capaCanUpdate(session);
+          final controller = ref.read(
+            capaDetailControllerProvider(widget.capaId).notifier,
+          );
           final pending = capaPendingCount(queue, widget.capaId);
           final assignment = detail.assignment;
           final owner = assignment?.assigneeUserId != null
@@ -123,11 +129,44 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
                             value: owner,
                           ),
                           const Divider(height: 20),
-                          _InfoBlock(
-                            label: 'Jatuh tempo',
-                            value: detail.dueDate == null
-                                ? '-'
-                                : formatDate(detail.dueDate!),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _InfoBlock(
+                                label: 'Jatuh tempo',
+                                value: detail.dueDate == null
+                                    ? '-'
+                                    : formatDate(detail.dueDate!),
+                              ),
+                              if (canEdit)
+                                TextButton(
+                                  onPressed: online
+                                      ? () async {
+                                          final result =
+                                              await showCapaDueDateDialog(
+                                                context,
+                                                current: detail.dueDate,
+                                              );
+                                          if (result != null) {
+                                            await controller.changeDueDate(
+                                              result.dueDate,
+                                              result.reason,
+                                            );
+                                          }
+                                        }
+                                      : null,
+                                  child: const Text('Ubah jatuh tempo'),
+                                ),
+                              if (canEdit && !online)
+                                const Text(
+                                  'Butuh koneksi untuk mengubah jatuh tempo.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AimsColors.pending,
+                                  ),
+                                ),
+                              ...capaDueDateHistoryWidgets(detail.dueDateHistory),
+                            ],
                           ),
                           const Divider(height: 20),
                           _InfoBlock(
@@ -170,6 +209,33 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    _Card(
+                      child: CapaRootCausesCard(
+                        rootCauses: detail.rootCauses,
+                        enabled: canEdit && online,
+                        disabledMessage: canEdit && !online
+                            ? 'Butuh koneksi untuk mengubah akar masalah.'
+                            : null,
+                        onAdd: (description, {method, isPrimary = false}) =>
+                            controller.addRootCause(
+                              description,
+                              method: method,
+                              isPrimary: isPrimary,
+                            ),
+                        onDelete: controller.deleteRootCause,
+                      ),
+                    ),
+                    if (state.actionError != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        state.actionError!.message,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AimsColors.nonComply,
+                        ),
+                      ),
+                    ],
                     if (detail.verifications.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       _Card(
