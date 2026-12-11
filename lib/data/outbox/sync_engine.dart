@@ -213,6 +213,7 @@ class SyncEngine {
 
           case OutboxKind.fiveSItem:
           case OutboxKind.p3Item:
+          case OutboxKind.capaField:
             continue;
         }
 
@@ -391,6 +392,7 @@ class SyncEngine {
           case OutboxKind.respond:
           case OutboxKind.finding:
           case OutboxKind.p3Item:
+          case OutboxKind.capaField:
             await queue.markFailed(
               operation.id,
               'Operasi 5S tidak dikenal.',
@@ -593,6 +595,7 @@ class SyncEngine {
           case OutboxKind.respond:
           case OutboxKind.finding:
           case OutboxKind.fiveSItem:
+          case OutboxKind.capaField:
             await queue.markFailed(
               operation.id,
               'Operasi P3 tidak dikenal.',

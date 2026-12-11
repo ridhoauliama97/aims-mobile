@@ -1,6 +1,6 @@
-enum OutboxModule { audit, fiveS, p3 }
+enum OutboxModule { audit, fiveS, p3, capa }
 
-enum OutboxKind { respond, evidence, finding, fiveSItem, p3Item }
+enum OutboxKind { respond, evidence, finding, fiveSItem, p3Item, capaField }
 
 class OutboxOperation {
   const OutboxOperation({

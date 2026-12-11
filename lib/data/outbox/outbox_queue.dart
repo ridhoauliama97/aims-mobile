@@ -183,6 +183,38 @@ class OutboxQueue {
     await _persist();
   }
 
+  Future<void> enqueueCapaField(
+    String capaId,
+    Map<String, dynamic> payload,
+  ) async {
+    await ensureLoaded();
+    final index = _operations.indexWhere(
+      (operation) =>
+          operation.kind == OutboxKind.capaField &&
+          operation.entityId == capaId,
+    );
+    if (index >= 0 && !_inFlight.contains(_operations[index].id)) {
+      _operations[index] = _operations[index].copyWith(
+        payload: {..._operations[index].payload, ...payload},
+        failed: false,
+        clearError: true,
+      );
+    } else {
+      _operations.add(
+        OutboxOperation(
+          id: _uuid.v4(),
+          kind: OutboxKind.capaField,
+          module: OutboxModule.capa,
+          executionId: capaId,
+          entityId: capaId,
+          payload: payload,
+          createdAt: DateTime.now(),
+        ),
+      );
+    }
+    await _persist();
+  }
+
   Future<void> remove(String id) async {
     await ensureLoaded();
     _operations.removeWhere((operation) => operation.id == id);
