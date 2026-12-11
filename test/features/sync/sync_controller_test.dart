@@ -17,6 +17,7 @@ import 'package:aims_mobile/data/outbox/outbox_operation.dart';
 import 'package:aims_mobile/data/outbox/outbox_store.dart';
 import 'package:aims_mobile/data/outbox/sync_engine.dart';
 import 'package:aims_mobile/features/five_s/five_s_assessment_controller.dart';
+import 'package:aims_mobile/features/p3/p3_assessment_controller.dart';
 import 'package:aims_mobile/features/five_s/widgets/five_s_evidence_strip.dart';
 import 'package:aims_mobile/features/session/session_controller.dart';
 import 'package:aims_mobile/features/sync/sync_controller.dart';
@@ -136,6 +137,8 @@ void main() {
     FiveSRepository? fiveSRepository,
     FiveSCache? fiveSCache,
     FiveSEvidenceRepository? fiveSEvidenceRepository,
+    P3Repository? p3Repository,
+    P3Cache? p3Cache,
   }) {
     final container = ProviderContainer(
       overrides: [
@@ -153,9 +156,12 @@ void main() {
           ),
         p3ApiProvider.overrideWithValue(FakeP3Api()),
         p3EvidenceApiProvider.overrideWithValue(FakeP3EvidenceApi()),
-        p3CacheProvider.overrideWithValue(P3Cache(LocalStore(dir))),
+        p3CacheProvider.overrideWithValue(
+          p3Cache ?? P3Cache(LocalStore(dir)),
+        ),
         p3RepositoryProvider.overrideWithValue(
-          P3Repository(FakeP3Api(), P3Cache(LocalStore(dir))),
+          p3Repository ??
+              P3Repository(FakeP3Api(), p3Cache ?? P3Cache(LocalStore(dir))),
         ),
         if (fiveSCache != null) fiveSCacheProvider.overrideWithValue(fiveSCache),
         connectivityMonitorProvider.overrideWithValue(monitor),
@@ -385,6 +391,44 @@ void main() {
     await container.read(fiveSEvidenceListProvider('i1').future);
     expect(evidenceApi.listCalls, 2);
     subscription.close();
+  });
+
+  test('discard refetches a P3 assessment and restores server values', () async {
+    final p3Cache = P3Cache(LocalStore(dir));
+    await p3Cache.saveAssessment(
+      p3AssessmentFixture().withItem(
+        p3ItemFixture(remarks: 'Lokal'),
+      ),
+    );
+    final api = FakeP3Api()..assessmentResult = p3AssessmentFixture();
+    final repository = P3Repository(api, p3Cache);
+    final engine = _NoopEngine(
+      queue: queue,
+      executionApi: FakeAuditExecutionApi(),
+      cache: cache,
+    );
+    final container = containerWith(
+      engine,
+      p3Repository: repository,
+      p3Cache: p3Cache,
+    );
+    await queue.enqueueP3Item('a1', 'i1', {'score': 9});
+    await queue.markFailed(queue.operations.single.id, 'too high');
+    final before = await container.read(
+      p3AssessmentControllerProvider('a1').future,
+    );
+    expect(before.assessment.items.first.remarks, 'Lokal');
+
+    await container.read(syncControllerProvider.notifier).discard(
+      queue.operations.single,
+    );
+
+    expect(queue.pendingCount, 0);
+    expect((await p3Cache.loadAssessment('a1'))!.items.first.remarks, isNull);
+    final after = await container.read(
+      p3AssessmentControllerProvider('a1').future,
+    );
+    expect(after.assessment.items.first.remarks, isNull);
   });
 
   test('publishes pending P3 item ids', () async {
