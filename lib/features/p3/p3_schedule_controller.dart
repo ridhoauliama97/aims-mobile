@@ -1,0 +1,128 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/data_providers.dart';
+import '../../core/http/app_failure.dart';
+import '../../data/models/p3_schedule.dart';
+import 'p3_list_controller.dart';
+
+class P3ScheduleState {
+  const P3ScheduleState({
+    required this.schedule,
+    this.starting = false,
+    this.startError,
+    this.refreshError,
+  });
+
+  final P3ScheduleDetail schedule;
+  final bool starting;
+  final AppFailure? startError;
+  final AppFailure? refreshError;
+
+  bool get canStart => schedule.canStart;
+
+  P3ScheduleState copyWith({
+    P3ScheduleDetail? schedule,
+    bool? starting,
+    AppFailure? startError,
+    AppFailure? refreshError,
+    bool clearStartError = false,
+    bool clearRefreshError = false,
+  }) {
+    return P3ScheduleState(
+      schedule: schedule ?? this.schedule,
+      starting: starting ?? this.starting,
+      startError: clearStartError ? null : (startError ?? this.startError),
+      refreshError: clearRefreshError
+          ? null
+          : (refreshError ?? this.refreshError),
+    );
+  }
+}
+
+class P3ScheduleController extends AsyncNotifier<P3ScheduleState> {
+  P3ScheduleController(this.scheduleId);
+
+  final String scheduleId;
+
+  @override
+  Future<P3ScheduleState> build() async {
+    final repository = ref.watch(p3RepositoryProvider);
+    if (repository == null) {
+      throw StateError('Pengguna belum masuk.');
+    }
+    final cached = await repository.cachedSchedule(scheduleId);
+    if (cached != null) {
+      return P3ScheduleState(schedule: cached);
+    }
+    return P3ScheduleState(
+      schedule: await repository.refreshSchedule(scheduleId),
+    );
+  }
+
+  Future<void> refresh() async {
+    final repository = ref.read(p3RepositoryProvider);
+    if (repository == null) {
+      return;
+    }
+    try {
+      final schedule = await repository.refreshSchedule(scheduleId);
+      state = AsyncData(P3ScheduleState(schedule: schedule));
+    } on AppFailure catch (failure) {
+      final current = state.value;
+      if (current != null) {
+        state = AsyncData(current.copyWith(refreshError: failure));
+      }
+    } catch (_) {
+      // Keep the cached schedule when a local write fails.
+    }
+  }
+
+  Future<String?> start() async {
+    final current = state.value;
+    final repository = ref.read(p3RepositoryProvider);
+    if (current == null || repository == null || !current.canStart) {
+      return null;
+    }
+    state = AsyncData(current.copyWith(starting: true, clearStartError: true));
+    try {
+      await repository.start(scheduleId);
+    } on AppFailure catch (failure) {
+      state = AsyncData(current.copyWith(starting: false, startError: failure));
+      return null;
+    }
+    try {
+      final fresh = await repository.refreshSchedule(scheduleId);
+      state = AsyncData(P3ScheduleState(schedule: fresh));
+      ref.invalidate(p3ListControllerProvider);
+      await ref.read(p3ListControllerProvider.notifier).refresh(silent: true);
+      return fresh.assessment?.id;
+    } on AppFailure {
+      state = AsyncData(
+        current.copyWith(
+          starting: false,
+          startError: const AppFailure(
+            message: 'Penilaian dimulai. Muat ulang detail.',
+          ),
+        ),
+      );
+      return null;
+    } catch (_) {
+      state = AsyncData(
+        current.copyWith(
+          starting: false,
+          startError: const AppFailure(
+            message: 'Penilaian dimulai. Muat ulang detail.',
+          ),
+        ),
+      );
+      return null;
+    }
+  }
+}
+
+final p3ScheduleControllerProvider =
+    AsyncNotifierProvider.family<
+      P3ScheduleController,
+      P3ScheduleState,
+      String
+    >(P3ScheduleController.new);
