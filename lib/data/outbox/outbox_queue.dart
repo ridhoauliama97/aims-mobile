@@ -150,6 +150,39 @@ class OutboxQueue {
     await _persist();
   }
 
+  Future<void> enqueueP3Item(
+    String assessmentId,
+    String itemId,
+    Map<String, dynamic> payload,
+  ) async {
+    await ensureLoaded();
+    final index = _operations.indexWhere(
+      (operation) =>
+          operation.kind == OutboxKind.p3Item &&
+          operation.entityId == itemId,
+    );
+    if (index >= 0 && !_inFlight.contains(_operations[index].id)) {
+      _operations[index] = _operations[index].copyWith(
+        payload: {..._operations[index].payload, ...payload},
+        failed: false,
+        clearError: true,
+      );
+    } else {
+      _operations.add(
+        OutboxOperation(
+          id: _uuid.v4(),
+          kind: OutboxKind.p3Item,
+          module: OutboxModule.p3,
+          executionId: assessmentId,
+          entityId: itemId,
+          payload: payload,
+          createdAt: DateTime.now(),
+        ),
+      );
+    }
+    await _persist();
+  }
+
   Future<void> remove(String id) async {
     await ensureLoaded();
     _operations.removeWhere((operation) => operation.id == id);

@@ -201,6 +201,7 @@ class SyncEngine {
             changed.add(operation.executionId);
 
           case OutboxKind.fiveSItem:
+          case OutboxKind.p3Item:
             continue;
         }
 
@@ -378,6 +379,7 @@ class SyncEngine {
 
           case OutboxKind.respond:
           case OutboxKind.finding:
+          case OutboxKind.p3Item:
             await queue.markFailed(
               operation.id,
               'Operasi 5S tidak dikenal.',
