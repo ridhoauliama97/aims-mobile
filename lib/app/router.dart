@@ -7,6 +7,7 @@ import '../features/audits/audit_list_screen.dart';
 import '../features/audits/checklist_screen.dart';
 import '../features/audits/item_screen.dart';
 import '../features/auth/login_screen.dart';
+import '../features/capa/capa_list_screen.dart';
 import '../features/five_s/five_s_assessment_screen.dart';
 import '../features/five_s/five_s_list_screen.dart';
 import '../features/five_s/five_s_schedule_screen.dart';
@@ -48,6 +49,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
       GoRoute(path: '/five-s', builder: (context, state) => const FiveSListScreen()),
       GoRoute(path: '/p3', builder: (context, state) => const P3ListScreen()),
+      GoRoute(path: '/capa', builder: (context, state) => const CapaListScreen()),
       GoRoute(
         path: '/p3/schedules/:id',
         builder: (context, state) => P3ScheduleScreen(

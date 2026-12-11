@@ -72,12 +72,12 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   SizedBox(
                     width: cardWidth,
-                    child: const _ModuleCard(
+                    child: _ModuleCard(
                       title: 'CAPA',
                       description: 'Tindak lanjut temuan',
                       icon: Icons.assignment_turned_in_outlined,
-                      enabled: false,
-                      badge: 'Segera',
+                      enabled: true,
+                      onTap: () => context.push('/capa'),
                     ),
                   ),
                 ],
@@ -96,7 +96,6 @@ class _ModuleCard extends StatelessWidget {
     required this.description,
     required this.icon,
     required this.enabled,
-    this.badge,
     this.onTap,
   });
 
@@ -104,7 +103,6 @@ class _ModuleCard extends StatelessWidget {
   final String description;
   final IconData icon;
   final bool enabled;
-  final String? badge;
   final VoidCallback? onTap;
 
   @override
@@ -144,9 +142,7 @@ class _ModuleCard extends StatelessWidget {
                         child: Icon(icon, size: 24, color: accent),
                       ),
                       const Spacer(),
-                      if (badge != null)
-                        Flexible(child: _Badge(label: badge!))
-                      else if (enabled)
+                      if (enabled)
                         const Icon(
                           Icons.arrow_forward_ios,
                           size: 14,
@@ -172,33 +168,6 @@ class _ModuleCard extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  const _Badge({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: AimsColors.muted.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AimsColors.muted.withValues(alpha: 0.35)),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontFamily: 'Barlow',
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: AimsColors.muted,
         ),
       ),
     );

@@ -29,7 +29,8 @@ void main() {
 
     expect(find.text('Audit Internal'), findsOneWidget);
     expect(find.text('5S'), findsOneWidget);
-    expect(find.text('Segera'), findsOneWidget);
+    expect(find.text('P3'), findsOneWidget);
+    expect(find.text('CAPA'), findsOneWidget);
 
     await tester.tap(find.text('5S'));
     await tester.pumpAndSettle();
