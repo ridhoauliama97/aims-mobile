@@ -150,10 +150,8 @@ class _OperationTile extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 TextButton(
-                  onPressed: () async {
-                    await ref.read(outboxQueueProvider)?.retry(operation.id);
-                    await ref.read(syncControllerProvider.notifier).syncNow();
-                  },
+                  onPressed: () =>
+                      ref.read(syncControllerProvider.notifier).retry(operation),
                   child: const Text('Coba lagi'),
                 ),
                 TextButton(

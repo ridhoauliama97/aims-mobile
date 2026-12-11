@@ -6,7 +6,9 @@ import 'package:aims_mobile/app/providers.dart';
 import 'package:aims_mobile/core/connectivity/connectivity_monitor.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/audit_cache.dart';
+import 'package:aims_mobile/data/cache/five_s_cache.dart';
 import 'package:aims_mobile/data/outbox/outbox_queue.dart';
+import 'package:aims_mobile/data/repositories/five_s_repository.dart';
 import 'package:aims_mobile/data/media/media_storage.dart';
 import 'package:aims_mobile/data/outbox/outbox_operation.dart';
 import 'package:aims_mobile/data/outbox/outbox_store.dart';
@@ -92,7 +94,12 @@ void main() {
     await dir.delete(recursive: true);
   });
 
-  ProviderContainer containerWith(SyncEngine engine, {MediaStorage? media}) {
+  ProviderContainer containerWith(
+    SyncEngine engine, {
+    MediaStorage? media,
+    FiveSRepository? fiveSRepository,
+    FiveSCache? fiveSCache,
+  }) {
     final container = ProviderContainer(
       overrides: [
         sessionStoreProvider.overrideWithValue(
@@ -102,6 +109,8 @@ void main() {
         currentUserIdProvider.overrideWithValue('user-1'),
         outboxQueueProvider.overrideWithValue(queue),
         auditCacheProvider.overrideWithValue(cache),
+        fiveSRepositoryProvider.overrideWithValue(fiveSRepository),
+        if (fiveSCache != null) fiveSCacheProvider.overrideWithValue(fiveSCache),
         connectivityMonitorProvider.overrideWithValue(monitor),
         syncEngineProvider.overrideWithValue(engine),
         if (media != null) mediaStorageProvider.overrideWithValue(media),
@@ -198,5 +207,54 @@ void main() {
     expect(state.syncing, isFalse);
     expect(state.pending, 1);
     expect(state.failure?.message, contains('Sinkronisasi gagal'));
+  });
+
+  test('retry clears the failed flag and syncs', () async {
+    final engine = _NoopEngine(
+      queue: queue,
+      executionApi: FakeAuditExecutionApi(),
+      cache: cache,
+    );
+    final container = containerWith(engine);
+    await queue.enqueueFiveSItem('ae1', 'i1', {'score': 9});
+    await queue.markFailed(queue.operations.single.id, 'too high');
+
+    await container.read(syncControllerProvider.notifier).retry(
+      queue.operations.single,
+    );
+
+    final operation = queue.operations.single;
+    expect(operation.failed, isFalse);
+    expect(operation.lastError, isNull);
+  });
+
+  test('discard refetches a 5S assessment and removes the failed item', () async {
+    final fiveSCache = FiveSCache(LocalStore(dir));
+    await fiveSCache.saveAssessment(
+      fiveSAssessmentFixture().withItem(
+        fiveSItemFixture(remarks: 'Lokal'),
+      ),
+    );
+    final api = FakeFiveSApi()..assessmentResult = fiveSAssessmentFixture();
+    final repository = FiveSRepository(api, fiveSCache);
+    final engine = _NoopEngine(
+      queue: queue,
+      executionApi: FakeAuditExecutionApi(),
+      cache: cache,
+    );
+    final container = containerWith(
+      engine,
+      fiveSRepository: repository,
+      fiveSCache: fiveSCache,
+    );
+    await queue.enqueueFiveSItem('ae1', 'i1', {'score': 9});
+    await queue.markFailed(queue.operations.single.id, 'too high');
+
+    await container.read(syncControllerProvider.notifier).discard(
+      queue.operations.single,
+    );
+
+    expect(queue.pendingCount, 0);
+    expect((await fiveSCache.loadAssessment('ae1'))!.items.first.remarks, isNull);
   });
 }

@@ -3,7 +3,9 @@ import 'package:path/path.dart' as p;
 
 import '../../core/http/app_failure.dart';
 import '../api/audit_api.dart';
+import '../api/five_s_api.dart';
 import '../cache/audit_cache.dart';
+import '../cache/five_s_cache.dart';
 import '../media/media_storage.dart';
 import '../models/audit_execution.dart';
 import '../models/finding.dart';
@@ -16,12 +18,14 @@ class SyncOutcome {
   const SyncOutcome({
     required this.status,
     this.changedExecutionIds = const {},
+    this.changedFiveSAssessmentIds = const {},
     this.operation,
     this.failure,
   });
 
   final SyncStatus status;
   final Set<String> changedExecutionIds;
+  final Set<String> changedFiveSAssessmentIds;
   final OutboxOperation? operation;
   final AppFailure? failure;
 }
@@ -33,6 +37,9 @@ class SyncEngine {
     required this.cache,
     this.evidenceApi,
     this.mediaStorage,
+    this.fiveSApi,
+    this.fiveSEvidenceApi,
+    this.fiveSCache,
   });
 
   final OutboxQueue queue;
@@ -40,6 +47,9 @@ class SyncEngine {
   final AuditCache cache;
   final EvidenceApi? evidenceApi;
   final MediaStorage? mediaStorage;
+  final FiveSApi? fiveSApi;
+  final FiveSEvidenceApi? fiveSEvidenceApi;
+  final FiveSCache? fiveSCache;
 
   Future<SyncOutcome> flush({bool Function()? shouldContinue}) async {
     bool alive() => shouldContinue?.call() ?? true;
@@ -51,7 +61,19 @@ class SyncEngine {
     if (!alive()) {
       return const SyncOutcome(status: SyncStatus.idle);
     }
-    final head = queue.operations.first;
+    final audit = await _flushAudit(alive);
+    final fiveS = await _flushFiveS(alive);
+    return _merge(audit, fiveS);
+  }
+
+  Future<SyncOutcome> _flushAudit(bool Function() alive) async {
+    final operations = queue.operations
+        .where((operation) => operation.module == OutboxModule.audit)
+        .toList(growable: false);
+    if (operations.isEmpty) {
+      return const SyncOutcome(status: SyncStatus.idle);
+    }
+    final head = operations.first;
     if (head.failed) {
       return SyncOutcome(
         status: SyncStatus.failed,
@@ -61,9 +83,12 @@ class SyncEngine {
     }
 
     final changed = <String>{};
-    for (final operation in queue.operations.toList()) {
+    for (final operation in operations) {
       if (!alive()) {
-        return SyncOutcome(status: SyncStatus.idle, changedExecutionIds: changed);
+        return SyncOutcome(
+          status: SyncStatus.idle,
+          changedExecutionIds: changed,
+        );
       }
       queue.markInFlight(operation.id);
       try {
@@ -126,7 +151,10 @@ class SyncEngine {
               contentType: operation.contentType ?? 'image/jpeg',
             );
             if (!alive()) {
-              return SyncOutcome(status: SyncStatus.idle, changedExecutionIds: changed);
+              return SyncOutcome(
+                status: SyncStatus.idle,
+                changedExecutionIds: changed,
+              );
             }
             final execution = await cache.loadExecution(operation.executionId);
             if (execution != null) {
@@ -145,27 +173,16 @@ class SyncEngine {
             await media.delete(path);
             changed.add(operation.executionId);
 
-          case OutboxKind.fiveSItem:
-            await queue.markFailed(
-              operation.id,
-              'Sinkronisasi 5S belum tersedia.',
-            );
-            return SyncOutcome(
-              status: SyncStatus.failed,
-              operation: operation,
-              failure: const AppFailure(
-                message: 'Sinkronisasi 5S belum tersedia.',
-              ),
-              changedExecutionIds: changed,
-            );
-
           case OutboxKind.finding:
             final finding = await executionApi.raiseFinding(
               operation.entityId,
               FindingDraft.fromJson(operation.payload),
             );
             if (!alive()) {
-              return SyncOutcome(status: SyncStatus.idle, changedExecutionIds: changed);
+              return SyncOutcome(
+                status: SyncStatus.idle,
+                changedExecutionIds: changed,
+              );
             }
             final execution = await cache.loadExecution(operation.executionId);
             if (execution != null) {
@@ -182,10 +199,16 @@ class SyncEngine {
               );
             }
             changed.add(operation.executionId);
+
+          case OutboxKind.fiveSItem:
+            continue;
         }
 
         if (!alive()) {
-          return SyncOutcome(status: SyncStatus.idle, changedExecutionIds: changed);
+          return SyncOutcome(
+            status: SyncStatus.idle,
+            changedExecutionIds: changed,
+          );
         }
         await queue.remove(operation.id);
       } on AppFailure catch (failure) {
@@ -214,6 +237,229 @@ class SyncEngine {
     }
     return SyncOutcome(status: SyncStatus.done, changedExecutionIds: changed);
   }
+
+  Future<SyncOutcome> _flushFiveS(bool Function() alive) async {
+    final operations = queue.operations
+        .where((operation) => operation.module == OutboxModule.fiveS)
+        .toList(growable: false);
+    if (operations.isEmpty) {
+      return const SyncOutcome(status: SyncStatus.idle);
+    }
+    final head = operations.first;
+    if (head.failed) {
+      return SyncOutcome(
+        status: SyncStatus.failed,
+        operation: head,
+        failure: AppFailure(message: head.lastError ?? 'Sinkronisasi gagal.'),
+      );
+    }
+
+    final changed = <String>{};
+    for (final operation in operations) {
+      if (!alive()) {
+        return SyncOutcome(
+          status: SyncStatus.idle,
+          changedFiveSAssessmentIds: changed,
+        );
+      }
+      queue.markInFlight(operation.id);
+      try {
+        switch (operation.kind) {
+          case OutboxKind.fiveSItem:
+            final api = fiveSApi;
+            final cache = fiveSCache;
+            if (api == null || cache == null) {
+              await queue.markFailed(
+                operation.id,
+                'Sinkronisasi 5S belum tersedia.',
+              );
+              return SyncOutcome(
+                status: SyncStatus.failed,
+                operation: operation,
+                failure: const AppFailure(
+                  message: 'Sinkronisasi 5S belum tersedia.',
+                ),
+                changedFiveSAssessmentIds: changed,
+              );
+            }
+            final item = await api.updateItem(
+              operation.entityId,
+              operation.payload,
+            );
+            if (!alive()) {
+              return SyncOutcome(
+                status: SyncStatus.idle,
+                changedFiveSAssessmentIds: changed,
+              );
+            }
+            final assessment = await cache.loadAssessment(operation.executionId);
+            if (assessment != null) {
+              await cache.saveAssessment(assessment.withItem(item));
+            }
+            changed.add(operation.executionId);
+
+          case OutboxKind.evidence:
+            final api = fiveSEvidenceApi;
+            final media = mediaStorage;
+            final cache = fiveSCache;
+            final path = operation.mediaPath;
+            final key = operation.idempotencyKey;
+            if (api == null ||
+                media == null ||
+                cache == null ||
+                path == null ||
+                key == null) {
+              await queue.markFailed(
+                operation.id,
+                'Bukti foto tidak dapat diunggah.',
+              );
+              return SyncOutcome(
+                status: SyncStatus.failed,
+                operation: operation,
+                failure: const AppFailure(
+                  message: 'Bukti foto tidak dapat diunggah.',
+                ),
+                changedFiveSAssessmentIds: changed,
+              );
+            }
+            final file = await media.file(path);
+            if (file == null) {
+              await queue.markFailed(
+                operation.id,
+                'File foto tidak ditemukan.',
+              );
+              return SyncOutcome(
+                status: SyncStatus.failed,
+                operation: operation,
+                failure: const AppFailure(
+                  message: 'File foto tidak ditemukan.',
+                ),
+                changedFiveSAssessmentIds: changed,
+              );
+            }
+            await api.upload(
+              operation.entityId,
+              file,
+              idempotencyKey: key,
+              fileName: operation.fileName ?? p.basename(path),
+              contentType: operation.contentType ?? 'image/jpeg',
+              role: operation.evidenceRole ?? 'evidence',
+            );
+            if (!alive()) {
+              return SyncOutcome(
+                status: SyncStatus.idle,
+                changedFiveSAssessmentIds: changed,
+              );
+            }
+            final assessment = await cache.loadAssessment(operation.executionId);
+            if (assessment != null) {
+              final matches = assessment.items.where(
+                (item) => item.id == operation.entityId,
+              );
+              if (matches.isNotEmpty) {
+                await cache.saveAssessment(
+                  assessment.withEvidenceCount(
+                    operation.entityId,
+                    matches.first.evidenceCount + 1,
+                  ),
+                );
+              }
+            }
+            await media.delete(path);
+            changed.add(operation.executionId);
+
+          case OutboxKind.respond:
+          case OutboxKind.finding:
+            await queue.markFailed(
+              operation.id,
+              'Operasi 5S tidak dikenal.',
+            );
+            return SyncOutcome(
+              status: SyncStatus.failed,
+              operation: operation,
+              failure: const AppFailure(message: 'Operasi 5S tidak dikenal.'),
+              changedFiveSAssessmentIds: changed,
+            );
+        }
+
+        if (!alive()) {
+          return SyncOutcome(
+            status: SyncStatus.idle,
+            changedFiveSAssessmentIds: changed,
+          );
+        }
+        await queue.remove(operation.id);
+      } on AppFailure catch (failure) {
+        final outcome = await _handleFailure(
+          failure,
+          operation,
+          changed,
+          alive,
+        );
+        if (outcome != null) {
+          return SyncOutcome(
+            status: outcome.status,
+            changedExecutionIds: outcome.changedExecutionIds,
+            changedFiveSAssessmentIds: changed,
+            operation: outcome.operation,
+            failure: outcome.failure,
+          );
+        }
+      } on DioException catch (error) {
+        final outcome = await _handleFailure(
+          AppFailure.fromDio(error),
+          operation,
+          changed,
+          alive,
+        );
+        if (outcome != null) {
+          return SyncOutcome(
+            status: outcome.status,
+            changedExecutionIds: outcome.changedExecutionIds,
+            changedFiveSAssessmentIds: changed,
+            operation: outcome.operation,
+            failure: outcome.failure,
+          );
+        }
+      } finally {
+        queue.clearInFlight(operation.id);
+      }
+    }
+    return SyncOutcome(
+      status: SyncStatus.done,
+      changedFiveSAssessmentIds: changed,
+    );
+  }
+
+  SyncOutcome _merge(SyncOutcome first, SyncOutcome second) {
+    final changedAudit = {
+      ...first.changedExecutionIds,
+      ...second.changedExecutionIds,
+    };
+    final changedFiveS = {
+      ...first.changedFiveSAssessmentIds,
+      ...second.changedFiveSAssessmentIds,
+    };
+    final source = _severity(first.status) >= _severity(second.status)
+        ? first
+        : second;
+    return SyncOutcome(
+      status: source.status,
+      changedExecutionIds: changedAudit,
+      changedFiveSAssessmentIds: changedFiveS,
+      operation: source.operation,
+      failure: source.failure,
+    );
+  }
+
+  int _severity(SyncStatus status) => switch (status) {
+    SyncStatus.unauthorized => 6,
+    SyncStatus.offline => 5,
+    SyncStatus.transient => 4,
+    SyncStatus.failed => 3,
+    SyncStatus.done => 2,
+    SyncStatus.idle => 1,
+  };
 
   Future<SyncOutcome?> _handleFailure(
     AppFailure failure,
@@ -256,7 +502,8 @@ class SyncEngine {
         failure: failure,
       );
     }
-    if (operation.kind == OutboxKind.finding &&
+    if (operation.module == OutboxModule.audit &&
+        operation.kind == OutboxKind.finding &&
         failure.statusCode == 409 &&
         failure.message.toLowerCase().contains('already has a finding')) {
       try {

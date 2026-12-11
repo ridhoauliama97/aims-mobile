@@ -105,6 +105,9 @@ final syncEngineProvider = Provider<SyncEngine?>((ref) {
     cache: cache,
     evidenceApi: ref.watch(evidenceApiProvider),
     mediaStorage: ref.watch(mediaStorageProvider),
+    fiveSApi: ref.watch(fiveSApiProvider),
+    fiveSEvidenceApi: ref.watch(fiveSEvidenceApiProvider),
+    fiveSCache: ref.watch(fiveSCacheProvider),
   );
 });
 

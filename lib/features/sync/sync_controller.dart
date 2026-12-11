@@ -152,6 +152,15 @@ class SyncController extends Notifier<SyncState> {
     return outcome;
   }
 
+  Future<void> retry(OutboxOperation operation) async {
+    final queue = ref.read(outboxQueueProvider);
+    if (queue == null) {
+      return;
+    }
+    await queue.retry(operation.id);
+    await syncNow();
+  }
+
   Future<void> discard(OutboxOperation operation) async {
     final queue = ref.read(outboxQueueProvider);
     if (queue == null) {
@@ -159,6 +168,22 @@ class SyncController extends Notifier<SyncState> {
     }
     final cache = ref.read(auditCacheProvider);
     final media = ref.read(mediaStorageProvider);
+    if (operation.module == OutboxModule.fiveS) {
+      if (operation.kind == OutboxKind.evidence && operation.mediaPath != null) {
+        await media?.delete(operation.mediaPath!);
+      }
+      await queue.discard(operation.id);
+      final repository = ref.read(fiveSRepositoryProvider);
+      if (repository != null) {
+        try {
+          await repository.refreshAssessment(operation.executionId);
+        } catch (_) {
+          // Keep the cache when the refetch fails; the next refresh restores it.
+        }
+      }
+      await syncNow();
+      return;
+    }
     if (operation.kind == OutboxKind.respond) {
       final dependents = queue.operations
           .where(
