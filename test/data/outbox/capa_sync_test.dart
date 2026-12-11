@@ -6,6 +6,7 @@ import 'package:aims_mobile/data/cache/audit_cache.dart';
 import 'package:aims_mobile/data/cache/capa_cache.dart';
 import 'package:aims_mobile/data/media/media_storage.dart';
 import 'package:aims_mobile/data/models/audit_execution.dart';
+import 'package:aims_mobile/data/models/capa_detail.dart';
 import 'package:aims_mobile/data/outbox/outbox_operation.dart';
 import 'package:aims_mobile/data/outbox/outbox_queue.dart';
 import 'package:aims_mobile/data/outbox/outbox_store.dart';
@@ -61,6 +62,29 @@ void main() {
     expect(detail.status, 'root_cause_analysis');
     expect(detail.rootCauses, isNotEmpty);
     expect(detail.finding?.findingNo, 'FND-1');
+  });
+
+  test('a frozen CAPA edit stays local until discarded', () async {
+    await capaCache.saveDetail(
+      CapaFieldUpdate.title('Baru').applyTo(capaDetailFixture()),
+    );
+    final api = FakeCapaApi()
+      ..updateError = const AppFailure(message: 'frozen', statusCode: 409);
+    final engine = SyncEngine(
+      queue: queue,
+      executionApi: FakeAuditExecutionApi(),
+      cache: cache,
+      capaApi: api,
+      capaEvidenceApi: FakeCapaEvidenceApi(),
+      capaCache: capaCache,
+    );
+    await queue.enqueueCapaField('c1', {'title': 'Baru'});
+
+    final outcome = await engine.flush();
+
+    expect(outcome.status, SyncStatus.failed);
+    expect(queue.operations.single.failed, isTrue);
+    expect((await capaCache.loadDetail('c1'))!.title, 'Baru');
   });
 
   test('uploads CAPA evidence and deletes the local file', () async {
