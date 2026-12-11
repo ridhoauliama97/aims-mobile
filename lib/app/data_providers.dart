@@ -5,8 +5,11 @@ import '../core/connectivity/connectivity_monitor.dart';
 import '../core/connectivity/connectivity_plus_monitor.dart';
 import '../data/api/audit_api.dart';
 import '../data/api/five_s_api.dart';
+import '../data/api/capa_api.dart';
 import '../data/api/p3_api.dart';
+import '../data/cache/capa_cache.dart';
 import '../data/cache/p3_cache.dart';
+import '../data/repositories/capa_repository.dart';
 import '../data/repositories/p3_evidence_repository.dart';
 import '../data/repositories/p3_repository.dart';
 import '../data/api/lookup_api.dart';
@@ -233,6 +236,36 @@ final p3EmployeesProvider = FutureProvider<Map<String, String>>((ref) async {
     return const {};
   }
   return repository.employees();
+});
+
+final employeesProvider = p3EmployeesProvider;
+
+final capaApiProvider = Provider<CapaApi>(
+  (ref) => HttpCapaApi(ref.watch(apiClientProvider).dio),
+);
+
+final capaEvidenceApiProvider = Provider<CapaEvidenceApi>(
+  (ref) => HttpCapaEvidenceApi(ref.watch(apiClientProvider).dio),
+);
+
+final capaCacheProvider = Provider<CapaCache?>((ref) {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) {
+    return null;
+  }
+  return CapaCache(ref.watch(userStorageProvider).forUser(userId));
+});
+
+final capaRepositoryProvider = Provider<CapaRepository?>((ref) {
+  final cache = ref.watch(capaCacheProvider);
+  if (cache == null) {
+    return null;
+  }
+  return CapaRepository(
+    ref.watch(capaApiProvider),
+    cache,
+    evidenceApi: ref.watch(capaEvidenceApiProvider),
+  );
 });
 
 final p3EvidenceRepositoryProvider =

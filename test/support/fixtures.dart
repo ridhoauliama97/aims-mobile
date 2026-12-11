@@ -417,12 +417,15 @@ P3Assessment p3AssessmentFixture({
   ),
 );
 
-CapaSummary capaSummaryFixture({String id = 'c1', String status = 'open'}) =>
-    CapaSummary(
-      id: id,
-      actionNo: 'CAPA-2026-0001',
-      findingId: 'f1',
-      title: 'Melengkapi log pembuangan limbah B3',
+CapaSummary capaSummaryFixture({
+  String id = 'c1',
+  String status = 'open',
+  String title = 'Melengkapi log pembuangan limbah B3',
+}) => CapaSummary(
+  id: id,
+  actionNo: 'CAPA-2026-0001',
+  findingId: 'f1',
+  title: title,
       description: 'Uraian tindakan',
       status: status,
       actionType: 'corrective',

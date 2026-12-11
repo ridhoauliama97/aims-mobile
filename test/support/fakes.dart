@@ -6,11 +6,14 @@ import 'package:aims_mobile/data/api/auth_api.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
 import 'package:aims_mobile/data/api/audit_api.dart';
 import 'package:aims_mobile/data/api/five_s_api.dart';
+import 'package:aims_mobile/data/api/capa_api.dart';
 import 'package:aims_mobile/data/api/p3_api.dart';
 import 'package:aims_mobile/data/models/attachment.dart';
 import 'package:aims_mobile/data/models/five_s_assessment.dart';
 import 'package:aims_mobile/data/models/five_s_item.dart';
 import 'package:aims_mobile/data/models/five_s_schedule.dart';
+import 'package:aims_mobile/data/models/capa_detail.dart';
+import 'package:aims_mobile/data/models/capa_summary.dart';
 import 'package:aims_mobile/data/models/p3_assessment.dart';
 import 'package:aims_mobile/data/models/p3_item.dart';
 import 'package:aims_mobile/data/models/p3_schedule.dart';
@@ -567,6 +570,164 @@ class FakeP3EvidenceApi implements P3EvidenceApi {
 
   @override
   Future<List<Attachment>> list(String itemId) async {
+    listCalls += 1;
+    return listResult;
+  }
+
+  @override
+  Future<Uint8List> download(String attachmentId) async {
+    downloadCalls += 1;
+    return Uint8List(0);
+  }
+}
+
+class FakeCapaApi implements CapaApi {
+  PageResult<CapaSummary> firstPage = const PageResult(
+    items: [],
+    page: 1,
+    pageSize: 50,
+    total: 0,
+  );
+  PageResult<CapaSummary>? nextPage;
+  CapaDetail? detailResult;
+  CapaSummary? updateResult;
+  CapaSummary? transitionResult;
+  CapaRootCause? rootCauseResult;
+  Object? error;
+  Object? detailError;
+  Object? updateError;
+  Object? rootCauseError;
+  Object? dueDateError;
+  Object? transitionError;
+  int listCalls = 0;
+  int detailCalls = 0;
+  int updateCalls = 0;
+  int rootCauseCalls = 0;
+  int deleteRootCauseCalls = 0;
+  int dueDateCalls = 0;
+  int transitionCalls = 0;
+  Map<String, dynamic>? lastUpdate;
+  String? lastTransition;
+
+  @override
+  Future<PageResult<CapaSummary>> list({
+    int page = 1,
+    int pageSize = 50,
+    String? status,
+  }) async {
+    listCalls += 1;
+    if (error != null) {
+      throw error!;
+    }
+    if (page > 1 && nextPage != null) {
+      return nextPage!;
+    }
+    return firstPage;
+  }
+
+  @override
+  Future<CapaDetail> detail(String id) async {
+    detailCalls += 1;
+    if (detailError != null) {
+      throw detailError!;
+    }
+    return detailResult!;
+  }
+
+  @override
+  Future<CapaSummary> updateFields(
+    String id,
+    Map<String, dynamic> payload,
+  ) async {
+    updateCalls += 1;
+    lastUpdate = payload;
+    if (updateError != null) {
+      throw updateError!;
+    }
+    return updateResult ?? capaSummaryFixture();
+  }
+
+  @override
+  Future<CapaRootCause> addRootCause(
+    String id,
+    Map<String, dynamic> payload,
+  ) async {
+    rootCauseCalls += 1;
+    if (rootCauseError != null) {
+      throw rootCauseError!;
+    }
+    return rootCauseResult ?? capaRootCauseFixture();
+  }
+
+  @override
+  Future<void> deleteRootCause(String id, String rootCauseId) async {
+    deleteRootCauseCalls += 1;
+    if (error != null) {
+      throw error!;
+    }
+  }
+
+  @override
+  Future<CapaSummary> changeDueDate(
+    String id,
+    DateTime dueDate,
+    String reason,
+  ) async {
+    dueDateCalls += 1;
+    if (dueDateError != null) {
+      throw dueDateError!;
+    }
+    return updateResult ?? capaSummaryFixture();
+  }
+
+  @override
+  Future<CapaSummary> transition(String id, String action) async {
+    transitionCalls += 1;
+    lastTransition = action;
+    if (transitionError != null) {
+      throw transitionError!;
+    }
+    return transitionResult ?? capaSummaryFixture();
+  }
+}
+
+class FakeCapaEvidenceApi implements CapaEvidenceApi {
+  Attachment? uploadResult;
+  Object? uploadError;
+  int uploadCalls = 0;
+  final List<String> keys = [];
+  final List<String> roles = [];
+  List<Attachment> listResult = const [];
+  int listCalls = 0;
+  int downloadCalls = 0;
+
+  @override
+  Future<Attachment> upload(
+    String capaId,
+    File file, {
+    required String idempotencyKey,
+    required String fileName,
+    required String contentType,
+    required String role,
+  }) async {
+    uploadCalls += 1;
+    keys.add(idempotencyKey);
+    roles.add(role);
+    if (uploadError != null) {
+      throw uploadError!;
+    }
+    return uploadResult ??
+        Attachment(
+          attachmentId: 'a-$uploadCalls',
+          fileName: fileName,
+          contentType: contentType,
+          sizeBytes: await file.length(),
+          createdAt: DateTime.now().toIso8601String(),
+        );
+  }
+
+  @override
+  Future<List<Attachment>> list(String capaId) async {
     listCalls += 1;
     return listResult;
   }
