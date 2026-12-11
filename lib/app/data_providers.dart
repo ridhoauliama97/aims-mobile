@@ -4,8 +4,10 @@ import '../core/storage/user_storage.dart';
 import '../core/connectivity/connectivity_monitor.dart';
 import '../core/connectivity/connectivity_plus_monitor.dart';
 import '../data/api/audit_api.dart';
+import '../data/api/five_s_api.dart';
 import '../data/api/lookup_api.dart';
 import '../data/cache/audit_cache.dart';
+import '../data/cache/five_s_cache.dart';
 import '../data/outbox/outbox_queue.dart';
 import '../data/outbox/outbox_store.dart';
 import '../data/media/media_picker.dart';
@@ -13,8 +15,10 @@ import '../data/media/media_storage.dart';
 import '../data/outbox/sync_engine.dart';
 import '../data/repositories/evidence_repository.dart';
 import '../data/models/checklist_template.dart';
+import '../data/models/five_s_schedule.dart';
 import '../data/repositories/audit_execution_repository.dart';
 import '../data/repositories/audit_plan_repository.dart';
+import '../data/repositories/five_s_repository.dart';
 import '../data/repositories/lookup_repository.dart';
 import '../features/session/session_controller.dart';
 import 'providers.dart';
@@ -134,4 +138,36 @@ final evidenceRepositoryProvider = Provider<EvidenceRepository?>((ref) {
     queue: queue,
     media: media,
   );
+});
+
+final fiveSCacheProvider = Provider<FiveSCache?>((ref) {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) {
+    return null;
+  }
+  return FiveSCache(ref.watch(userStorageProvider).forUser(userId));
+});
+
+final fiveSApiProvider = Provider<FiveSApi>(
+  (ref) => HttpFiveSApi(ref.watch(apiClientProvider).dio),
+);
+
+final fiveSEvidenceApiProvider = Provider<FiveSEvidenceApi>(
+  (ref) => HttpFiveSEvidenceApi(ref.watch(apiClientProvider).dio),
+);
+
+final fiveSRepositoryProvider = Provider<FiveSRepository?>((ref) {
+  final cache = ref.watch(fiveSCacheProvider);
+  if (cache == null) {
+    return null;
+  }
+  return FiveSRepository(ref.watch(fiveSApiProvider), cache);
+});
+
+final fiveSAreasProvider = FutureProvider<List<FiveSArea>>((ref) async {
+  final repository = ref.watch(fiveSRepositoryProvider);
+  if (repository == null) {
+    return const [];
+  }
+  return repository.areas();
 });

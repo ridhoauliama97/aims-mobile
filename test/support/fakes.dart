@@ -5,7 +5,11 @@ import 'package:aims_mobile/core/session/session_store.dart';
 import 'package:aims_mobile/data/api/auth_api.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
 import 'package:aims_mobile/data/api/audit_api.dart';
+import 'package:aims_mobile/data/api/five_s_api.dart';
 import 'package:aims_mobile/data/models/attachment.dart';
+import 'package:aims_mobile/data/models/five_s_assessment.dart';
+import 'package:aims_mobile/data/models/five_s_item.dart';
+import 'package:aims_mobile/data/models/five_s_schedule.dart';
 import 'package:aims_mobile/data/models/audit_execution.dart';
 import 'package:aims_mobile/data/models/audit_plan.dart';
 import 'package:aims_mobile/data/models/checklist_template.dart';
@@ -14,6 +18,8 @@ import 'package:aims_mobile/data/models/page_result.dart';
 import 'package:aims_mobile/data/outbox/sync_engine.dart';
 import 'package:aims_mobile/features/sync/sync_controller.dart';
 import 'package:dio/dio.dart';
+
+import 'fixtures.dart';
 
 class InMemorySessionStore implements SessionStore {
   InMemorySessionStore({String? initialCookie, Map<String, dynamic>? initialProfile})
@@ -53,6 +59,7 @@ class InMemorySessionStore implements SessionStore {
 class FakeAdapter implements HttpClientAdapter {
   RequestOptions? lastRequest;
   ResponseBody respond = ResponseBody.fromString('{}', 200);
+  ResponseBody Function()? respondFactory;
   Object? error;
 
   @override
@@ -65,7 +72,7 @@ class FakeAdapter implements HttpClientAdapter {
     if (error != null) {
       throw error!;
     }
-    return respond;
+    return respondFactory?.call() ?? respond;
   }
 
   @override
@@ -265,6 +272,145 @@ class FakeEvidenceApi implements EvidenceApi {
 
   @override
   Future<List<Attachment>> list(String itemId) async => const [];
+
+  @override
+  Future<Uint8List> download(String attachmentId) async => Uint8List(0);
+}
+
+class FakeFiveSApi implements FiveSApi {
+  PageResult<FiveSScheduleSummary> firstPage = const PageResult(
+    items: [],
+    page: 1,
+    pageSize: 50,
+    total: 0,
+  );
+  PageResult<FiveSScheduleSummary>? nextPage;
+  FiveSScheduleDetail? detailResult;
+  FiveSAssessment? assessmentResult;
+  FiveSItem? updateResult;
+  List<FiveSArea> areasResult = const [];
+  Object? error;
+  Object? startError;
+  Object? assessError;
+  Object? calculateError;
+  Object? updateError;
+  int listCalls = 0;
+  int startCalls = 0;
+  int assessCalls = 0;
+  int calculateCalls = 0;
+  int updateCalls = 0;
+  Map<String, dynamic>? lastUpdate;
+
+  @override
+  Future<PageResult<FiveSScheduleSummary>> listSchedules({
+    required String assessorUserId,
+    int page = 1,
+    int pageSize = 50,
+    String? status,
+  }) async {
+    listCalls += 1;
+    if (error != null) {
+      throw error!;
+    }
+    if (page == 1) {
+      return firstPage;
+    }
+    return nextPage ?? firstPage;
+  }
+
+  @override
+  Future<FiveSScheduleDetail> schedule(String scheduleId) async {
+    if (detailResult == null) {
+      throw UnimplementedError();
+    }
+    return detailResult!;
+  }
+
+  @override
+  Future<void> start(String scheduleId) async {
+    startCalls += 1;
+    if (startError != null) {
+      throw startError!;
+    }
+  }
+
+  @override
+  Future<void> assess(String scheduleId) async {
+    assessCalls += 1;
+    if (assessError != null) {
+      throw assessError!;
+    }
+  }
+
+  @override
+  Future<void> calculate(String scheduleId) async {
+    calculateCalls += 1;
+    if (calculateError != null) {
+      throw calculateError!;
+    }
+  }
+
+  @override
+  Future<FiveSAssessment> assessment(String assessmentId) async {
+    if (assessmentResult == null) {
+      throw UnimplementedError();
+    }
+    return assessmentResult!;
+  }
+
+  @override
+  Future<FiveSItem> updateItem(String itemId, Map<String, dynamic> payload) async {
+    updateCalls += 1;
+    lastUpdate = payload;
+    if (updateError != null) {
+      throw updateError!;
+    }
+    return updateResult ?? fiveSItemFixture();
+  }
+
+  @override
+  Future<List<FiveSArea>> areas() async => areasResult;
+}
+
+class FakeFiveSEvidenceApi implements FiveSEvidenceApi {
+  Attachment? uploadResult;
+  Object? uploadError;
+  int uploadCalls = 0;
+  final List<String> keys = [];
+  final List<String> roles = [];
+  List<Attachment> listResult = const [];
+  int listCalls = 0;
+
+  @override
+  Future<Attachment> upload(
+    String itemId,
+    File file, {
+    required String idempotencyKey,
+    required String fileName,
+    required String contentType,
+    required String role,
+  }) async {
+    uploadCalls += 1;
+    keys.add(idempotencyKey);
+    roles.add(role);
+    if (uploadError != null) {
+      throw uploadError!;
+    }
+    return uploadResult ??
+        Attachment(
+          attachmentId: 'a-$uploadCalls',
+          fileName: fileName,
+          contentType: contentType,
+          sizeBytes: await file.length(),
+          createdAt: DateTime.now().toIso8601String(),
+        );
+  }
+
+  @override
+  Future<List<Attachment>> list(String itemId) async {
+    listCalls += 1;
+    return listResult;
+  }
 
   @override
   Future<Uint8List> download(String attachmentId) async => Uint8List(0);
