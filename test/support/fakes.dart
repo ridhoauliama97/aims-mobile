@@ -6,10 +6,14 @@ import 'package:aims_mobile/data/api/auth_api.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
 import 'package:aims_mobile/data/api/audit_api.dart';
 import 'package:aims_mobile/data/api/five_s_api.dart';
+import 'package:aims_mobile/data/api/p3_api.dart';
 import 'package:aims_mobile/data/models/attachment.dart';
 import 'package:aims_mobile/data/models/five_s_assessment.dart';
 import 'package:aims_mobile/data/models/five_s_item.dart';
 import 'package:aims_mobile/data/models/five_s_schedule.dart';
+import 'package:aims_mobile/data/models/p3_assessment.dart';
+import 'package:aims_mobile/data/models/p3_item.dart';
+import 'package:aims_mobile/data/models/p3_schedule.dart';
 import 'package:aims_mobile/data/models/audit_execution.dart';
 import 'package:aims_mobile/data/models/audit_plan.dart';
 import 'package:aims_mobile/data/models/checklist_template.dart';
@@ -424,4 +428,152 @@ class FakeFiveSEvidenceApi implements FiveSEvidenceApi {
 
   @override
   Future<Uint8List> download(String attachmentId) async => Uint8List(0);
+}
+
+class FakeP3Api implements P3Api {
+  PageResult<P3ScheduleSummary> firstPage = const PageResult(
+    items: [],
+    page: 1,
+    pageSize: 50,
+    total: 0,
+  );
+  PageResult<P3ScheduleSummary>? nextPage;
+  P3ScheduleDetail? detailResult;
+  P3ScheduleDetail? startResult;
+  P3Assessment? assessmentResult;
+  P3Item? updateResult;
+  Map<String, String> employeesResult = const {};
+  Object? error;
+  Object? startError;
+  Object? submitError;
+  Object? assessmentError;
+  Object? updateError;
+  int listCalls = 0;
+  int startCalls = 0;
+  int submitCalls = 0;
+  int assessmentCalls = 0;
+  int updateCalls = 0;
+  Map<String, dynamic>? lastUpdate;
+
+  @override
+  Future<PageResult<P3ScheduleSummary>> listSchedules({
+    required String assessorUserId,
+    int page = 1,
+    int pageSize = 50,
+    String? status,
+  }) async {
+    listCalls += 1;
+    if (error != null) {
+      throw error!;
+    }
+    if (page > 1 && nextPage != null) {
+      return nextPage!;
+    }
+    return firstPage;
+  }
+
+  @override
+  Future<P3ScheduleDetail> schedule(String scheduleId) async {
+    if (error != null) {
+      throw error!;
+    }
+    return detailResult!;
+  }
+
+  @override
+  Future<void> start(String scheduleId) async {
+    startCalls += 1;
+    if (startError != null) {
+      throw startError!;
+    }
+    if (startResult != null) {
+      detailResult = startResult;
+    }
+  }
+
+  @override
+  Future<void> submit(String scheduleId) async {
+    submitCalls += 1;
+    if (submitError != null) {
+      throw submitError!;
+    }
+  }
+
+  @override
+  Future<P3Assessment> assessment(String assessmentId) async {
+    assessmentCalls += 1;
+    if (assessmentError != null) {
+      throw assessmentError!;
+    }
+    return assessmentResult!;
+  }
+
+  @override
+  Future<P3Item> updateItem(
+    String itemId,
+    Map<String, dynamic> payload,
+  ) async {
+    updateCalls += 1;
+    lastUpdate = payload;
+    if (updateError != null) {
+      throw updateError!;
+    }
+    return updateResult!;
+  }
+
+  @override
+  Future<Map<String, String>> employees() async {
+    if (error != null) {
+      throw error!;
+    }
+    return employeesResult;
+  }
+}
+
+class FakeP3EvidenceApi implements P3EvidenceApi {
+  Attachment? uploadResult;
+  Object? uploadError;
+  int uploadCalls = 0;
+  final List<String> keys = [];
+  final List<String> roles = [];
+  List<Attachment> listResult = const [];
+  int listCalls = 0;
+  int downloadCalls = 0;
+
+  @override
+  Future<Attachment> upload(
+    String itemId,
+    File file, {
+    required String idempotencyKey,
+    required String fileName,
+    required String contentType,
+    required String role,
+  }) async {
+    uploadCalls += 1;
+    keys.add(idempotencyKey);
+    roles.add(role);
+    if (uploadError != null) {
+      throw uploadError!;
+    }
+    return uploadResult ??
+        Attachment(
+          attachmentId: 'a-$uploadCalls',
+          fileName: fileName,
+          contentType: contentType,
+          sizeBytes: await file.length(),
+          createdAt: DateTime.now().toIso8601String(),
+        );
+  }
+
+  @override
+  Future<List<Attachment>> list(String itemId) async {
+    listCalls += 1;
+    return listResult;
+  }
+
+  @override
+  Future<Uint8List> download(String attachmentId) async {
+    downloadCalls += 1;
+    return Uint8List(0);
+  }
 }

@@ -5,6 +5,9 @@ import '../core/connectivity/connectivity_monitor.dart';
 import '../core/connectivity/connectivity_plus_monitor.dart';
 import '../data/api/audit_api.dart';
 import '../data/api/five_s_api.dart';
+import '../data/api/p3_api.dart';
+import '../data/cache/p3_cache.dart';
+import '../data/repositories/p3_repository.dart';
 import '../data/api/lookup_api.dart';
 import '../data/cache/audit_cache.dart';
 import '../data/cache/five_s_cache.dart';
@@ -195,3 +198,35 @@ final fiveSEvidenceRepositoryProvider =
         media: media,
       );
     });
+
+final p3ApiProvider = Provider<P3Api>(
+  (ref) => HttpP3Api(ref.watch(apiClientProvider).dio),
+);
+
+final p3EvidenceApiProvider = Provider<P3EvidenceApi>(
+  (ref) => HttpP3EvidenceApi(ref.watch(apiClientProvider).dio),
+);
+
+final p3CacheProvider = Provider<P3Cache?>((ref) {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) {
+    return null;
+  }
+  return P3Cache(ref.watch(userStorageProvider).forUser(userId));
+});
+
+final p3RepositoryProvider = Provider<P3Repository?>((ref) {
+  final cache = ref.watch(p3CacheProvider);
+  if (cache == null) {
+    return null;
+  }
+  return P3Repository(ref.watch(p3ApiProvider), cache);
+});
+
+final p3EmployeesProvider = FutureProvider<Map<String, String>>((ref) async {
+  final repository = ref.watch(p3RepositoryProvider);
+  if (repository == null) {
+    return const {};
+  }
+  return repository.employees();
+});
