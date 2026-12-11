@@ -31,6 +31,7 @@ class _FiveSAssessmentScreenState
   final Map<String, GlobalKey> _domainKeys = {};
   final Map<String, GlobalKey> _itemKeys = {};
   final Set<String> _invalidItems = {};
+  ScrollCacheExtent? _navigationCacheExtent;
   int _activeDomain = 0;
 
   void _flushFocusedField() {
@@ -98,25 +99,38 @@ class _FiveSAssessmentScreenState
 
   void _selectDomain(int index, List<FiveSDomain> domains) {
     setState(() => _activeDomain = index);
-    final target = _domainKeys[domains[index].id]?.currentContext;
-    if (target != null) {
-      Scrollable.ensureVisible(
-        target,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
-      );
-    }
+    _revealAndScroll(_domainKeys[domains[index].id]);
   }
 
   void _scrollToItem(String itemId) {
-    final target = _itemKeys[itemId]?.currentContext;
-    if (target != null) {
-      Scrollable.ensureVisible(
+    _revealAndScroll(_itemKeys[itemId]);
+  }
+
+  // Mount every card for one frame so a far target has a context, scroll to it,
+  // then return to lazy building.
+  Future<void> _revealAndScroll(GlobalKey? key) async {
+    if (key == null) {
+      return;
+    }
+    setState(
+      () => _navigationCacheExtent = const ScrollCacheExtent.pixels(100000),
+    );
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) {
+      return;
+    }
+    final target = key.currentContext;
+    if (target != null && target.mounted) {
+      await Scrollable.ensureVisible(
         target,
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeOut,
       );
     }
+    if (!mounted) {
+      return;
+    }
+    setState(() => _navigationCacheExtent = null);
   }
 
   Future<void> _calculate() async {
@@ -246,9 +260,7 @@ class _FiveSAssessmentScreenState
               const SyncBanner(),
               Expanded(
                 child: ListView(
-                  // Mount every criterion so the rail and guard-sheet jumps
-                  // always have a context to scroll to.
-                  scrollCacheExtent: const ScrollCacheExtent.pixels(20000),
+                  scrollCacheExtent: _navigationCacheExtent,
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
                     Padding(
@@ -504,7 +516,7 @@ class _BottomBar extends StatelessWidget {
                   color: AimsColors.muted,
                 ),
               ),
-            if (!online)
+            if (!online && (canAssess || canCalculate))
               const Padding(
                 padding: EdgeInsets.only(top: 6),
                 child: Text(

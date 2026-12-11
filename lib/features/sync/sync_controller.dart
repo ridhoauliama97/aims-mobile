@@ -11,6 +11,7 @@ import '../../data/outbox/outbox_queue.dart';
 import '../../data/outbox/sync_engine.dart';
 import '../audits/checklist_controller.dart';
 import '../five_s/five_s_assessment_controller.dart';
+import '../five_s/widgets/five_s_evidence_strip.dart';
 import '../session/session_controller.dart';
 
 class SyncState {
@@ -22,7 +23,6 @@ class SyncState {
     this.pendingFindingItemIds = const {},
     this.lastStatus = SyncStatus.idle,
     this.failure,
-    this.revision = 0,
   });
 
   final bool syncing;
@@ -32,7 +32,6 @@ class SyncState {
   final Set<String> pendingFindingItemIds;
   final SyncStatus lastStatus;
   final AppFailure? failure;
-  final int revision;
 
   SyncState copyWith({
     bool? syncing,
@@ -43,7 +42,6 @@ class SyncState {
     SyncStatus? lastStatus,
     AppFailure? failure,
     bool clearFailure = false,
-    int? revision,
   }) {
     return SyncState(
       syncing: syncing ?? this.syncing,
@@ -53,7 +51,6 @@ class SyncState {
       pendingFindingItemIds: pendingFindingItemIds ?? this.pendingFindingItemIds,
       lastStatus: lastStatus ?? this.lastStatus,
       failure: clearFailure ? null : (failure ?? this.failure),
-      revision: revision ?? this.revision,
     );
   }
 }
@@ -100,6 +97,14 @@ class SyncController extends Notifier<SyncState> {
     if (_disposed) {
       return null;
     }
+    final evidenceItems = queue.operations
+        .where(
+          (operation) =>
+              operation.module == OutboxModule.fiveS &&
+              operation.kind == OutboxKind.evidence,
+        )
+        .map((operation) => operation.entityId)
+        .toSet();
 
     state = state.copyWith(
       syncing: true,
@@ -133,7 +138,6 @@ class SyncController extends Notifier<SyncState> {
           pendingFindingItemIds: _itemIds(queue, OutboxKind.finding),
           lastStatus: outcome?.status ?? SyncStatus.failed,
           failure: outcome?.failure,
-          revision: state.revision + 1,
         );
       }
     }
@@ -146,6 +150,18 @@ class SyncController extends Notifier<SyncState> {
     }
     for (final assessmentId in outcome.changedFiveSAssessmentIds) {
       ref.invalidate(fiveSAssessmentControllerProvider(assessmentId));
+    }
+    // Only the item whose photo just uploaded needs a fresh evidence list.
+    for (final itemId in evidenceItems) {
+      final stillPending = queue.operations.any(
+        (operation) =>
+            operation.module == OutboxModule.fiveS &&
+            operation.kind == OutboxKind.evidence &&
+            operation.entityId == itemId,
+      );
+      if (!stillPending) {
+        ref.invalidate(fiveSEvidenceListProvider(itemId));
+      }
     }
     if (outcome.status == SyncStatus.unauthorized) {
       ref.read(sessionControllerProvider.notifier).forceLogout();

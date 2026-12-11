@@ -12,9 +12,11 @@ import '../../audits/evidence_viewer.dart';
 import '../../sync/sync_controller.dart';
 
 final fiveSEvidenceListProvider =
-    FutureProvider.family<List<Attachment>, String>((ref, itemId) async {
+    FutureProvider.autoDispose.family<List<Attachment>, String>((
+      ref,
+      itemId,
+    ) async {
       final repository = ref.watch(fiveSEvidenceRepositoryProvider);
-      ref.watch(syncControllerProvider.select((state) => state.revision));
       if (repository == null) {
         return const [];
       }
@@ -22,7 +24,7 @@ final fiveSEvidenceListProvider =
     });
 
 final fiveSEvidenceAttachmentBytesProvider =
-    FutureProvider.family<Uint8List, String>((ref, attachmentId) async {
+    FutureProvider.autoDispose.family<Uint8List, String>((ref, attachmentId) async {
       final repository = ref.watch(fiveSEvidenceRepositoryProvider);
       if (repository == null) {
         throw StateError('Pengguna belum masuk.');

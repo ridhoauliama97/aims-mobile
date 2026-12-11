@@ -14,9 +14,6 @@ class HomeScreen extends ConsumerWidget {
     final rawName = session is SessionAuthenticated ? session.profile.fullname : null;
     final name = rawName == null || rawName.trim().isEmpty ? 'Pengguna' : rawName;
     final textTheme = Theme.of(context).textTheme;
-    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    final cardExtent =
-        150.0 + ((textScale - 1).clamp(0.0, 2.0) * 70).toDouble();
 
     return Scaffold(
       appBar: AppBar(
@@ -36,45 +33,56 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(height: 4),
           Text('Pilih modul kerja lapangan.', style: textTheme.bodySmall),
           const SizedBox(height: 20),
-          GridView(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              mainAxisExtent: cardExtent,
-            ),
-            children: [
-              _ModuleCard(
-                title: 'Audit Internal',
-                description: 'Checklist, temuan, dan submit',
-                icon: Icons.fact_check_outlined,
-                enabled: true,
-                onTap: () => context.push('/audits'),
-              ),
-              _ModuleCard(
-                title: '5S',
-                description: 'Patroli dan penilaian 5S',
-                icon: Icons.grid_view_outlined,
-                enabled: true,
-                onTap: () => context.push('/five-s'),
-              ),
-              const _ModuleCard(
-                title: 'P3',
-                description: 'Penilaian pemimpin',
-                icon: Icons.insights_outlined,
-                enabled: false,
-                badge: 'Segera',
-              ),
-              const _ModuleCard(
-                title: 'CAPA',
-                description: 'Tindak lanjut temuan',
-                icon: Icons.assignment_turned_in_outlined,
-                enabled: false,
-                badge: 'Segera',
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cardWidth = (constraints.maxWidth - 12) / 2;
+              return Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  SizedBox(
+                    width: cardWidth,
+                    child: _ModuleCard(
+                      title: 'Audit Internal',
+                      description: 'Checklist, temuan, dan submit',
+                      icon: Icons.fact_check_outlined,
+                      enabled: true,
+                      onTap: () => context.push('/audits'),
+                    ),
+                  ),
+                  SizedBox(
+                    width: cardWidth,
+                    child: _ModuleCard(
+                      title: '5S',
+                      description: 'Patroli dan penilaian 5S',
+                      icon: Icons.grid_view_outlined,
+                      enabled: true,
+                      onTap: () => context.push('/five-s'),
+                    ),
+                  ),
+                  SizedBox(
+                    width: cardWidth,
+                    child: const _ModuleCard(
+                      title: 'P3',
+                      description: 'Penilaian pemimpin',
+                      icon: Icons.insights_outlined,
+                      enabled: false,
+                      badge: 'Segera',
+                    ),
+                  ),
+                  SizedBox(
+                    width: cardWidth,
+                    child: const _ModuleCard(
+                      title: 'CAPA',
+                      description: 'Tindak lanjut temuan',
+                      icon: Icons.assignment_turned_in_outlined,
+                      enabled: false,
+                      badge: 'Segera',
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -137,7 +145,7 @@ class _ModuleCard extends StatelessWidget {
                       ),
                       const Spacer(),
                       if (badge != null)
-                        _Badge(label: badge!)
+                        Flexible(child: _Badge(label: badge!))
                       else if (enabled)
                         const Icon(
                           Icons.arrow_forward_ios,
@@ -146,7 +154,7 @@ class _ModuleCard extends StatelessWidget {
                         ),
                     ],
                   ),
-                  const Spacer(),
+                  const SizedBox(height: 20),
                   Text(
                     title,
                     style: textTheme.titleMedium,

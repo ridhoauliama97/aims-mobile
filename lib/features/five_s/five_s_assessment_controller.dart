@@ -75,7 +75,8 @@ class FiveSAssessmentController extends AsyncNotifier<FiveSAssessmentState> {
     final queue = ref.read(outboxQueueProvider);
     await queue?.ensureLoaded();
     // Local edits win until the outbox is clean; a refresh must not hide them.
-    if (fiveSPendingCount(queue, assessmentId) > 0) {
+    if (state.value != null &&
+        fiveSPendingCount(queue, assessmentId) > 0) {
       return;
     }
     try {
@@ -99,9 +100,13 @@ class FiveSAssessmentController extends AsyncNotifier<FiveSAssessmentState> {
       return;
     }
     // Update the visible state before persisting so guards see the typed value.
-    final item = current.assessment.items.firstWhere(
+    final matches = current.assessment.items.where(
       (candidate) => candidate.id == itemId,
     );
+    if (matches.isEmpty) {
+      return;
+    }
+    final item = matches.first;
     state = AsyncData(
       current.copyWith(
         assessment: current.assessment.withItem(update.applyTo(item)),

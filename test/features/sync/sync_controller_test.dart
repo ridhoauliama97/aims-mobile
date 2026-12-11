@@ -8,12 +8,14 @@ import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/audit_cache.dart';
 import 'package:aims_mobile/data/cache/five_s_cache.dart';
 import 'package:aims_mobile/data/outbox/outbox_queue.dart';
+import 'package:aims_mobile/data/repositories/five_s_evidence_repository.dart';
 import 'package:aims_mobile/data/repositories/five_s_repository.dart';
 import 'package:aims_mobile/data/media/media_storage.dart';
 import 'package:aims_mobile/data/outbox/outbox_operation.dart';
 import 'package:aims_mobile/data/outbox/outbox_store.dart';
 import 'package:aims_mobile/data/outbox/sync_engine.dart';
 import 'package:aims_mobile/features/five_s/five_s_assessment_controller.dart';
+import 'package:aims_mobile/features/five_s/widgets/five_s_evidence_strip.dart';
 import 'package:aims_mobile/features/session/session_controller.dart';
 import 'package:aims_mobile/features/sync/sync_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,6 +80,22 @@ class _ChangedFiveSEngine extends SyncEngine {
       );
 }
 
+class _RemovingEngine extends SyncEngine {
+  _RemovingEngine({
+    required super.queue,
+    required super.executionApi,
+    required super.cache,
+  });
+
+  @override
+  Future<SyncOutcome> flush({bool Function()? shouldContinue}) async {
+    for (final operation in queue.operations.toList()) {
+      await queue.remove(operation.id);
+    }
+    return const SyncOutcome(status: SyncStatus.done);
+  }
+}
+
 class _ThrowingEngine extends SyncEngine {
   _ThrowingEngine({
     required super.queue,
@@ -115,6 +133,7 @@ void main() {
     MediaStorage? media,
     FiveSRepository? fiveSRepository,
     FiveSCache? fiveSCache,
+    FiveSEvidenceRepository? fiveSEvidenceRepository,
   }) {
     final container = ProviderContainer(
       overrides: [
@@ -126,6 +145,10 @@ void main() {
         outboxQueueProvider.overrideWithValue(queue),
         auditCacheProvider.overrideWithValue(cache),
         fiveSRepositoryProvider.overrideWithValue(fiveSRepository),
+        if (fiveSEvidenceRepository != null)
+          fiveSEvidenceRepositoryProvider.overrideWithValue(
+            fiveSEvidenceRepository,
+          ),
         if (fiveSCache != null) fiveSCacheProvider.overrideWithValue(fiveSCache),
         connectivityMonitorProvider.overrideWithValue(monitor),
         syncEngineProvider.overrideWithValue(engine),
@@ -282,7 +305,7 @@ void main() {
     expect(after.assessment.items.first.remarks, isNull);
   });
 
-  test('sync invalidates the 5S assessment state and bumps the revision', () async {
+  test('sync invalidates the 5S assessment state', () async {
     final fiveSCache = FiveSCache(LocalStore(dir));
     await fiveSCache.saveAssessment(fiveSAssessmentFixture());
     final repository = FiveSRepository(FakeFiveSApi(), fiveSCache);
@@ -305,7 +328,6 @@ void main() {
         fiveSItemFixture(remarks: 'Server'),
       ),
     );
-    final revision = container.read(syncControllerProvider).revision;
 
     await container.read(syncControllerProvider.notifier).syncNow();
 
@@ -313,6 +335,47 @@ void main() {
       fiveSAssessmentControllerProvider('ae1').future,
     );
     expect(after.assessment.items.first.remarks, 'Server');
-    expect(container.read(syncControllerProvider).revision, revision + 1);
+  });
+
+  test('sync refetches only the evidence list of the uploaded item', () async {
+    final evidenceApi = FakeFiveSEvidenceApi();
+    final repository = FiveSEvidenceRepository(
+      api: evidenceApi,
+      queue: queue,
+      media: MediaStorage(dir),
+    );
+    final engine = _RemovingEngine(
+      queue: queue,
+      executionApi: FakeAuditExecutionApi(),
+      cache: cache,
+    );
+    final container = containerWith(
+      engine,
+      fiveSEvidenceRepository: repository,
+    );
+    final subscription = container.listen(
+      fiveSEvidenceListProvider('i1'),
+      (_, _) {},
+      fireImmediately: true,
+    );
+    await container.read(fiveSEvidenceListProvider('i1').future);
+    expect(evidenceApi.listCalls, 1);
+
+    final photo = File('${dir.path}/photo.jpg')..writeAsBytesSync([1, 2, 3]);
+    await queue.enqueueEvidence(
+      'ae1',
+      'i1',
+      mediaPath: photo.path,
+      fileName: 'photo.jpg',
+      contentType: 'image/jpeg',
+      idempotencyKey: 'k1',
+      module: OutboxModule.fiveS,
+      evidenceRole: 'before',
+    );
+    await container.read(syncControllerProvider.notifier).syncNow();
+
+    await container.read(fiveSEvidenceListProvider('i1').future);
+    expect(evidenceApi.listCalls, 2);
+    subscription.close();
   });
 }
