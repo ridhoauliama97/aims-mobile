@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/data_providers.dart';
@@ -54,20 +55,15 @@ class SyncState {
 
 class SyncController extends Notifier<SyncState> {
   bool _disposed = false;
-  bool _cancelled = false;
   Timer? _retryTimer;
 
   @override
   SyncState build() {
+    // Riverpod reuses the notifier across rebuilds, so re-arm the flag that
+    // ref.onDispose set for the previous build.
+    _disposed = false;
     final queue = ref.watch(outboxQueueProvider);
     final monitor = ref.watch(connectivityMonitorProvider);
-    ref.listen<SessionState>(sessionControllerProvider, (previous, next) {
-      if (next is SessionUnauthenticated) {
-        _cancelled = true;
-      } else if (next is SessionAuthenticated) {
-        _cancelled = false;
-      }
-    });
     unawaited(_load(queue));
     final subscription = monitor.onOnline.listen((online) {
       if (online) {
@@ -87,7 +83,7 @@ class SyncController extends Notifier<SyncState> {
       return null;
     }
     final userId = ref.read(currentUserIdProvider);
-    if (userId == null || _cancelled) {
+    if (userId == null) {
       return null;
     }
     final engine = ref.read(syncEngineProvider);
@@ -113,11 +109,10 @@ class SyncController extends Notifier<SyncState> {
     try {
       outcome = await engine.flush(
         shouldContinue: () =>
-            !_disposed &&
-            !_cancelled &&
-            ref.read(currentUserIdProvider) == userId,
+            !_disposed && ref.read(currentUserIdProvider) == userId,
       );
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('Sync failed: $error\n$stackTrace');
       outcome = const SyncOutcome(
         status: SyncStatus.failed,
         failure: AppFailure(message: 'Sinkronisasi gagal. Coba lagi.'),
@@ -146,9 +141,7 @@ class SyncController extends Notifier<SyncState> {
     if (outcome.status == SyncStatus.unauthorized) {
       ref.read(sessionControllerProvider.notifier).forceLogout();
     }
-    if (outcome.status == SyncStatus.done &&
-        queue.pendingCount > 0 &&
-        !_cancelled) {
+    if (outcome.status == SyncStatus.done && queue.pendingCount > 0) {
       unawaited(syncNow());
     }
     if (outcome.status == SyncStatus.transient) {
@@ -213,7 +206,7 @@ class SyncController extends Notifier<SyncState> {
   void _scheduleRetry(Duration delay) {
     _retryTimer?.cancel();
     _retryTimer = Timer(delay, () {
-      if (!_disposed && !_cancelled) {
+      if (!_disposed) {
         unawaited(syncNow());
       }
     });

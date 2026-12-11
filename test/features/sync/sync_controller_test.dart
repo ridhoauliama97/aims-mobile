@@ -165,6 +165,23 @@ void main() {
     expect(photo.existsSync(), isFalse);
   });
 
+  test('keeps syncing after the provider rebuilds', () async {
+    final engine = _NoopEngine(
+      queue: queue,
+      executionApi: FakeAuditExecutionApi(),
+      cache: cache,
+    );
+    final container = containerWith(engine);
+    await queue.enqueueRespond('e1', 'i1', 'comply', null);
+
+    container.invalidate(outboxQueueProvider);
+
+    final outcome = await container.read(syncControllerProvider.notifier).syncNow();
+
+    expect(outcome, isNotNull);
+    expect(container.read(syncControllerProvider).syncing, isFalse);
+  });
+
   test('an unexpected flush error clears syncing instead of wedging it', () async {
     final engine = _ThrowingEngine(
       queue: queue,

@@ -16,7 +16,7 @@ class OutboxStore {
     return rows
         .whereType<Map>()
         .map((row) => OutboxOperation.fromJson(Map<String, dynamic>.from(row)))
-        .toList(growable: false);
+        .toList();
   }
 
   Future<void> save(List<OutboxOperation> operations) =>

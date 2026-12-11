@@ -31,6 +31,17 @@ void main() {
     expect(queue.operations.first.payload['remarks'], 'B');
   });
 
+  test('can enqueue and remove after loading from disk', () async {
+    await queue.enqueueRespond('exec-1', 'item-1', 'comply', null);
+
+    final reloaded = OutboxQueue(store);
+    await reloaded.ensureLoaded();
+    await reloaded.enqueueRespond('exec-1', 'item-2', 'comply', null);
+    await reloaded.remove(reloaded.operations.first.id);
+
+    expect(reloaded.operations.map((op) => op.entityId), ['item-2']);
+  });
+
   test('persists the queue across instances', () async {
     await queue.enqueueRespond('exec-1', 'item-1', 'comply', 'Catatan');
 
