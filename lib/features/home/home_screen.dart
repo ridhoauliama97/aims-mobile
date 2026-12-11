@@ -62,12 +62,12 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   SizedBox(
                     width: cardWidth,
-                    child: const _ModuleCard(
+                    child: _ModuleCard(
                       title: 'P3',
-                      description: 'Penilaian pemimpin',
+                      description: 'Penilaian pemimpin lapangan',
                       icon: Icons.insights_outlined,
-                      enabled: false,
-                      badge: 'Segera',
+                      enabled: true,
+                      onTap: () => context.push('/p3'),
                     ),
                   ),
                   SizedBox(

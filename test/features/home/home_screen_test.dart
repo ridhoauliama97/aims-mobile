@@ -29,7 +29,7 @@ void main() {
 
     expect(find.text('Audit Internal'), findsOneWidget);
     expect(find.text('5S'), findsOneWidget);
-    expect(find.text('Segera'), findsNWidgets(2));
+    expect(find.text('Segera'), findsOneWidget);
 
     await tester.tap(find.text('5S'));
     await tester.pumpAndSettle();
