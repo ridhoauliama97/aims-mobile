@@ -7,6 +7,7 @@ import '../data/api/audit_api.dart';
 import '../data/api/five_s_api.dart';
 import '../data/api/p3_api.dart';
 import '../data/cache/p3_cache.dart';
+import '../data/repositories/p3_evidence_repository.dart';
 import '../data/repositories/p3_repository.dart';
 import '../data/api/lookup_api.dart';
 import '../data/cache/audit_cache.dart';
@@ -233,3 +234,17 @@ final p3EmployeesProvider = FutureProvider<Map<String, String>>((ref) async {
   }
   return repository.employees();
 });
+
+final p3EvidenceRepositoryProvider =
+    Provider<P3EvidenceRepository?>((ref) {
+      final queue = ref.watch(outboxQueueProvider);
+      final media = ref.watch(mediaStorageProvider);
+      if (queue == null || media == null) {
+        return null;
+      }
+      return P3EvidenceRepository(
+        api: ref.watch(p3EvidenceApiProvider),
+        queue: queue,
+        media: media,
+      );
+    });

@@ -13,6 +13,7 @@ import '../audits/checklist_controller.dart';
 import '../five_s/five_s_assessment_controller.dart';
 import '../five_s/widgets/five_s_evidence_strip.dart';
 import '../p3/p3_assessment_controller.dart';
+import '../p3/widgets/p3_evidence_strip.dart';
 import '../session/session_controller.dart';
 
 class SyncState {
@@ -102,10 +103,18 @@ class SyncController extends Notifier<SyncState> {
     if (_disposed) {
       return null;
     }
-    final evidenceItems = queue.operations
+    final fiveSEvidenceItems = queue.operations
         .where(
           (operation) =>
               operation.module == OutboxModule.fiveS &&
+              operation.kind == OutboxKind.evidence,
+        )
+        .map((operation) => operation.entityId)
+        .toSet();
+    final p3EvidenceItems = queue.operations
+        .where(
+          (operation) =>
+              operation.module == OutboxModule.p3 &&
               operation.kind == OutboxKind.evidence,
         )
         .map((operation) => operation.entityId)
@@ -162,7 +171,7 @@ class SyncController extends Notifier<SyncState> {
       ref.invalidate(p3AssessmentControllerProvider(assessmentId));
     }
     // Only the item whose photo just uploaded needs a fresh evidence list.
-    for (final itemId in evidenceItems) {
+    for (final itemId in fiveSEvidenceItems) {
       final stillPending = queue.operations.any(
         (operation) =>
             operation.module == OutboxModule.fiveS &&
@@ -171,6 +180,17 @@ class SyncController extends Notifier<SyncState> {
       );
       if (!stillPending) {
         ref.invalidate(fiveSEvidenceListProvider(itemId));
+      }
+    }
+    for (final itemId in p3EvidenceItems) {
+      final stillPending = queue.operations.any(
+        (operation) =>
+            operation.module == OutboxModule.p3 &&
+            operation.kind == OutboxKind.evidence &&
+            operation.entityId == itemId,
+      );
+      if (!stillPending) {
+        ref.invalidate(p3EvidenceListProvider(itemId));
       }
     }
     if (outcome.status == SyncStatus.unauthorized) {

@@ -11,7 +11,9 @@ import 'package:aims_mobile/data/cache/p3_cache.dart';
 import 'package:aims_mobile/data/outbox/outbox_queue.dart';
 import 'package:aims_mobile/data/repositories/five_s_evidence_repository.dart';
 import 'package:aims_mobile/data/repositories/five_s_repository.dart';
+import 'package:aims_mobile/data/repositories/p3_evidence_repository.dart';
 import 'package:aims_mobile/data/repositories/p3_repository.dart';
+import 'package:aims_mobile/features/p3/widgets/p3_evidence_strip.dart';
 import 'package:aims_mobile/data/media/media_storage.dart';
 import 'package:aims_mobile/data/outbox/outbox_operation.dart';
 import 'package:aims_mobile/data/outbox/outbox_store.dart';
@@ -139,6 +141,7 @@ void main() {
     FiveSEvidenceRepository? fiveSEvidenceRepository,
     P3Repository? p3Repository,
     P3Cache? p3Cache,
+    P3EvidenceRepository? p3EvidenceRepository,
   }) {
     final container = ProviderContainer(
       overrides: [
@@ -163,6 +166,10 @@ void main() {
           p3Repository ??
               P3Repository(FakeP3Api(), p3Cache ?? P3Cache(LocalStore(dir))),
         ),
+        if (p3EvidenceRepository != null)
+          p3EvidenceRepositoryProvider.overrideWithValue(
+            p3EvidenceRepository,
+          ),
         if (fiveSCache != null) fiveSCacheProvider.overrideWithValue(fiveSCache),
         connectivityMonitorProvider.overrideWithValue(monitor),
         syncEngineProvider.overrideWithValue(engine),
@@ -429,6 +436,49 @@ void main() {
       p3AssessmentControllerProvider('a1').future,
     );
     expect(after.assessment.items.first.remarks, isNull);
+  });
+
+  test('sync refetches only the P3 evidence list of the uploaded item', () async {
+    final evidenceApi = FakeP3EvidenceApi();
+    final repository = P3EvidenceRepository(
+      api: evidenceApi,
+      queue: queue,
+      media: MediaStorage(dir),
+    );
+    final engine = _RemovingEngine(
+      queue: queue,
+      executionApi: FakeAuditExecutionApi(),
+      cache: cache,
+    );
+    final container = containerWith(
+      engine,
+      p3EvidenceRepository: repository,
+    );
+    final subscription = container.listen(
+      p3EvidenceListProvider('i1'),
+      (_, _) {},
+      fireImmediately: true,
+    );
+    await container.read(p3EvidenceListProvider('i1').future);
+    expect(evidenceApi.listCalls, 1);
+
+    final photo = File('${dir.path}/p3-photo.jpg')
+      ..writeAsBytesSync([1, 2, 3]);
+    await queue.enqueueEvidence(
+      'a1',
+      'i1',
+      mediaPath: photo.path,
+      fileName: 'photo.jpg',
+      contentType: 'image/jpeg',
+      idempotencyKey: 'k1',
+      module: OutboxModule.p3,
+      evidenceRole: 'before',
+    );
+    await container.read(syncControllerProvider.notifier).syncNow();
+
+    await container.read(p3EvidenceListProvider('i1').future);
+    expect(evidenceApi.listCalls, 2);
+    subscription.close();
   });
 
   test('publishes pending P3 item ids', () async {

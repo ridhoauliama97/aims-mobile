@@ -12,6 +12,7 @@ import '../sync/sync_banner.dart';
 import '../sync/sync_controller.dart';
 import 'p3_assessment_controller.dart';
 import 'widgets/p3_criterion_card.dart';
+import 'widgets/p3_evidence_strip.dart';
 import 'widgets/p3_domain_rail.dart';
 
 class P3AssessmentScreen extends ConsumerStatefulWidget {
@@ -392,7 +393,12 @@ class _P3AssessmentScreenState extends ConsumerState<P3AssessmentScreen> {
                                             .discard(operation);
                                       }
                                     },
-                                    evidence: const SizedBox(),
+                                    evidence: P3EvidenceStrip(
+                                      assessmentId: assessment.id,
+                                      itemId: item.id,
+                                      enabled: editable,
+                                      cachedCount: item.evidenceCount,
+                                    ),
                                   ),
                                 ),
                             ],
