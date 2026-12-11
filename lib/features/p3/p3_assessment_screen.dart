@@ -46,6 +46,112 @@ class _P3AssessmentScreenState extends ConsumerState<P3AssessmentScreen> {
     _revealAndScroll(_domainKeys[domains[index].id]);
   }
 
+  void _scrollToItem(String itemId) {
+    final assessment = ref
+        .read(p3AssessmentControllerProvider(widget.assessmentId))
+        .value
+        ?.assessment;
+    if (assessment != null) {
+      final items = assessment.items.where((item) => item.id == itemId);
+      if (items.isNotEmpty) {
+        final index = assessment.domains.indexWhere(
+          (domain) => domain.id == items.first.domainId,
+        );
+        if (index >= 0) {
+          setState(() => _activeDomain = index);
+        }
+      }
+    }
+    _revealAndScroll(_itemKeys[itemId]);
+  }
+
+  void _flushFocusedField() {
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
+  bool _rejectInvalidScores() {
+    if (_invalidItems.isEmpty) {
+      return false;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Ada skor yang tidak valid. Perbaiki dulu.')),
+    );
+    return true;
+  }
+
+  Future<void> _submit() async {
+    _flushFocusedField();
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted || _rejectInvalidScores()) {
+      return;
+    }
+    final controller = ref.read(
+      p3AssessmentControllerProvider(widget.assessmentId).notifier,
+    );
+    final issues = controller.guardIssues();
+    if (issues.isNotEmpty) {
+      await showModalBottomSheet<void>(
+        context: context,
+        useSafeArea: true,
+        backgroundColor: AimsColors.paper,
+        builder: (sheetContext) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            children: [
+              Text(
+                'Lengkapi sebelum kirim',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${issues.length} hal perlu dilengkapi.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              for (final issue in issues)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    '${issue.domainName} · ${issue.criterionNo ?? '-'}',
+                  ),
+                  subtitle: Text(issue.message),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _scrollToItem(issue.itemId);
+                  },
+                ),
+            ],
+          ),
+        ),
+      );
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Kirim penilaian?'),
+        content: const Text(
+          'Penilaian tidak dapat diubah setelah dikirim.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Kirim'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await controller.submit();
+    }
+  }
+
   // Mount every card for one frame so a far target has a context, scroll to it,
   // then return to lazy building.
   Future<void> _revealAndScroll(GlobalKey? key) async {
@@ -93,6 +199,7 @@ class _P3AssessmentScreenState extends ConsumerState<P3AssessmentScreen> {
       p3AssessmentControllerProvider(widget.assessmentId),
     );
     final sync = ref.watch(syncControllerProvider);
+    final online = ref.watch(connectivityOnlineProvider).value ?? true;
     final queue = ref.watch(outboxQueueProvider);
     final employees = ref.watch(p3EmployeesProvider).value ?? const {};
 
@@ -307,9 +414,15 @@ class _P3AssessmentScreenState extends ConsumerState<P3AssessmentScreen> {
                   ],
                 ),
               ),
-              _StatusBar(
+              _SubmitBar(
                 status: assessment.status,
                 pending: pending,
+                submitting: state.submitting,
+                online: online,
+                submitUnknown: state.submitUnknown,
+                error: state.submitError,
+                refreshError: state.submitRefreshError,
+                onSubmit: _submit,
               ),
             ],
           );
@@ -319,14 +432,33 @@ class _P3AssessmentScreenState extends ConsumerState<P3AssessmentScreen> {
   }
 }
 
-class _StatusBar extends StatelessWidget {
-  const _StatusBar({required this.status, required this.pending});
+class _SubmitBar extends StatelessWidget {
+  const _SubmitBar({
+    required this.status,
+    required this.pending,
+    required this.submitting,
+    required this.online,
+    required this.submitUnknown,
+    required this.error,
+    required this.refreshError,
+    required this.onSubmit,
+  });
 
   final String status;
   final int pending;
+  final bool submitting;
+  final bool online;
+  final bool submitUnknown;
+  final Object? error;
+  final Object? refreshError;
+  final VoidCallback onSubmit;
 
   @override
   Widget build(BuildContext context) {
+    final editable = status == 'in_progress';
+    final blocked =
+        pending > 0 || submitting || !online || submitUnknown;
+
     return SafeArea(
       top: false,
       child: Container(
@@ -338,20 +470,87 @@ class _StatusBar extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              _stageMessage(status),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: AimsColors.muted),
-            ),
-            if (pending > 0)
+            if (editable)
+              FilledButton(
+                onPressed: blocked ? null : onSubmit,
+                child: submitting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Kirim Penilaian'),
+              )
+            else
+              Text(
+                status == 'submitted' || status == 'verification'
+                    ? 'Menunggu verifikasi koordinator.'
+                    : status == 'completed'
+                    ? 'Penilaian selesai.'
+                    : _stageMessage(status),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AimsColors.muted,
+                ),
+              ),
+            if (editable && !online)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
                 child: Text(
-                  'Sinkronkan dulu sebelum melanjutkan.',
+                  'Butuh koneksi untuk mengirim.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12,
                     color: AimsColors.pending,
+                  ),
+                ),
+              )
+            else if (editable && pending > 0)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'Sinkronkan dulu sebelum mengirim.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AimsColors.pending,
+                  ),
+                ),
+              ),
+            if (submitUnknown)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'Status pengiriman tidak diketahui. Muat ulang.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AimsColors.pending,
+                  ),
+                ),
+              ),
+            if (refreshError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  '$refreshError',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AimsColors.pending,
+                  ),
+                ),
+              ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  '$error',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AimsColors.nonComply,
                   ),
                 ),
               ),

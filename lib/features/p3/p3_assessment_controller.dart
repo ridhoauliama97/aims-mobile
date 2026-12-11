@@ -9,6 +9,9 @@ import '../../data/models/p3_item.dart';
 import '../../data/outbox/outbox_operation.dart';
 import '../../data/outbox/outbox_queue.dart';
 import '../sync/sync_controller.dart';
+import 'p3_list_controller.dart';
+import 'p3_schedule_controller.dart';
+import 'p3_submit_guard.dart';
 
 class P3AssessmentState {
   const P3AssessmentState({
@@ -136,6 +139,90 @@ class P3AssessmentController extends AsyncNotifier<P3AssessmentState> {
 
   int pendingCount() =>
       p3PendingCount(ref.read(outboxQueueProvider), assessmentId);
+
+  List<P3SubmitIssue> guardIssues() {
+    final assessment = state.value?.assessment;
+    return assessment == null ? const [] : p3SubmitIssues(assessment);
+  }
+
+  Future<bool> submit() async {
+    final current = state.value;
+    final repository = ref.read(p3RepositoryProvider);
+    final scheduleId = current?.assessment.scheduleId;
+    if (current == null || repository == null || scheduleId == null) {
+      return false;
+    }
+    if (guardIssues().isNotEmpty) {
+      return false;
+    }
+    if (pendingCount() > 0) {
+      state = AsyncData(
+        current.copyWith(
+          submitError: const AppFailure(
+            message: 'Sinkronkan dulu sebelum mengirim.',
+          ),
+        ),
+      );
+      return false;
+    }
+    state = AsyncData(
+      current.copyWith(
+        submitting: true,
+        clearSubmitError: true,
+        clearSubmitRefreshError: true,
+        submitUnknown: false,
+      ),
+    );
+    try {
+      await repository.submit(scheduleId);
+    } on AppFailure catch (failure) {
+      // The request may have reached the server before the connection failed.
+      try {
+        final fresh = await repository.refreshAssessment(assessmentId);
+        if (fresh.status != 'in_progress') {
+          state = AsyncData(P3AssessmentState(assessment: fresh));
+          await _refreshLists(scheduleId);
+          return true;
+        }
+        state = AsyncData(
+          current.copyWith(submitting: false, submitError: failure),
+        );
+        return false;
+      } catch (_) {
+        state = AsyncData(
+          current.copyWith(
+            submitting: false,
+            submitError: failure,
+            submitUnknown: true,
+          ),
+        );
+        return false;
+      }
+    }
+    final optimistic = current.assessment.withStatus('submitted');
+    await repository.cacheAssessment(optimistic);
+    state = AsyncData(P3AssessmentState(assessment: optimistic));
+    try {
+      final fresh = await repository.refreshAssessment(assessmentId);
+      state = AsyncData(P3AssessmentState(assessment: fresh));
+    } catch (_) {
+      state = AsyncData(
+        P3AssessmentState(
+          assessment: optimistic,
+          submitRefreshError: const AppFailure(
+            message: 'Penilaian terkirim. Muat ulang untuk melihat skor.',
+          ),
+        ),
+      );
+    }
+    await _refreshLists(scheduleId);
+    return true;
+  }
+
+  Future<void> _refreshLists(String scheduleId) async {
+    ref.invalidate(p3ScheduleControllerProvider(scheduleId));
+    await ref.read(p3ListControllerProvider.notifier).refresh(silent: true);
+  }
 }
 
 int p3PendingCount(OutboxQueue? queue, String assessmentId) {

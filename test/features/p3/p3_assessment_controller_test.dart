@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:aims_mobile/app/data_providers.dart';
+import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/p3_cache.dart';
 import 'package:aims_mobile/data/models/p3_item.dart';
@@ -88,5 +89,86 @@ void main() {
       4,
     );
     expect(api.assessmentCalls, 0);
+  });
+
+  test('submit succeeds, marks submitted, and refreshes scores', () async {
+    await cache.saveAssessment(p3AssessmentFixture(complete: true));
+    final api = FakeP3Api()
+      ..assessmentResult = p3AssessmentFixture(
+        status: 'submitted',
+        complete: true,
+      );
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        p3RepositoryProvider.overrideWithValue(P3Repository(api, cache)),
+        outboxQueueProvider.overrideWithValue(queue),
+      ],
+    );
+    await container.read(p3AssessmentControllerProvider('a1').future);
+
+    final ok = await container
+        .read(p3AssessmentControllerProvider('a1').notifier)
+        .submit();
+
+    expect(ok, isTrue);
+    expect(api.submitCalls, 1);
+    expect(
+      container
+          .read(p3AssessmentControllerProvider('a1'))
+          .value!
+          .assessment
+          .status,
+      'submitted',
+    );
+  });
+
+  test('submit is refused while items are incomplete', () async {
+    await cache.saveAssessment(p3AssessmentFixture());
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        p3RepositoryProvider.overrideWithValue(P3Repository(FakeP3Api(), cache)),
+        outboxQueueProvider.overrideWithValue(queue),
+      ],
+    );
+    await container.read(p3AssessmentControllerProvider('a1').future);
+
+    final ok = await container
+        .read(p3AssessmentControllerProvider('a1').notifier)
+        .submit();
+
+    expect(ok, isFalse);
+  });
+
+  test('submit server error is displayed', () async {
+    await cache.saveAssessment(p3AssessmentFixture(complete: true));
+    final api = FakeP3Api()
+      ..submitError = const AppFailure(
+        message: 'Scoring is not configured',
+        statusCode: 409,
+      );
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        p3RepositoryProvider.overrideWithValue(P3Repository(api, cache)),
+        outboxQueueProvider.overrideWithValue(queue),
+      ],
+    );
+    await container.read(p3AssessmentControllerProvider('a1').future);
+
+    final ok = await container
+        .read(p3AssessmentControllerProvider('a1').notifier)
+        .submit();
+
+    expect(ok, isFalse);
+    expect(
+      container
+          .read(p3AssessmentControllerProvider('a1'))
+          .value!
+          .submitError!
+          .message,
+      'Scoring is not configured',
+    );
   });
 }
