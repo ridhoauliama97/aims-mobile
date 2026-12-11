@@ -10,6 +10,7 @@ import '../data/api/p3_api.dart';
 import '../data/cache/capa_cache.dart';
 import '../data/cache/p3_cache.dart';
 import '../data/repositories/capa_repository.dart';
+import '../data/repositories/capa_evidence_repository.dart';
 import '../data/repositories/p3_evidence_repository.dart';
 import '../data/repositories/p3_repository.dart';
 import '../data/api/lookup_api.dart';
@@ -268,6 +269,19 @@ final capaRepositoryProvider = Provider<CapaRepository?>((ref) {
     ref.watch(capaApiProvider),
     cache,
     evidenceApi: ref.watch(capaEvidenceApiProvider),
+  );
+});
+
+final capaEvidenceRepositoryProvider = Provider<CapaEvidenceRepository?>((ref) {
+  final queue = ref.watch(outboxQueueProvider);
+  final media = ref.watch(mediaStorageProvider);
+  if (queue == null || media == null) {
+    return null;
+  }
+  return CapaEvidenceRepository(
+    api: ref.watch(capaEvidenceApiProvider),
+    queue: queue,
+    media: media,
   );
 });
 

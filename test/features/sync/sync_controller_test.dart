@@ -11,6 +11,8 @@ import 'package:aims_mobile/data/cache/capa_cache.dart';
 import 'package:aims_mobile/data/cache/p3_cache.dart';
 import 'package:aims_mobile/data/outbox/outbox_queue.dart';
 import 'package:aims_mobile/data/repositories/capa_repository.dart';
+import 'package:aims_mobile/data/repositories/capa_evidence_repository.dart';
+import 'package:aims_mobile/features/capa/widgets/capa_evidence_strip.dart';
 import 'package:aims_mobile/data/repositories/five_s_evidence_repository.dart';
 import 'package:aims_mobile/data/repositories/five_s_repository.dart';
 import 'package:aims_mobile/data/repositories/p3_evidence_repository.dart';
@@ -148,6 +150,7 @@ void main() {
     P3EvidenceRepository? p3EvidenceRepository,
     CapaRepository? capaRepository,
     CapaCache? capaCache,
+    CapaEvidenceRepository? capaEvidenceRepository,
   }) {
     final container = ProviderContainer(
       overrides: [
@@ -188,6 +191,10 @@ void main() {
                 capaCache ?? CapaCache(LocalStore(dir)),
               ),
         ),
+        if (capaEvidenceRepository != null)
+          capaEvidenceRepositoryProvider.overrideWithValue(
+            capaEvidenceRepository,
+          ),
         if (fiveSCache != null) fiveSCacheProvider.overrideWithValue(fiveSCache),
         connectivityMonitorProvider.overrideWithValue(monitor),
         syncEngineProvider.overrideWithValue(engine),
@@ -553,6 +560,49 @@ void main() {
       capaDetailControllerProvider('c1').future,
     );
     expect(after.detail.title, 'Melengkapi log pembuangan limbah B3');
+  });
+
+  test('sync refetches only the CAPA evidence list of the uploaded item', () async {
+    final evidenceApi = FakeCapaEvidenceApi();
+    final repository = CapaEvidenceRepository(
+      api: evidenceApi,
+      queue: queue,
+      media: MediaStorage(dir),
+    );
+    final engine = _RemovingEngine(
+      queue: queue,
+      executionApi: FakeAuditExecutionApi(),
+      cache: cache,
+    );
+    final container = containerWith(
+      engine,
+      capaEvidenceRepository: repository,
+    );
+    final subscription = container.listen(
+      capaEvidenceListProvider('c1'),
+      (_, _) {},
+      fireImmediately: true,
+    );
+    await container.read(capaEvidenceListProvider('c1').future);
+    expect(evidenceApi.listCalls, 1);
+
+    final photo = File('${dir.path}/capa-photo.jpg')
+      ..writeAsBytesSync([1, 2, 3]);
+    await queue.enqueueEvidence(
+      'c1',
+      'c1',
+      mediaPath: photo.path,
+      fileName: 'photo.jpg',
+      contentType: 'image/jpeg',
+      idempotencyKey: 'k1',
+      module: OutboxModule.capa,
+      evidenceRole: 'before',
+    );
+    await container.read(syncControllerProvider.notifier).syncNow();
+
+    await container.read(capaEvidenceListProvider('c1').future);
+    expect(evidenceApi.listCalls, 2);
+    subscription.close();
   });
 
   test('publishes pending CAPA ids', () async {

@@ -11,6 +11,7 @@ import '../sync/sync_banner.dart';
 import '../sync/sync_controller.dart';
 import 'capa_detail_controller.dart';
 import 'widgets/capa_due_date_dialog.dart';
+import 'widgets/capa_evidence_strip.dart';
 import 'widgets/capa_plan_form.dart';
 import 'widgets/capa_root_causes_card.dart';
 
@@ -236,6 +237,13 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
                         ),
                       ),
                     ],
+                    const SizedBox(height: 12),
+                    _Card(
+                      child: CapaEvidenceStrip(
+                        capaId: detail.id,
+                        enabled: canEdit,
+                      ),
+                    ),
                     if (detail.verifications.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       _Card(

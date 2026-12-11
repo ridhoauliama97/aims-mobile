@@ -15,6 +15,7 @@ import '../five_s/widgets/five_s_evidence_strip.dart';
 import '../p3/p3_assessment_controller.dart';
 import '../p3/widgets/p3_evidence_strip.dart';
 import '../capa/capa_detail_controller.dart';
+import '../capa/widgets/capa_evidence_strip.dart';
 import '../session/session_controller.dart';
 
 class SyncState {
@@ -124,6 +125,14 @@ class SyncController extends Notifier<SyncState> {
         )
         .map((operation) => operation.entityId)
         .toSet();
+    final capaEvidenceIds = queue.operations
+        .where(
+          (operation) =>
+              operation.module == OutboxModule.capa &&
+              operation.kind == OutboxKind.evidence,
+        )
+        .map((operation) => operation.entityId)
+        .toSet();
 
     state = state.copyWith(
       syncing: true,
@@ -201,6 +210,17 @@ class SyncController extends Notifier<SyncState> {
       );
       if (!stillPending) {
         ref.invalidate(p3EvidenceListProvider(itemId));
+      }
+    }
+    for (final capaId in capaEvidenceIds) {
+      final stillPending = queue.operations.any(
+        (operation) =>
+            operation.module == OutboxModule.capa &&
+            operation.kind == OutboxKind.evidence &&
+            operation.entityId == capaId,
+      );
+      if (!stillPending) {
+        ref.invalidate(capaEvidenceListProvider(capaId));
       }
     }
     if (outcome.status == SyncStatus.unauthorized) {
