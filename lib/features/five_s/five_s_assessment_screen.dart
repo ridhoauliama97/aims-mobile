@@ -29,6 +29,7 @@ class FiveSAssessmentScreen extends ConsumerStatefulWidget {
 class _FiveSAssessmentScreenState
     extends ConsumerState<FiveSAssessmentScreen> {
   final Map<String, GlobalKey> _domainKeys = {};
+  final Map<String, GlobalKey> _itemKeys = {};
   int _activeDomain = 0;
 
   @override
@@ -85,6 +86,64 @@ class _FiveSAssessmentScreenState
         curve: Curves.easeOut,
       );
     }
+  }
+
+  void _scrollToItem(String itemId) {
+    final target = _itemKeys[itemId]?.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  Future<void> _calculate() async {
+    final controller = ref.read(
+      fiveSAssessmentControllerProvider(widget.assessmentId).notifier,
+    );
+    final issues = controller.guardIssues();
+    if (issues.isNotEmpty) {
+      await showModalBottomSheet<void>(
+        context: context,
+        useSafeArea: true,
+        backgroundColor: AimsColors.paper,
+        builder: (sheetContext) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            children: [
+              Text(
+                'Lengkapi sebelum hitung skor',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${issues.length} hal perlu dilengkapi.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              for (final issue in issues)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    '${issue.domainName} · ${issue.criterionNo ?? '-'}',
+                  ),
+                  subtitle: Text(issue.message),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _scrollToItem(issue.itemId);
+                  },
+                ),
+            ],
+          ),
+        ),
+      );
+      return;
+    }
+    await controller.calculate();
   }
 
   OutboxOperation? _itemOperation(OutboxQueue? queue, String itemId) {
@@ -211,6 +270,30 @@ class _FiveSAssessmentScreenState
                         ),
                       ),
                     ),
+                    if (assessment.scores.isNotEmpty ||
+                        assessment.totalScore != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: _Card(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final domain in domains)
+                                _ScoreChip(
+                                  label:
+                                      '${domain.name}: ${_domainScore(assessment, domain.id)}',
+                                ),
+                              if (assessment.totalScore != null)
+                                _ScoreChip(
+                                  label:
+                                      'Total: ${_formatNumber(assessment.totalScore!)}',
+                                  emphasized: true,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
                     if (domains.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       DomainRail(
@@ -235,44 +318,50 @@ class _FiveSAssessmentScreenState
                               for (final item in assessment.items.where(
                                 (item) => item.domainId == domain.id,
                               ))
-                                CriterionCard(
-                                  item: item,
-                                  stage: stage,
-                                  pending: sync.pendingItemIds.contains(
+                                KeyedSubtree(
+                                  key: _itemKeys.putIfAbsent(
                                     item.id,
+                                    GlobalKey.new,
                                   ),
-                                  failed:
-                                      _itemOperation(queue, item.id)?.failed ??
-                                      false,
-                                  onChanged: (update) =>
-                                      controller.saveItem(item.id, update),
-                                  onRetry: () {
-                                    final operation = _itemOperation(
-                                      queue,
+                                  child: CriterionCard(
+                                    item: item,
+                                    stage: stage,
+                                    pending: sync.pendingItemIds.contains(
                                       item.id,
-                                    );
-                                    if (operation != null) {
-                                      ref
-                                          .read(
-                                            syncControllerProvider.notifier,
-                                          )
-                                          .retry(operation);
-                                    }
-                                  },
-                                  onDiscard: () {
-                                    final operation = _itemOperation(
-                                      queue,
-                                      item.id,
-                                    );
-                                    if (operation != null) {
-                                      ref
-                                          .read(
-                                            syncControllerProvider.notifier,
-                                          )
-                                          .discard(operation);
-                                    }
-                                  },
-                                  evidence: const SizedBox(),
+                                    ),
+                                    failed:
+                                        _itemOperation(queue, item.id)?.failed ??
+                                        false,
+                                    onChanged: (update) =>
+                                        controller.saveItem(item.id, update),
+                                    onRetry: () {
+                                      final operation = _itemOperation(
+                                        queue,
+                                        item.id,
+                                      );
+                                      if (operation != null) {
+                                        ref
+                                            .read(
+                                              syncControllerProvider.notifier,
+                                            )
+                                            .retry(operation);
+                                      }
+                                    },
+                                    onDiscard: () {
+                                      final operation = _itemOperation(
+                                        queue,
+                                        item.id,
+                                      );
+                                      if (operation != null) {
+                                        ref
+                                            .read(
+                                              syncControllerProvider.notifier,
+                                            )
+                                            .discard(operation);
+                                      }
+                                    },
+                                    evidence: const SizedBox(),
+                                  ),
                                 ),
                             ],
                           ),
@@ -287,6 +376,7 @@ class _FiveSAssessmentScreenState
                 transitioning: state.transitioning,
                 error: state.transitionError,
                 onAssess: _assess,
+                onCalculate: _calculate,
               ),
             ],
           );
@@ -303,6 +393,7 @@ class _BottomBar extends StatelessWidget {
     required this.transitioning,
     required this.error,
     required this.onAssess,
+    required this.onCalculate,
   });
 
   final String status;
@@ -310,6 +401,7 @@ class _BottomBar extends StatelessWidget {
   final bool transitioning;
   final Object? error;
   final VoidCallback onAssess;
+  final VoidCallback onCalculate;
 
   @override
   Widget build(BuildContext context) {
@@ -340,8 +432,16 @@ class _BottomBar extends StatelessWidget {
               )
             else if (canCalculate)
               FilledButton(
-                onPressed: null,
-                child: const Text('Hitung Skor'),
+                onPressed: pending > 0 || transitioning
+                    ? null
+                    : onCalculate,
+                child: transitioning
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Hitung Skor'),
               )
             else
               Text(
@@ -468,4 +568,55 @@ String _stageMessage(String status) {
     'gap_evaluated' => 'Evaluasi gap selesai.',
     _ => 'Penilaian 5S.',
   };
+}
+
+class _ScoreChip extends StatelessWidget {
+  const _ScoreChip({required this.label, this.emphasized = false});
+
+  final String label;
+  final bool emphasized;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = emphasized ? AimsColors.blue : AimsColors.slate;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: emphasized
+            ? AimsColors.blue.withValues(alpha: 0.10)
+            : AimsColors.paper,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: emphasized
+              ? AimsColors.blue.withValues(alpha: 0.35)
+              : AimsColors.border,
+        ),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontFamily: 'Barlow',
+          fontSize: 12,
+          fontWeight: emphasized ? FontWeight.w600 : FontWeight.w500,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+String _domainScore(FiveSAssessment assessment, String domainId) {
+  final matches = assessment.scores
+      .where((score) => score.fiveSDomainId == domainId)
+      .toList(growable: false);
+  if (matches.isEmpty || matches.first.score == null) {
+    return '-';
+  }
+  return _formatNumber(matches.first.score!);
+}
+
+String _formatNumber(double value) {
+  return value == value.truncateToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toStringAsFixed(1);
 }

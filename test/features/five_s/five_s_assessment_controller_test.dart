@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:aims_mobile/app/data_providers.dart';
+import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/five_s_cache.dart';
 import 'package:aims_mobile/data/models/five_s_item.dart';
@@ -91,5 +92,53 @@ void main() {
     await controller.saveItem('i1', FiveSItemUpdate.remarks('Area bersih'));
 
     expect(controller.hasObservationData(), isTrue);
+  });
+
+  test('calculate keeps the assessment when the server is offline', () async {
+    await cache.saveAssessment(
+      fiveSAssessmentFixture(status: 'assessment', complete: true),
+    );
+    api.calculateError = const AppFailure(
+      message: 'offline',
+      isNetwork: true,
+    );
+    await container.read(fiveSAssessmentControllerProvider('ae1').future);
+
+    final result = await container
+        .read(fiveSAssessmentControllerProvider('ae1').notifier)
+        .calculate();
+
+    expect(result, isFalse);
+    final state = container
+        .read(fiveSAssessmentControllerProvider('ae1'))
+        .value!;
+    expect(state.assessment.status, 'assessment');
+    expect(state.transitionError?.isNetwork, isTrue);
+  });
+
+  test('calculate refreshes the assessment after success', () async {
+    await cache.saveAssessment(
+      fiveSAssessmentFixture(status: 'assessment', complete: true),
+    );
+    api.assessmentResult = fiveSAssessmentFixture(
+      status: 'score_calculation',
+      complete: true,
+    );
+    await container.read(fiveSAssessmentControllerProvider('ae1').future);
+
+    final result = await container
+        .read(fiveSAssessmentControllerProvider('ae1').notifier)
+        .calculate();
+
+    expect(result, isTrue);
+    expect(api.calculateCalls, 1);
+    expect(
+      container
+          .read(fiveSAssessmentControllerProvider('ae1'))
+          .value!
+          .assessment
+          .status,
+      'score_calculation',
+    );
   });
 }

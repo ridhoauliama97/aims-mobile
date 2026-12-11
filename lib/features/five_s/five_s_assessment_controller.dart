@@ -9,6 +9,7 @@ import '../../data/models/five_s_item.dart';
 import '../../data/outbox/outbox_operation.dart';
 import '../../data/outbox/outbox_queue.dart';
 import '../sync/sync_controller.dart';
+import 'five_s_calculate_guard.dart';
 import 'five_s_list_controller.dart';
 import 'five_s_schedule_controller.dart';
 
@@ -136,6 +137,49 @@ class FiveSAssessmentController extends AsyncNotifier<FiveSAssessmentState> {
       );
       return false;
     }
+  }
+
+  Future<bool> calculate() async {
+    final current = state.value;
+    final repository = ref.read(fiveSRepositoryProvider);
+    final scheduleId = current?.assessment.fiveSScheduleId;
+    if (current == null || repository == null || scheduleId == null) {
+      return false;
+    }
+    if (calculateIssues(current.assessment).isNotEmpty) {
+      return false;
+    }
+    if (pendingCount() > 0) {
+      state = AsyncData(
+        current.copyWith(
+          transitionError: const AppFailure(
+            message: 'Sinkronkan dulu sebelum melanjutkan.',
+          ),
+        ),
+      );
+      return false;
+    }
+    state = AsyncData(
+      current.copyWith(transitioning: true, clearTransitionError: true),
+    );
+    try {
+      await repository.calculate(scheduleId);
+      final fresh = await repository.refreshAssessment(assessmentId);
+      state = AsyncData(FiveSAssessmentState(assessment: fresh));
+      ref.invalidate(fiveSScheduleControllerProvider(scheduleId));
+      ref.invalidate(fiveSListControllerProvider);
+      return true;
+    } on AppFailure catch (failure) {
+      state = AsyncData(
+        current.copyWith(transitioning: false, transitionError: failure),
+      );
+      return false;
+    }
+  }
+
+  List<FiveSCalculateIssue> guardIssues() {
+    final assessment = state.value?.assessment;
+    return assessment == null ? const [] : calculateIssues(assessment);
   }
 
   int pendingCount() =>

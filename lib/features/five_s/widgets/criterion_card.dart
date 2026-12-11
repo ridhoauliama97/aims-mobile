@@ -35,8 +35,14 @@ class CriterionCard extends StatefulWidget {
 class _CriterionCardState extends State<CriterionCard> {
   late final TextEditingController _remarks;
   late final TextEditingController _evidenceSummary;
+  late final TextEditingController _score;
+  late final TextEditingController _applicability;
   final _remarksFocus = FocusNode();
   final _evidenceFocus = FocusNode();
+  final _scoreFocus = FocusNode();
+  final _applicabilityFocus = FocusNode();
+  String? _conformity;
+  String? _scoreError;
 
   @override
   void initState() {
@@ -45,6 +51,13 @@ class _CriterionCardState extends State<CriterionCard> {
     _evidenceSummary = TextEditingController(
       text: widget.item.objectiveEvidenceSummary ?? '',
     );
+    _score = TextEditingController(
+      text: widget.item.score == null ? '' : _number(widget.item.score!),
+    );
+    _applicability = TextEditingController(
+      text: widget.item.applicabilityJustification ?? '',
+    );
+    _conformity = widget.item.conformityResult;
     _remarksFocus.addListener(() {
       if (!_remarksFocus.hasFocus) {
         _saveRemarks();
@@ -53,6 +66,16 @@ class _CriterionCardState extends State<CriterionCard> {
     _evidenceFocus.addListener(() {
       if (!_evidenceFocus.hasFocus) {
         _saveEvidenceSummary();
+      }
+    });
+    _scoreFocus.addListener(() {
+      if (!_scoreFocus.hasFocus) {
+        _saveScore();
+      }
+    });
+    _applicabilityFocus.addListener(() {
+      if (!_applicabilityFocus.hasFocus) {
+        _saveApplicability();
       }
     });
   }
@@ -69,14 +92,32 @@ class _CriterionCardState extends State<CriterionCard> {
             widget.item.objectiveEvidenceSummary) {
       _evidenceSummary.text = widget.item.objectiveEvidenceSummary ?? '';
     }
+    if (!_scoreFocus.hasFocus && oldWidget.item.score != widget.item.score) {
+      _score.text = widget.item.score == null
+          ? ''
+          : _number(widget.item.score!);
+    }
+    if (!_applicabilityFocus.hasFocus &&
+        oldWidget.item.applicabilityJustification !=
+            widget.item.applicabilityJustification) {
+      _applicability.text =
+          widget.item.applicabilityJustification ?? '';
+    }
+    if (oldWidget.item.conformityResult != widget.item.conformityResult) {
+      _conformity = widget.item.conformityResult;
+    }
   }
 
   @override
   void dispose() {
     _remarks.dispose();
     _evidenceSummary.dispose();
+    _score.dispose();
+    _applicability.dispose();
     _remarksFocus.dispose();
     _evidenceFocus.dispose();
+    _scoreFocus.dispose();
+    _applicabilityFocus.dispose();
     super.dispose();
   }
 
@@ -94,6 +135,41 @@ class _CriterionCardState extends State<CriterionCard> {
       return;
     }
     widget.onChanged(FiveSItemUpdate.evidenceSummary(text.isEmpty ? null : text));
+  }
+
+  void _saveScore() {
+    final text = _score.text.trim();
+    final max = widget.item.criterion.maxScore;
+    if (text.isEmpty) {
+      setState(() => _scoreError = null);
+      if (widget.item.score != null) {
+        widget.onChanged(FiveSItemUpdate.score(null));
+      }
+      return;
+    }
+    final value = double.tryParse(text);
+    if (value == null || value < 0 || (max != null && value > max)) {
+      setState(
+        () => _scoreError = max == null
+            ? 'Skor tidak valid.'
+            : 'Skor harus 0–${_number(max)}.',
+      );
+      return;
+    }
+    setState(() => _scoreError = null);
+    if (value != widget.item.score) {
+      widget.onChanged(FiveSItemUpdate.score(value));
+    }
+  }
+
+  void _saveApplicability() {
+    final text = _applicability.text.trim();
+    if (text == (widget.item.applicabilityJustification ?? '')) {
+      return;
+    }
+    widget.onChanged(
+      FiveSItemUpdate.applicability(text.isEmpty ? null : text),
+    );
   }
 
   Future<void> _confirmDiscard() async {
@@ -190,6 +266,74 @@ class _CriterionCardState extends State<CriterionCard> {
             ),
           ),
           const SizedBox(height: 12),
+          if (widget.stage == FiveSStage.scoring) ...[
+            TextFormField(
+              controller: _score,
+              focusNode: _scoreFocus,
+              enabled: !readOnly,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: 'Skor',
+                suffixText: maxScore == null
+                    ? null
+                    : '/ ${_number(maxScore)}',
+                errorText: _scoreError,
+              ),
+              onFieldSubmitted: (_) => _saveScore(),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              key: ValueKey('conformity-${_conformity ?? ''}'),
+              initialValue: _conformity,
+              decoration: const InputDecoration(
+                labelText: 'Hasil kesesuaian',
+              ),
+              items: const [
+                DropdownMenuItem(
+                  value: 'conforming',
+                  child: Text('Sesuai'),
+                ),
+                DropdownMenuItem(
+                  value: 'partially_conforming',
+                  child: Text('Sebagian sesuai'),
+                ),
+                DropdownMenuItem(
+                  value: 'nonconforming',
+                  child: Text('Tidak sesuai'),
+                ),
+                DropdownMenuItem(
+                  value: 'not_applicable',
+                  child: Text('Tidak berlaku'),
+                ),
+              ],
+              onChanged: readOnly
+                  ? null
+                  : (value) {
+                      setState(() => _conformity = value);
+                      if (value != null) {
+                        widget.onChanged(
+                          FiveSItemUpdate.conformity(value),
+                        );
+                      }
+                    },
+            ),
+            if (_conformity == 'not_applicable') ...[
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _applicability,
+                focusNode: _applicabilityFocus,
+                enabled: !readOnly,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Alasan tidak berlaku',
+                ),
+                onFieldSubmitted: (_) => _saveApplicability(),
+              ),
+            ],
+            const SizedBox(height: 10),
+          ],
           TextFormField(
             controller: _remarks,
             focusNode: _remarksFocus,

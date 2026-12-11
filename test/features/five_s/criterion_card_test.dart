@@ -26,4 +26,45 @@ void main() {
     expect(find.text('Skor'), findsNothing);
     expect(find.text('Hasil kesesuaian'), findsNothing);
   });
+
+  testWidgets('scoring shows score and conformity', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CriterionCard(
+            item: fiveSItemFixture(),
+            stage: FiveSStage.scoring,
+            pending: false,
+            failed: false,
+            onChanged: (_) {},
+            onRetry: () {},
+            onDiscard: () {},
+            evidence: const SizedBox(),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Skor'), findsOneWidget);
+    expect(find.text('Hasil kesesuaian'), findsOneWidget);
+  });
+
+  testWidgets('not applicable shows the justification field', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CriterionCard(
+            item: fiveSItemFixture(conformity: 'not_applicable'),
+            stage: FiveSStage.scoring,
+            pending: false,
+            failed: false,
+            onChanged: (_) {},
+            onRetry: () {},
+            onDiscard: () {},
+            evidence: const SizedBox(),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Alasan tidak berlaku'), findsOneWidget);
+  });
 }
