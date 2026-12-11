@@ -33,13 +33,15 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(height: 4),
           Text('Pilih modul kerja lapangan.', style: textTheme.bodySmall),
           const SizedBox(height: 20),
-          GridView.count(
-            crossAxisCount: 2,
+          GridView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.05,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              mainAxisExtent: 150,
+            ),
             children: [
               _ModuleCard(
                 title: 'Audit Internal',

@@ -67,4 +67,26 @@ void main() {
     );
     expect(find.text('Alasan tidak berlaku'), findsOneWidget);
   });
+
+  testWidgets('a failed item shows retry and discard', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CriterionCard(
+            item: fiveSItemFixture(),
+            stage: FiveSStage.observation,
+            pending: true,
+            failed: true,
+            onChanged: (_) {},
+            onRetry: () {},
+            onDiscard: () {},
+            evidence: const SizedBox(),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Gagal disinkronkan.'), findsOneWidget);
+    expect(find.text('Coba lagi'), findsOneWidget);
+    expect(find.text('Buang'), findsOneWidget);
+  });
 }
