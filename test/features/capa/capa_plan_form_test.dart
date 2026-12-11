@@ -15,7 +15,14 @@ void main() {
       ),
       isTrue,
     );
-    expect(capaCanUpdate(const SessionUnauthenticated()), isFalse);
+    expect(
+      capaCanUpdate(const SessionUnauthenticated()),
+      isFalse,
+    );
+    expect(
+      capaCanUpdate(SessionAuthenticated(profile: secondProfileFixture)),
+      isFalse,
+    );
   });
 
   testWidgets('typing description saves after the debounce', (tester) async {
@@ -38,6 +45,30 @@ void main() {
 
     expect(updates, hasLength(1));
     expect(updates.single.toJson(), {'description': 'Baru'});
+  });
+
+  testWidgets('flushes a pending edit when the form is removed', (tester) async {
+    final updates = <CapaFieldUpdate>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CapaPlanForm(
+            detail: capaDetailFixture(),
+            editable: true,
+            onChanged: updates.add,
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextFormField).at(1), 'Baru');
+    await tester.pump();
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+
+    expect(
+      updates.map((update) => update.toJson()['description']),
+      contains('Baru'),
+    );
   });
 
   testWidgets('an empty title shows an error and emits nothing', (tester) async {

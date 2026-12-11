@@ -77,7 +77,11 @@ class _CapaPlanFormState extends State<CapaPlanForm> {
 
   @override
   void dispose() {
+    final pending = _debounce?.isActive ?? false;
     _debounce?.cancel();
+    if (pending) {
+      _emitPending();
+    }
     _title.dispose();
     _description.dispose();
     _actionType.dispose();
@@ -99,6 +103,23 @@ class _CapaPlanFormState extends State<CapaPlanForm> {
     _saveTitle();
     _saveDescription();
     _saveActionType();
+  }
+
+  void _emitPending() {
+    final title = _title.text.trim();
+    if (title.isNotEmpty && title != widget.detail.title) {
+      widget.onChanged(CapaFieldUpdate.title(title));
+    }
+    final description = _description.text.trim();
+    final descriptionValue = description.isEmpty ? null : description;
+    if (descriptionValue != widget.detail.description) {
+      widget.onChanged(CapaFieldUpdate.description(descriptionValue));
+    }
+    final actionType = _actionType.text.trim();
+    final actionTypeValue = actionType.isEmpty ? null : actionType;
+    if (actionTypeValue != widget.detail.actionType) {
+      widget.onChanged(CapaFieldUpdate.actionType(actionTypeValue));
+    }
   }
 
   void _saveTitle() {

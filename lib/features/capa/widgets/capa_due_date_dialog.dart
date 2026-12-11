@@ -91,7 +91,9 @@ List<Widget> capaDueDateHistoryWidgets(List<CapaDueDateChange> history) {
         padding: const EdgeInsets.only(top: 4),
         child: Text(
           '${change.previousDueDate == null ? '-' : formatDate(change.previousDueDate!)}'
-          ' → ${formatDate(change.newDueDate ?? DateTime.now())} · ${change.reason}',
+          ' → ${change.newDueDate == null ? '-' : formatDate(change.newDueDate!)}'
+          ' · ${change.reason}'
+          '${change.changedAt == null ? '' : ' · ${formatDate(change.changedAt!)}'}',
           style: const TextStyle(fontSize: 12),
         ),
       ),

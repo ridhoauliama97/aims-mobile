@@ -569,6 +569,9 @@ void main() {
       queue: queue,
       media: MediaStorage(dir),
     );
+    final capaApi = FakeCapaApi()..detailResult = capaDetailFixture();
+    final capaCache = CapaCache(LocalStore(dir));
+    final detailRepository = CapaRepository(capaApi, capaCache);
     final engine = _RemovingEngine(
       queue: queue,
       executionApi: FakeAuditExecutionApi(),
@@ -576,6 +579,8 @@ void main() {
     );
     final container = containerWith(
       engine,
+      capaRepository: detailRepository,
+      capaCache: capaCache,
       capaEvidenceRepository: repository,
     );
     final subscription = container.listen(
@@ -583,8 +588,15 @@ void main() {
       (_, _) {},
       fireImmediately: true,
     );
+    final detailSubscription = container.listen(
+      capaDetailControllerProvider('c1'),
+      (_, _) {},
+      fireImmediately: true,
+    );
     await container.read(capaEvidenceListProvider('c1').future);
+    await container.read(capaDetailControllerProvider('c1').future);
     expect(evidenceApi.listCalls, 1);
+    expect(capaApi.detailCalls, 1);
 
     final photo = File('${dir.path}/capa-photo.jpg')
       ..writeAsBytesSync([1, 2, 3]);
@@ -602,7 +614,10 @@ void main() {
 
     await container.read(capaEvidenceListProvider('c1').future);
     expect(evidenceApi.listCalls, 2);
+    await container.read(capaDetailControllerProvider('c1').future);
+    expect(capaApi.detailCalls, 1);
     subscription.close();
+    detailSubscription.close();
   });
 
   test('publishes pending CAPA ids', () async {

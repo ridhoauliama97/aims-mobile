@@ -124,6 +124,38 @@ void main() {
     expect(added, ['Tidak ada PIC']);
   });
 
+  testWidgets('delete asks for confirmation', (tester) async {
+    final deleted = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CapaRootCausesCard(
+            rootCauses: [capaRootCauseFixture()],
+            enabled: true,
+            onAdd: (_, {method, isPrimary = false}) async => true,
+            onDelete: (id) async {
+              deleted.add(id);
+              return true;
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byTooltip('Hapus akar masalah'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus akar masalah?'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(deleted, isEmpty);
+
+    await tester.tap(find.byTooltip('Hapus akar masalah'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+    expect(deleted, ['r1']);
+  });
+
   testWidgets('disabled card shows the connection message', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

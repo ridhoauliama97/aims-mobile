@@ -1,7 +1,7 @@
 import 'capa_summary.dart';
 import 'workflow_action.dart';
 
-const _editableStatuses = {
+const capaEditableStatuses = {
   'open',
   'root_cause_analysis',
   'action_planned',
@@ -86,7 +86,7 @@ class CapaDetail {
   final List<CapaDueDateChange> dueDateHistory;
   final List<WorkflowAction> actions;
 
-  bool get isEditable => _editableStatuses.contains(status);
+  bool get isEditable => capaEditableStatuses.contains(status);
 
   CapaDetail mergeSummary(CapaSummary row) {
     return CapaDetail(
@@ -332,11 +332,6 @@ class CapaFieldUpdate {
   final Map<String, dynamic> _fields;
 
   Map<String, dynamic> toJson() => Map<String, dynamic>.from(_fields);
-
-  bool get isEmpty => _fields.isEmpty;
-
-  CapaFieldUpdate merge(CapaFieldUpdate other) =>
-      CapaFieldUpdate._({..._fields, ...other._fields});
 
   CapaDetail applyTo(CapaDetail detail) {
     return CapaDetail(

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/data_providers.dart';
 import '../../app/theme.dart';
 import '../../core/format/date_format.dart';
+import '../../core/http/app_failure.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/status_badge.dart';
 import '../../data/models/capa_detail.dart';
@@ -81,6 +82,9 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
     if (action == 'submit') {
       final ok = await controller.hasEvidence();
       if (!mounted) {
+        return;
+      }
+      if (ok == null) {
         return;
       }
       if (!ok) {
@@ -358,6 +362,21 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
                                   context,
                                 ).textTheme.bodySmall,
                               ),
+                              if (verification.verifierUserId.isNotEmpty ||
+                                  verification.verifiedAt != null)
+                                Text(
+                                  [
+                                    if (verification.verifierUserId.isNotEmpty)
+                                      users[verification.verifierUserId] ??
+                                          verification.verifierUserId,
+                                    if (verification.verifiedAt != null)
+                                      formatDate(verification.verifiedAt!),
+                                  ].join(' · '),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AimsColors.muted,
+                                  ),
+                                ),
                             ],
                           ],
                         ),
@@ -390,6 +409,22 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
                                   style: Theme.of(
                                     context,
                                   ).textTheme.bodySmall,
+                                ),
+                              if ((review.reviewerUserId?.isNotEmpty ?? false) ||
+                                  review.reviewedAt != null)
+                                Text(
+                                  [
+                                    if (review.reviewerUserId?.isNotEmpty ??
+                                        false)
+                                      users[review.reviewerUserId!] ??
+                                          review.reviewerUserId!,
+                                    if (review.reviewedAt != null)
+                                      formatDate(review.reviewedAt!),
+                                  ].join(' · '),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AimsColors.muted,
+                                  ),
                                 ),
                             ],
                           ],
@@ -452,8 +487,8 @@ class _ActionBar extends StatelessWidget {
   final int pending;
   final bool transitioning;
   final bool actionUnknown;
-  final Object? actionRefreshError;
-  final Object? actionError;
+  final AppFailure? actionRefreshError;
+  final AppFailure? actionError;
   final String status;
   final ValueChanged<String> onPressed;
   final VoidCallback onReload;
@@ -545,7 +580,7 @@ class _ActionBar extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  '$actionRefreshError',
+                  actionRefreshError!.message,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 12,
@@ -562,7 +597,7 @@ class _ActionBar extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  '$actionError',
+                  actionError!.message,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 12,

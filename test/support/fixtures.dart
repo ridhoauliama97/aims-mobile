@@ -447,6 +447,8 @@ CapaDetail capaDetailFixture({
   String status = 'open',
   bool withRootCause = false,
   bool withDueDate = true,
+  List<CapaVerification> verifications = const [],
+  List<CapaEffectivenessReview> effectivenessReviews = const [],
 }) => CapaDetail(
   id: 'c1',
   actionNo: 'CAPA-2026-0001',
@@ -470,8 +472,8 @@ CapaDetail capaDetailFixture({
     assigneeEmployeeId: null,
   ),
   rootCauses: withRootCause ? [capaRootCauseFixture()] : const [],
-  verifications: const [],
-  effectivenessReviews: const [],
+  verifications: verifications,
+  effectivenessReviews: effectivenessReviews,
   dueDateHistory: const [],
   actions: switch (status) {
     'open' => const [

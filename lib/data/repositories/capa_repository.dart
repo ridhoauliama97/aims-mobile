@@ -35,8 +35,6 @@ class CapaRepository {
     return detail;
   }
 
-  Future<void> cacheDetail(CapaDetail detail) => _cache.saveDetail(detail);
-
   Future<CapaSummary> updateFields(
     String id,
     Map<String, dynamic> payload,

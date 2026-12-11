@@ -4,6 +4,12 @@ import '../../app/theme.dart';
 
 const _labels = {
   'draft': 'Draft',
+  'open': 'Terbuka',
+  'root_cause_analysis': 'Analisis Akar Masalah',
+  'action_planned': 'Rencana Tindakan',
+  'implementation': 'Implementasi',
+  'submitted_for_verification': 'Menunggu Verifikasi',
+  'rejected': 'Ditolak',
   'planned': 'Direncanakan',
   'scheduled': 'Dijadwalkan',
   'rescheduled': 'Dijadwal ulang',
@@ -24,8 +30,12 @@ Color statusColor(String status) {
   switch (status) {
     case 'in_progress':
     case 'assessment':
+    case 'root_cause_analysis':
+    case 'action_planned':
+    case 'implementation':
       return AimsColors.blue;
     case 'submitted':
+    case 'submitted_for_verification':
     case 'verification':
     case 'score_calculation':
       return AimsColors.pending;
@@ -33,8 +43,11 @@ Color statusColor(String status) {
     case 'closed':
     case 'gap_evaluated':
       return AimsColors.comply;
+    case 'rejected':
+      return AimsColors.nonComply;
     case 'cancelled':
       return AimsColors.muted;
+    case 'open':
     case 'planned':
     case 'scheduled':
     case 'rescheduled':

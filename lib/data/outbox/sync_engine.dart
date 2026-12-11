@@ -777,7 +777,6 @@ class SyncEngine {
               );
             }
             await media.delete(path);
-            changed.add(operation.executionId);
 
           case OutboxKind.respond:
           case OutboxKind.finding:

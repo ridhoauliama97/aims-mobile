@@ -140,6 +140,16 @@ class CapaDetailController extends AsyncNotifier<CapaDetailState> {
     if (repository == null || current == null) {
       return false;
     }
+    if (pendingCount() > 0) {
+      state = AsyncData(
+        current.copyWith(
+          actionError: const AppFailure(
+            message: 'Sinkronkan dulu sebelum melanjutkan.',
+          ),
+        ),
+      );
+      return false;
+    }
     try {
       await repository.addRootCause(capaId, {
         'cause_description': description,
@@ -169,6 +179,16 @@ class CapaDetailController extends AsyncNotifier<CapaDetailState> {
     if (repository == null || current == null) {
       return false;
     }
+    if (pendingCount() > 0) {
+      state = AsyncData(
+        current.copyWith(
+          actionError: const AppFailure(
+            message: 'Sinkronkan dulu sebelum melanjutkan.',
+          ),
+        ),
+      );
+      return false;
+    }
     try {
       await repository.deleteRootCause(capaId, rootCauseId);
       await refresh();
@@ -194,6 +214,16 @@ class CapaDetailController extends AsyncNotifier<CapaDetailState> {
     if (repository == null || current == null) {
       return false;
     }
+    if (pendingCount() > 0) {
+      state = AsyncData(
+        current.copyWith(
+          actionError: const AppFailure(
+            message: 'Sinkronkan dulu sebelum melanjutkan.',
+          ),
+        ),
+      );
+      return false;
+    }
     try {
       await repository.changeDueDate(capaId, dueDate, reason);
       await refresh();
@@ -213,7 +243,7 @@ class CapaDetailController extends AsyncNotifier<CapaDetailState> {
     }
   }
 
-  Future<bool> hasEvidence() async {
+  Future<bool?> hasEvidence() async {
     final queue = ref.read(outboxQueueProvider);
     final pending = queue?.operations.any(
       (operation) =>
@@ -228,8 +258,16 @@ class CapaDetailController extends AsyncNotifier<CapaDetailState> {
     if (repository == null) {
       return false;
     }
-    final list = await repository.evidenceList(capaId);
-    return list.isNotEmpty;
+    try {
+      final list = await repository.evidenceList(capaId);
+      return list.isNotEmpty;
+    } on AppFailure catch (failure) {
+      final current = state.value;
+      if (current != null) {
+        state = AsyncData(current.copyWith(actionError: failure));
+      }
+      return null;
+    }
   }
 
   Future<bool> transition(String action) async {

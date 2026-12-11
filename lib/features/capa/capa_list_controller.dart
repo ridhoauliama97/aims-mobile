@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/data_providers.dart';
 import '../../core/http/app_failure.dart';
+import '../../data/models/capa_detail.dart';
 import '../../data/models/capa_summary.dart';
 
 class CapaListState {
@@ -119,18 +120,11 @@ class CapaListController extends AsyncNotifier<CapaListState> {
   }
 }
 
-const _activeStatuses = {
-  'open',
-  'root_cause_analysis',
-  'action_planned',
-  'implementation',
-  'rejected',
-};
 const _verificationStatuses = {'submitted_for_verification', 'verification'};
 const _doneStatuses = {'closed', 'cancelled'};
 
 List<CapaSummary> filterCapaActive(List<CapaSummary> items) => items
-    .where((capa) => _activeStatuses.contains(capa.status))
+    .where((capa) => capaEditableStatuses.contains(capa.status))
     .toList(growable: false);
 
 List<CapaSummary> filterCapaVerification(List<CapaSummary> items) => items

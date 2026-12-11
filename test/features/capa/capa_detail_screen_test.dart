@@ -1,4 +1,6 @@
 import 'package:aims_mobile/app/data_providers.dart';
+import 'package:aims_mobile/core/http/app_failure.dart';
+import 'package:aims_mobile/data/models/capa_detail.dart';
 import 'package:aims_mobile/features/capa/capa_detail_controller.dart';
 import 'package:aims_mobile/features/capa/capa_detail_screen.dart';
 import 'package:aims_mobile/features/capa/widgets/capa_evidence_strip.dart';
@@ -16,12 +18,16 @@ class _FakeCapaDetailController extends CapaDetailController {
 
   final CapaDetailState detailState;
   int transitionCalls = 0;
+  bool evidence = true;
 
   @override
   Future<CapaDetailState> build() async => detailState;
 
   @override
   Future<void> refresh() async {}
+
+  @override
+  Future<bool?> hasEvidence() async => evidence;
 
   @override
   Future<bool> transition(String action) async {
@@ -96,5 +102,70 @@ void main() {
       find.widgetWithText(FilledButton, 'Mulai Analisis'),
     );
     expect(button.onPressed, isNull);
+  });
+
+  testWidgets('shows the action failure message', (tester) async {
+    final controller = _FakeCapaDetailController(
+      'c1',
+      CapaDetailState(
+        detail: capaDetailFixture(status: 'open'),
+        actionError: const AppFailure(message: 'Tidak berhak'),
+      ),
+    );
+    await pumpScreen(tester, controller);
+
+    expect(find.text('Tidak berhak'), findsOneWidget);
+  });
+
+  testWidgets('blocks submit when there is no evidence', (tester) async {
+    final controller = _FakeCapaDetailController(
+      'c1',
+      CapaDetailState(detail: capaDetailFixture(status: 'implementation')),
+    )..evidence = false;
+    await pumpScreen(tester, controller);
+
+    await tester.tap(find.text('Ajukan Verifikasi'));
+    await tester.pump();
+
+    expect(find.text('Bukti belum ada'), findsOneWidget);
+    expect(controller.transitionCalls, 0);
+  });
+
+  testWidgets('shows verification and effectiveness metadata', (tester) async {
+    tester.view.physicalSize = const Size(1200, 3200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = _FakeCapaDetailController(
+      'c1',
+      CapaDetailState(
+        detail: capaDetailFixture(
+          verifications: [
+            CapaVerification(
+              id: 'v1',
+              decision: 'rejected',
+              comment: 'Belum lengkap',
+              verifierUserId: 'user-2',
+              verifiedAt: DateTime.utc(2026, 12, 10),
+            ),
+          ],
+          effectivenessReviews: [
+            CapaEffectivenessReview(
+              id: 'er1',
+              isEffective: true,
+              comment: 'Sesuai harapan',
+              reviewerUserId: 'user-3',
+              reviewedAt: DateTime.utc(2026, 12, 11),
+            ),
+          ],
+        ),
+      ),
+    );
+    await pumpScreen(tester, controller);
+
+    expect(find.text('Belum lengkap'), findsOneWidget);
+    expect(find.text('user-2 · 10 Des 2026'), findsOneWidget);
+    expect(find.text('Sesuai harapan'), findsOneWidget);
+    expect(find.text('user-3 · 11 Des 2026'), findsOneWidget);
   });
 }

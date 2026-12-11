@@ -4,6 +4,7 @@ import 'package:aims_mobile/app/data_providers.dart';
 import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/capa_cache.dart';
+import 'package:aims_mobile/data/models/capa_detail.dart';
 import 'package:aims_mobile/data/outbox/outbox_queue.dart';
 import 'package:aims_mobile/data/outbox/outbox_store.dart';
 import 'package:aims_mobile/data/repositories/capa_repository.dart';
@@ -79,6 +80,23 @@ void main() {
           .actionError!
           .message,
       'frozen',
+    );
+  });
+
+  test('due date history shows both dates, reason, and changed date', () {
+    final widgets = capaDueDateHistoryWidgets([
+      CapaDueDateChange(
+        id: 'd1',
+        previousDueDate: DateTime.utc(2026, 11, 30),
+        newDueDate: DateTime.utc(2026, 12, 20),
+        reason: 'Perpanjangan',
+        changedAt: DateTime.utc(2026, 12, 11),
+      ),
+    ]);
+    final text = (widgets.single as Padding).child! as Text;
+    expect(
+      text.data,
+      '30 Nov 2026 → 20 Des 2026 · Perpanjangan · 11 Des 2026',
     );
   });
 

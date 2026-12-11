@@ -65,6 +65,7 @@ void main() {
     expect(find.text('Verifikasi'), findsOneWidget);
     expect(find.text('Selesai'), findsOneWidget);
     expect(find.text('CAPA-2026-0001'), findsOneWidget);
+    expect(find.text('Terbuka'), findsOneWidget);
   });
 
   testWidgets('offers paging from an empty tab', (tester) async {
