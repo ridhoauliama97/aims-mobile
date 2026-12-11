@@ -1,0 +1,471 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/data_providers.dart';
+import '../../app/theme.dart';
+import '../../core/widgets/async_view.dart';
+import '../../core/widgets/status_badge.dart';
+import '../../data/models/five_s_assessment.dart';
+import '../../data/outbox/outbox_operation.dart';
+import '../../data/outbox/outbox_queue.dart';
+import '../../data/outbox/sync_engine.dart';
+import '../sync/sync_banner.dart';
+import '../sync/sync_controller.dart';
+import 'five_s_assessment_controller.dart';
+import 'five_s_schedule_controller.dart';
+import 'widgets/criterion_card.dart';
+import 'widgets/domain_rail.dart';
+
+class FiveSAssessmentScreen extends ConsumerStatefulWidget {
+  const FiveSAssessmentScreen({super.key, required this.assessmentId});
+
+  final String assessmentId;
+
+  @override
+  ConsumerState<FiveSAssessmentScreen> createState() =>
+      _FiveSAssessmentScreenState();
+}
+
+class _FiveSAssessmentScreenState
+    extends ConsumerState<FiveSAssessmentScreen> {
+  final Map<String, GlobalKey> _domainKeys = {};
+  int _activeDomain = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() async {
+      await ref
+          .read(
+            fiveSAssessmentControllerProvider(widget.assessmentId).notifier,
+          )
+          .refresh();
+      await ref.read(syncControllerProvider.notifier).syncNow();
+    });
+  }
+
+  Future<void> _assess() async {
+    final controller = ref.read(
+      fiveSAssessmentControllerProvider(widget.assessmentId).notifier,
+    );
+    if (!controller.hasObservationData()) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Lanjut ke penilaian?'),
+          content: const Text(
+            'Belum ada catatan atau foto. Tetap lanjut ke penilaian lima domain?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Lanjut'),
+            ),
+          ],
+        ),
+      );
+      if (proceed != true) {
+        return;
+      }
+    }
+    await controller.assess();
+  }
+
+  void _selectDomain(int index, List<FiveSDomain> domains) {
+    setState(() => _activeDomain = index);
+    final target = _domainKeys[domains[index].id]?.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  OutboxOperation? _itemOperation(OutboxQueue? queue, String itemId) {
+    final matches =
+        queue?.operations
+            .where(
+              (operation) =>
+                  operation.module == OutboxModule.fiveS &&
+                  operation.kind == OutboxKind.fiveSItem &&
+                  operation.entityId == itemId,
+            )
+            .toList(growable: false) ??
+        const <OutboxOperation>[];
+    return matches.isEmpty ? null : matches.first;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<SyncState>(syncControllerProvider, (previous, next) {
+      if (previous?.lastStatus != SyncStatus.done &&
+          next.lastStatus == SyncStatus.done) {
+        ref
+            .read(
+              fiveSAssessmentControllerProvider(widget.assessmentId).notifier,
+            )
+            .refresh();
+      }
+    });
+
+    final value = ref.watch(
+      fiveSAssessmentControllerProvider(widget.assessmentId),
+    );
+    final sync = ref.watch(syncControllerProvider);
+    final queue = ref.watch(outboxQueueProvider);
+    final assessment = value.value?.assessment;
+    final scheduleId = assessment?.fiveSScheduleId;
+    final scheduleValue = scheduleId == null
+        ? null
+        : ref.watch(fiveSScheduleControllerProvider(scheduleId));
+    final areas = ref.watch(fiveSAreasProvider).value ?? const [];
+    final areaLabels = {
+      for (final area in areas) area.id: area.label,
+    };
+    final areaId = scheduleValue?.value?.schedule.summary.fiveSAreaId;
+    final areaLabel = areaId == null ? null : areaLabels[areaId];
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Penilaian 5S')),
+      body: AsyncView<FiveSAssessmentState>(
+        value: value,
+        onRetry: () => ref
+            .read(
+              fiveSAssessmentControllerProvider(widget.assessmentId).notifier,
+            )
+            .refresh(),
+        builder: (state) {
+          final assessment = state.assessment;
+          final stage = _stageFor(assessment.status);
+          final domains = [...assessment.domains]
+            ..sort((a, b) => a.sequenceNo.compareTo(b.sequenceNo));
+          for (final domain in domains) {
+            _domainKeys.putIfAbsent(domain.id, GlobalKey.new);
+          }
+          final pending = fiveSPendingCount(queue, widget.assessmentId);
+          final controller = ref.read(
+            fiveSAssessmentControllerProvider(widget.assessmentId).notifier,
+          );
+
+          ({int done, int total}) progressFor(FiveSDomain domain) {
+            final items = assessment.items
+                .where((item) => item.domainId == domain.id)
+                .toList(growable: false);
+            final done = items.where((item) {
+              if (stage == FiveSStage.observation) {
+                return (item.remarks?.trim().isNotEmpty ?? false) ||
+                    item.evidenceCount > 0;
+              }
+              return item.score != null || item.conformityResult != null;
+            }).length;
+            return (done: done, total: items.length);
+          }
+
+          return Column(
+            children: [
+              const SyncBanner(),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      child: _Card(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    assessment.assessmentNo,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.headlineSmall,
+                                  ),
+                                ),
+                                StatusBadge(status: assessment.status),
+                              ],
+                            ),
+                            if (areaLabel != null) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                areaLabel,
+                                style: Theme.of(
+                                  context,
+                                ).textTheme.bodySmall,
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                            Text(
+                              _stageMessage(assessment.status),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (domains.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      DomainRail(
+                        domains: domains,
+                        activeIndex: _activeDomain.clamp(
+                          0,
+                          domains.length - 1,
+                        ),
+                        progressFor: progressFor,
+                        onSelected: (index) => _selectDomain(index, domains),
+                      ),
+                    ],
+                    for (final domain in domains)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: KeyedSubtree(
+                          key: _domainKeys[domain.id],
+                          child: _DomainSection(
+                            title: domain.name,
+                            progress: progressFor(domain),
+                            children: [
+                              for (final item in assessment.items.where(
+                                (item) => item.domainId == domain.id,
+                              ))
+                                CriterionCard(
+                                  item: item,
+                                  stage: stage,
+                                  pending: sync.pendingItemIds.contains(
+                                    item.id,
+                                  ),
+                                  failed:
+                                      _itemOperation(queue, item.id)?.failed ??
+                                      false,
+                                  onChanged: (update) =>
+                                      controller.saveItem(item.id, update),
+                                  onRetry: () {
+                                    final operation = _itemOperation(
+                                      queue,
+                                      item.id,
+                                    );
+                                    if (operation != null) {
+                                      ref
+                                          .read(
+                                            syncControllerProvider.notifier,
+                                          )
+                                          .retry(operation);
+                                    }
+                                  },
+                                  onDiscard: () {
+                                    final operation = _itemOperation(
+                                      queue,
+                                      item.id,
+                                    );
+                                    if (operation != null) {
+                                      ref
+                                          .read(
+                                            syncControllerProvider.notifier,
+                                          )
+                                          .discard(operation);
+                                    }
+                                  },
+                                  evidence: const SizedBox(),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              _BottomBar(
+                status: assessment.status,
+                pending: pending,
+                transitioning: state.transitioning,
+                error: state.transitionError,
+                onAssess: _assess,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({
+    required this.status,
+    required this.pending,
+    required this.transitioning,
+    required this.error,
+    required this.onAssess,
+  });
+
+  final String status;
+  final int pending;
+  final bool transitioning;
+  final Object? error;
+  final VoidCallback onAssess;
+
+  @override
+  Widget build(BuildContext context) {
+    final canAssess = status == 'in_progress';
+    final canCalculate = status == 'assessment';
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        decoration: const BoxDecoration(
+          color: AimsColors.surface,
+          border: Border(top: BorderSide(color: AimsColors.border)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (canAssess)
+              FilledButton(
+                onPressed: pending > 0 || transitioning ? null : onAssess,
+                child: transitioning
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Mulai Penilaian Lima Domain'),
+              )
+            else if (canCalculate)
+              FilledButton(
+                onPressed: null,
+                child: const Text('Hitung Skor'),
+              )
+            else
+              Text(
+                status == 'score_calculation'
+                    ? 'Menunggu verifikasi koordinator.'
+                    : status == 'completed' || status == 'gap_evaluated'
+                    ? 'Penilaian selesai.'
+                    : statusLabel(status),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AimsColors.muted,
+                ),
+              ),
+            if (pending > 0)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'Sinkronkan dulu sebelum melanjutkan.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AimsColors.pending,
+                  ),
+                ),
+              ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  '$error',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AimsColors.nonComply,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AimsColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AimsColors.border),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _DomainSection extends StatelessWidget {
+  const _DomainSection({
+    required this.title,
+    required this.progress,
+    required this.children,
+  });
+
+  final String title;
+  final ({int done, int total}) progress;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              Text(
+                '${progress.done}/${progress.total}',
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ],
+          ),
+          const Divider(height: 20),
+          for (var index = 0; index < children.length; index++) ...[
+            children[index],
+            if (index < children.length - 1) const Divider(height: 1),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+FiveSStage _stageFor(String status) {
+  return switch (status) {
+    'in_progress' => FiveSStage.observation,
+    'assessment' => FiveSStage.scoring,
+    _ => FiveSStage.readOnly,
+  };
+}
+
+String _stageMessage(String status) {
+  return switch (status) {
+    'in_progress' =>
+      'Tahap patroli. Catat kondisi dan foto. Skor diisi pada tahap penilaian lima domain.',
+    'assessment' =>
+      'Tahap penilaian lima domain. Isi skor dan hasil kesesuaian tiap kriteria.',
+    'score_calculation' =>
+      'Skor sudah dihitung. Menunggu verifikasi koordinator.',
+    'completed' => 'Penilaian selesai.',
+    'gap_evaluated' => 'Evaluasi gap selesai.',
+    _ => 'Penilaian 5S.',
+  };
+}

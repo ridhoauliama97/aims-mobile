@@ -7,6 +7,7 @@ import '../features/audits/audit_list_screen.dart';
 import '../features/audits/checklist_screen.dart';
 import '../features/audits/item_screen.dart';
 import '../features/auth/login_screen.dart';
+import '../features/five_s/five_s_assessment_screen.dart';
 import '../features/five_s/five_s_list_screen.dart';
 import '../features/five_s/five_s_schedule_screen.dart';
 import '../features/home/home_screen.dart';
@@ -47,6 +48,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/five-s/schedules/:id',
         builder: (context, state) => FiveSScheduleScreen(
           scheduleId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/five-s/assessments/:id',
+        builder: (context, state) => FiveSAssessmentScreen(
+          assessmentId: state.pathParameters['id']!,
         ),
       ),
       GoRoute(path: '/audits', builder: (context, state) => const AuditListScreen()),
