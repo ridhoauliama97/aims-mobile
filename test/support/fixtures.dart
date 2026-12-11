@@ -1,5 +1,7 @@
 import 'package:aims_mobile/data/models/audit_execution.dart';
 import 'package:aims_mobile/data/models/audit_plan.dart';
+import 'package:aims_mobile/data/models/capa_detail.dart';
+import 'package:aims_mobile/data/models/capa_summary.dart';
 import 'package:aims_mobile/data/models/checklist_template.dart';
 import 'package:aims_mobile/data/models/five_s_assessment.dart';
 import 'package:aims_mobile/data/models/five_s_item.dart';
@@ -22,7 +24,7 @@ final profileFixture = UserProfile(
   avatarUrl: null,
   signatureUrl: null,
   roles: const ['AUDITOR'],
-  permissions: const ['audit_plans:read'],
+  permissions: const ['audit_plans:read', 'corrective_actions:update'],
   scopeKind: 'organization',
 );
 
@@ -413,4 +415,98 @@ P3Assessment p3AssessmentFixture({
       evidenceSummary: complete ? 'Bukti' : null,
     ),
   ),
+);
+
+CapaSummary capaSummaryFixture({String id = 'c1', String status = 'open'}) =>
+    CapaSummary(
+      id: id,
+      actionNo: 'CAPA-2026-0001',
+      findingId: 'f1',
+      title: 'Melengkapi log pembuangan limbah B3',
+      description: 'Uraian tindakan',
+      status: status,
+      actionType: 'corrective',
+      plannedStart: null,
+      dueDate: DateTime.utc(2026, 12, 20),
+      completedAt: null,
+      effectivenessReviewRequired: false,
+    );
+
+CapaRootCause capaRootCauseFixture({bool isPrimary = true}) => CapaRootCause(
+  id: 'r1',
+  method: '5 Why',
+  causeDescription: 'Tidak ada PIC pencatatan',
+  isPrimary: isPrimary,
+  sequenceNo: null,
+);
+
+CapaDetail capaDetailFixture({
+  String status = 'open',
+  bool withRootCause = false,
+  bool withDueDate = true,
+}) => CapaDetail(
+  id: 'c1',
+  actionNo: 'CAPA-2026-0001',
+  findingId: 'f1',
+  title: 'Melengkapi log pembuangan limbah B3',
+  description: 'Uraian tindakan',
+  status: status,
+  actionType: 'corrective',
+  plannedStart: null,
+  dueDate: withDueDate ? DateTime.utc(2026, 12, 20) : null,
+  completedAt: null,
+  effectivenessReviewRequired: false,
+  finding: const CapaFindingRef(
+    id: 'f1',
+    findingNo: 'FND-1',
+    title: 'Log B3 belum lengkap',
+    status: 'assigned',
+  ),
+  assignment: const CapaAssignment(
+    assigneeUserId: 'user-1',
+    assigneeEmployeeId: null,
+  ),
+  rootCauses: withRootCause ? [capaRootCauseFixture()] : const [],
+  verifications: const [],
+  effectivenessReviews: const [],
+  dueDateHistory: const [],
+  actions: switch (status) {
+    'open' => const [
+      WorkflowAction(
+        actionCode: 'analyze',
+        name: 'Analyze',
+        toStateCode: 'root_cause_analysis',
+        requiresComment: false,
+        requiresEvidence: false,
+      ),
+    ],
+    'root_cause_analysis' => const [
+      WorkflowAction(
+        actionCode: 'plan',
+        name: 'Plan',
+        toStateCode: 'action_planned',
+        requiresComment: false,
+        requiresEvidence: false,
+      ),
+    ],
+    'action_planned' => const [
+      WorkflowAction(
+        actionCode: 'implement',
+        name: 'Implement',
+        toStateCode: 'implementation',
+        requiresComment: false,
+        requiresEvidence: false,
+      ),
+    ],
+    'implementation' => const [
+      WorkflowAction(
+        actionCode: 'submit',
+        name: 'Submit',
+        toStateCode: 'submitted_for_verification',
+        requiresComment: false,
+        requiresEvidence: true,
+      ),
+    ],
+    _ => const [],
+  },
 );
