@@ -9,6 +9,7 @@ import '../../data/outbox/outbox_operation.dart';
 import '../../data/outbox/outbox_queue.dart';
 import '../session/session_controller.dart';
 import '../sync/sync_controller.dart';
+import 'capa_list_controller.dart';
 
 class CapaDetailState {
   const CapaDetailState({
@@ -210,6 +211,108 @@ class CapaDetailController extends AsyncNotifier<CapaDetailState> {
       );
       return false;
     }
+  }
+
+  Future<bool> hasEvidence() async {
+    final queue = ref.read(outboxQueueProvider);
+    final pending = queue?.operations.any(
+      (operation) =>
+          operation.module == OutboxModule.capa &&
+          operation.kind == OutboxKind.evidence &&
+          operation.executionId == capaId,
+    );
+    if (pending == true) {
+      return true;
+    }
+    final repository = ref.read(capaRepositoryProvider);
+    if (repository == null) {
+      return false;
+    }
+    final list = await repository.evidenceList(capaId);
+    return list.isNotEmpty;
+  }
+
+  Future<bool> transition(String action) async {
+    final current = state.value;
+    final repository = ref.read(capaRepositoryProvider);
+    if (current == null || repository == null) {
+      return false;
+    }
+    if (pendingCount() > 0) {
+      state = AsyncData(
+        current.copyWith(
+          actionError: const AppFailure(
+            message: 'Sinkronkan dulu sebelum melanjutkan.',
+          ),
+        ),
+      );
+      return false;
+    }
+    final startingStatus = current.detail.status;
+    state = AsyncData(
+      current.copyWith(
+        transitioning: true,
+        clearActionError: true,
+        clearActionRefreshError: true,
+        actionUnknown: false,
+      ),
+    );
+    try {
+      final row = await repository.transition(capaId, action);
+      final optimistic = current.detail.mergeSummary(row);
+      state = AsyncData(CapaDetailState(detail: optimistic));
+      try {
+        final fresh = await repository.refreshDetail(capaId);
+        state = AsyncData(CapaDetailState(detail: fresh));
+      } catch (_) {
+        state = AsyncData(
+          CapaDetailState(
+            detail: optimistic,
+            actionRefreshError: const AppFailure(
+              message: 'Perubahan tersimpan. Muat ulang detail.',
+            ),
+          ),
+        );
+      }
+      await _refreshList();
+      return true;
+    } on AppFailure catch (failure) {
+      try {
+        final fresh = await repository.refreshDetail(capaId);
+        if (fresh.status != startingStatus) {
+          state = AsyncData(CapaDetailState(detail: fresh));
+          await _refreshList();
+          return true;
+        }
+      } catch (_) {
+        state = AsyncData(
+          current.copyWith(
+            transitioning: false,
+            actionError: failure,
+            actionUnknown: true,
+          ),
+        );
+        return false;
+      }
+      state = AsyncData(
+        current.copyWith(transitioning: false, actionError: failure),
+      );
+      return false;
+    } catch (_) {
+      state = AsyncData(
+        current.copyWith(
+          transitioning: false,
+          actionError: const AppFailure(
+            message: 'Aksi gagal. Coba lagi.',
+          ),
+        ),
+      );
+      return false;
+    }
+  }
+
+  Future<void> _refreshList() async {
+    await ref.read(capaListControllerProvider.notifier).refresh(silent: true);
   }
 
   int pendingCount() =>

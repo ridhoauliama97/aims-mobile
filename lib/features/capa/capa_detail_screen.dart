@@ -6,10 +6,12 @@ import '../../app/theme.dart';
 import '../../core/format/date_format.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/status_badge.dart';
+import '../../data/models/capa_detail.dart';
 import '../session/session_controller.dart';
 import '../sync/sync_banner.dart';
 import '../sync/sync_controller.dart';
 import 'capa_detail_controller.dart';
+import 'capa_transition_guard.dart';
 import 'widgets/capa_due_date_dialog.dart';
 import 'widgets/capa_evidence_strip.dart';
 import 'widgets/capa_plan_form.dart';
@@ -34,6 +36,95 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
           .refresh();
       await ref.read(syncControllerProvider.notifier).syncNow();
     });
+  }
+
+  Future<void> _performAction(String action) async {
+    final controller = ref.read(
+      capaDetailControllerProvider(widget.capaId).notifier,
+    );
+    final detail = ref
+        .read(capaDetailControllerProvider(widget.capaId))
+        .value
+        ?.detail;
+    if (detail == null) {
+      return;
+    }
+    if (action == 'plan') {
+      final issues = capaPlanIssues(detail);
+      if (issues.isNotEmpty) {
+        await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Lengkapi rencana'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final issue in issues)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text('• ${issue.message}'),
+                  ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Tutup'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+    }
+    if (action == 'submit') {
+      final ok = await controller.hasEvidence();
+      if (!mounted) {
+        return;
+      }
+      if (!ok) {
+        await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Bukti belum ada'),
+            content: const Text(
+              'Tambahkan minimal satu bukti implementasi sebelum mengirim.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Tutup'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Lanjutkan aksi?'),
+        content: const Text('Status CAPA akan berubah.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Lanjutkan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await controller.transition(action);
+    }
   }
 
   @override
@@ -318,7 +409,22 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
                   ],
                 ),
               ),
-              _StatusBar(status: detail.status, pending: pending),
+              _ActionBar(
+                action: _ownerAction(detail),
+                online: online,
+                pending: pending,
+                transitioning: state.transitioning,
+                actionUnknown: state.actionUnknown,
+                actionRefreshError: state.actionRefreshError,
+                actionError: state.actionError,
+                status: detail.status,
+                onPressed: _performAction,
+                onReload: () => ref
+                    .read(
+                      capaDetailControllerProvider(widget.capaId).notifier,
+                    )
+                    .refresh(),
+              ),
             ],
           );
         },
@@ -327,14 +433,40 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
   }
 }
 
-class _StatusBar extends StatelessWidget {
-  const _StatusBar({required this.status, required this.pending});
+class _ActionBar extends StatelessWidget {
+  const _ActionBar({
+    required this.action,
+    required this.online,
+    required this.pending,
+    required this.transitioning,
+    required this.actionUnknown,
+    required this.actionRefreshError,
+    required this.actionError,
+    required this.status,
+    required this.onPressed,
+    required this.onReload,
+  });
 
-  final String status;
+  final String? action;
+  final bool online;
   final int pending;
+  final bool transitioning;
+  final bool actionUnknown;
+  final Object? actionRefreshError;
+  final Object? actionError;
+  final String status;
+  final ValueChanged<String> onPressed;
+  final VoidCallback onReload;
 
   @override
   Widget build(BuildContext context) {
+    final blocked =
+        !online ||
+        pending > 0 ||
+        transitioning ||
+        actionUnknown ||
+        actionRefreshError != null;
+
     return SafeArea(
       top: false,
       child: Container(
@@ -346,12 +478,46 @@ class _StatusBar extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              statusLabel(status),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: AimsColors.muted),
-            ),
-            if (pending > 0)
+            if (action != null)
+              FilledButton(
+                onPressed: blocked ? null : () => onPressed(action!),
+                child: transitioning
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(_ownerActionLabel(action!)),
+              )
+            else
+              Text(
+                status == 'submitted_for_verification' ||
+                        status == 'verification'
+                    ? 'Menunggu verifikasi.'
+                    : status == 'closed'
+                    ? 'CAPA selesai.'
+                    : status == 'cancelled'
+                    ? 'CAPA dibatalkan.'
+                    : statusLabel(status),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AimsColors.muted,
+                ),
+              ),
+            if (action != null && !online)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'Butuh koneksi untuk melanjutkan.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AimsColors.pending,
+                  ),
+                ),
+              )
+            else if (action != null && pending > 0)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
                 child: Text(
@@ -363,12 +529,79 @@ class _StatusBar extends StatelessWidget {
                   ),
                 ),
               ),
+            if (actionUnknown)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'Status tidak diketahui. Muat ulang.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AimsColors.pending,
+                  ),
+                ),
+              ),
+            if (actionRefreshError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  '$actionRefreshError',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AimsColors.pending,
+                  ),
+                ),
+              ),
+            if (actionUnknown || actionRefreshError != null)
+              TextButton(
+                onPressed: onReload,
+                child: const Text('Muat ulang'),
+              ),
+            if (actionError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  '$actionError',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AimsColors.nonComply,
+                  ),
+                ),
+              ),
           ],
         ),
       ),
     );
   }
 }
+
+String? _ownerAction(CapaDetail detail) {
+  final actions = detail.actions.map((action) => action.actionCode).toSet();
+  if (detail.status == 'open' && actions.contains('analyze')) {
+    return 'analyze';
+  }
+  if (detail.status == 'root_cause_analysis' && actions.contains('plan')) {
+    return 'plan';
+  }
+  if ((detail.status == 'action_planned' || detail.status == 'rejected') &&
+      actions.contains('implement')) {
+    return 'implement';
+  }
+  if (detail.status == 'implementation' && actions.contains('submit')) {
+    return 'submit';
+  }
+  return null;
+}
+
+String _ownerActionLabel(String action) => switch (action) {
+  'analyze' => 'Mulai Analisis',
+  'plan' => 'Tetapkan Rencana',
+  'implement' => 'Mulai Implementasi',
+  'submit' => 'Ajukan Verifikasi',
+  _ => action,
+};
 
 class _Card extends StatelessWidget {
   const _Card({required this.child});
