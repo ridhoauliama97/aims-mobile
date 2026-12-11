@@ -24,6 +24,7 @@ class SyncState {
     this.pendingRespondItemIds = const {},
     this.pendingFindingItemIds = const {},
     this.pendingP3ItemIds = const {},
+    this.pendingCapaIds = const {},
     this.lastStatus = SyncStatus.idle,
     this.failure,
   });
@@ -34,6 +35,7 @@ class SyncState {
   final Set<String> pendingRespondItemIds;
   final Set<String> pendingFindingItemIds;
   final Set<String> pendingP3ItemIds;
+  final Set<String> pendingCapaIds;
   final SyncStatus lastStatus;
   final AppFailure? failure;
 
@@ -44,6 +46,7 @@ class SyncState {
     Set<String>? pendingRespondItemIds,
     Set<String>? pendingFindingItemIds,
     Set<String>? pendingP3ItemIds,
+    Set<String>? pendingCapaIds,
     SyncStatus? lastStatus,
     AppFailure? failure,
     bool clearFailure = false,
@@ -55,6 +58,7 @@ class SyncState {
       pendingRespondItemIds: pendingRespondItemIds ?? this.pendingRespondItemIds,
       pendingFindingItemIds: pendingFindingItemIds ?? this.pendingFindingItemIds,
       pendingP3ItemIds: pendingP3ItemIds ?? this.pendingP3ItemIds,
+      pendingCapaIds: pendingCapaIds ?? this.pendingCapaIds,
       lastStatus: lastStatus ?? this.lastStatus,
       failure: clearFailure ? null : (failure ?? this.failure),
     );
@@ -127,6 +131,7 @@ class SyncController extends Notifier<SyncState> {
       pendingRespondItemIds: _itemIds(queue, OutboxKind.respond),
       pendingFindingItemIds: _itemIds(queue, OutboxKind.finding),
       pendingP3ItemIds: _itemIds(queue, OutboxKind.p3Item),
+      pendingCapaIds: _itemIds(queue, OutboxKind.capaField),
       clearFailure: true,
     );
 
@@ -152,6 +157,7 @@ class SyncController extends Notifier<SyncState> {
           pendingRespondItemIds: _itemIds(queue, OutboxKind.respond),
           pendingFindingItemIds: _itemIds(queue, OutboxKind.finding),
       pendingP3ItemIds: _itemIds(queue, OutboxKind.p3Item),
+      pendingCapaIds: _itemIds(queue, OutboxKind.capaField),
           lastStatus: outcome?.status ?? SyncStatus.failed,
           failure: outcome?.failure,
         );
@@ -316,6 +322,7 @@ class SyncController extends Notifier<SyncState> {
       pendingRespondItemIds: _itemIds(queue, OutboxKind.respond),
       pendingFindingItemIds: _itemIds(queue, OutboxKind.finding),
       pendingP3ItemIds: _itemIds(queue, OutboxKind.p3Item),
+      pendingCapaIds: _itemIds(queue, OutboxKind.capaField),
     );
   }
 

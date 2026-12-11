@@ -7,8 +7,10 @@ import 'package:aims_mobile/core/connectivity/connectivity_monitor.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/audit_cache.dart';
 import 'package:aims_mobile/data/cache/five_s_cache.dart';
+import 'package:aims_mobile/data/cache/capa_cache.dart';
 import 'package:aims_mobile/data/cache/p3_cache.dart';
 import 'package:aims_mobile/data/outbox/outbox_queue.dart';
+import 'package:aims_mobile/data/repositories/capa_repository.dart';
 import 'package:aims_mobile/data/repositories/five_s_evidence_repository.dart';
 import 'package:aims_mobile/data/repositories/five_s_repository.dart';
 import 'package:aims_mobile/data/repositories/p3_evidence_repository.dart';
@@ -170,6 +172,12 @@ void main() {
           p3EvidenceRepositoryProvider.overrideWithValue(
             p3EvidenceRepository,
           ),
+        capaApiProvider.overrideWithValue(FakeCapaApi()),
+        capaEvidenceApiProvider.overrideWithValue(FakeCapaEvidenceApi()),
+        capaCacheProvider.overrideWithValue(CapaCache(LocalStore(dir))),
+        capaRepositoryProvider.overrideWithValue(
+          CapaRepository(FakeCapaApi(), CapaCache(LocalStore(dir))),
+        ),
         if (fiveSCache != null) fiveSCacheProvider.overrideWithValue(fiveSCache),
         connectivityMonitorProvider.overrideWithValue(monitor),
         syncEngineProvider.overrideWithValue(engine),
@@ -494,6 +502,23 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     expect(container.read(syncControllerProvider).pendingP3ItemIds, {'i1'});
+    engine.completer.complete();
+    await flush;
+  });
+
+  test('publishes pending CAPA ids', () async {
+    final engine = _BlockingEngine(
+      queue: queue,
+      executionApi: FakeAuditExecutionApi(),
+      cache: cache,
+    );
+    final container = containerWith(engine);
+    await queue.enqueueCapaField('c1', {'title': 'Baru'});
+
+    final flush = container.read(syncControllerProvider.notifier).syncNow();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(container.read(syncControllerProvider).pendingCapaIds, {'c1'});
     engine.completer.complete();
     await flush;
   });
