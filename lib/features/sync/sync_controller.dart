@@ -10,6 +10,7 @@ import '../../data/outbox/outbox_operation.dart';
 import '../../data/outbox/outbox_queue.dart';
 import '../../data/outbox/sync_engine.dart';
 import '../audits/checklist_controller.dart';
+import '../five_s/five_s_assessment_controller.dart';
 import '../session/session_controller.dart';
 
 class SyncState {
@@ -21,6 +22,7 @@ class SyncState {
     this.pendingFindingItemIds = const {},
     this.lastStatus = SyncStatus.idle,
     this.failure,
+    this.revision = 0,
   });
 
   final bool syncing;
@@ -30,6 +32,7 @@ class SyncState {
   final Set<String> pendingFindingItemIds;
   final SyncStatus lastStatus;
   final AppFailure? failure;
+  final int revision;
 
   SyncState copyWith({
     bool? syncing,
@@ -40,6 +43,7 @@ class SyncState {
     SyncStatus? lastStatus,
     AppFailure? failure,
     bool clearFailure = false,
+    int? revision,
   }) {
     return SyncState(
       syncing: syncing ?? this.syncing,
@@ -49,6 +53,7 @@ class SyncState {
       pendingFindingItemIds: pendingFindingItemIds ?? this.pendingFindingItemIds,
       lastStatus: lastStatus ?? this.lastStatus,
       failure: clearFailure ? null : (failure ?? this.failure),
+      revision: revision ?? this.revision,
     );
   }
 }
@@ -128,6 +133,7 @@ class SyncController extends Notifier<SyncState> {
           pendingFindingItemIds: _itemIds(queue, OutboxKind.finding),
           lastStatus: outcome?.status ?? SyncStatus.failed,
           failure: outcome?.failure,
+          revision: state.revision + 1,
         );
       }
     }
@@ -137,6 +143,9 @@ class SyncController extends Notifier<SyncState> {
     }
     for (final executionId in outcome.changedExecutionIds) {
       ref.invalidate(checklistControllerProvider(executionId));
+    }
+    for (final assessmentId in outcome.changedFiveSAssessmentIds) {
+      ref.invalidate(fiveSAssessmentControllerProvider(assessmentId));
     }
     if (outcome.status == SyncStatus.unauthorized) {
       ref.read(sessionControllerProvider.notifier).forceLogout();
@@ -174,14 +183,24 @@ class SyncController extends Notifier<SyncState> {
       }
       await queue.discard(operation.id);
       final repository = ref.read(fiveSRepositoryProvider);
+      var refetchFailed = false;
       if (repository != null) {
         try {
           await repository.refreshAssessment(operation.executionId);
         } catch (_) {
           // Keep the cache when the refetch fails; the next refresh restores it.
+          refetchFailed = true;
         }
       }
+      ref.invalidate(fiveSAssessmentControllerProvider(operation.executionId));
       await syncNow();
+      if (refetchFailed) {
+        state = state.copyWith(
+          failure: const AppFailure(
+            message: 'Perubahan dibuang, tetapi data 5S gagal dimuat ulang.',
+          ),
+        );
+      }
       return;
     }
     if (operation.kind == OutboxKind.respond) {

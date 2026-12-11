@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme.dart';
@@ -17,6 +19,7 @@ class CriterionCard extends StatefulWidget {
     required this.onRetry,
     required this.onDiscard,
     required this.evidence,
+    this.onInvalidChanged,
   });
 
   final FiveSItem item;
@@ -27,6 +30,7 @@ class CriterionCard extends StatefulWidget {
   final VoidCallback onRetry;
   final VoidCallback onDiscard;
   final Widget evidence;
+  final ValueChanged<bool>? onInvalidChanged;
 
   @override
   State<CriterionCard> createState() => _CriterionCardState();
@@ -43,6 +47,7 @@ class _CriterionCardState extends State<CriterionCard> {
   final _applicabilityFocus = FocusNode();
   String? _conformity;
   String? _scoreError;
+  Timer? _debounce;
 
   @override
   void initState() {
@@ -78,6 +83,30 @@ class _CriterionCardState extends State<CriterionCard> {
         _saveApplicability();
       }
     });
+    for (final controller in [
+      _remarks,
+      _evidenceSummary,
+      _score,
+      _applicability,
+    ]) {
+      controller.addListener(_scheduleSave);
+    }
+  }
+
+  // Save typed values after a short pause so the calculate guard sees them.
+  void _scheduleSave() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 500), _flushEdits);
+  }
+
+  void _flushEdits() {
+    if (!mounted) {
+      return;
+    }
+    _saveRemarks();
+    _saveEvidenceSummary();
+    _saveScore();
+    _saveApplicability();
   }
 
   @override
@@ -110,6 +139,7 @@ class _CriterionCardState extends State<CriterionCard> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _remarks.dispose();
     _evidenceSummary.dispose();
     _score.dispose();
@@ -141,7 +171,10 @@ class _CriterionCardState extends State<CriterionCard> {
     final text = _score.text.trim();
     final max = widget.item.criterion.maxScore;
     if (text.isEmpty) {
-      setState(() => _scoreError = null);
+      if (_scoreError != null) {
+        setState(() => _scoreError = null);
+        widget.onInvalidChanged?.call(false);
+      }
       if (widget.item.score != null) {
         widget.onChanged(FiveSItemUpdate.score(null));
       }
@@ -154,9 +187,13 @@ class _CriterionCardState extends State<CriterionCard> {
             ? 'Skor tidak valid.'
             : 'Skor harus 0–${_number(max)}.',
       );
+      widget.onInvalidChanged?.call(true);
       return;
     }
-    setState(() => _scoreError = null);
+    if (_scoreError != null) {
+      setState(() => _scoreError = null);
+      widget.onInvalidChanged?.call(false);
+    }
     if (value != widget.item.score) {
       widget.onChanged(FiveSItemUpdate.score(value));
     }

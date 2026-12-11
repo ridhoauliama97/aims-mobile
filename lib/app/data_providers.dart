@@ -116,6 +116,12 @@ final connectivityMonitorProvider = Provider<ConnectivityMonitor>(
   (ref) => ConnectivityPlusMonitor(),
 );
 
+final connectivityOnlineProvider = StreamProvider<bool>((ref) async* {
+  final monitor = ref.watch(connectivityMonitorProvider);
+  yield await monitor.isOnline();
+  yield* monitor.onOnline;
+});
+
 
 final mediaPickerProvider = Provider<MediaPicker>((ref) => ImagePickerMediaPicker());
 

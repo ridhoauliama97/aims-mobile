@@ -28,7 +28,7 @@ void main() {
   test('patches an item and posts transitions on the 5S paths', () async {
     final adapter = FakeAdapter()
       ..respondFactory = () => ResponseBody.fromString(
-        '{"id":"i1","score":"2","criterion":{"criterion_no":"1","description":"x","max_score":"4","is_required":true}}',
+        '{"id":"i1","score":"2","remarks":null,"is_gap":false}',
         200,
         headers: {
           Headers.contentTypeHeader: [Headers.jsonContentType],
@@ -38,7 +38,8 @@ void main() {
       ..httpClientAdapter = adapter;
     final api = HttpFiveSApi(dio);
 
-    await api.updateItem('i1', {'score': 2});
+    final item = await api.updateItem('i1', {'score': 2});
+    expect(item.score, 2);
     expect(adapter.lastRequest!.method, 'PATCH');
     expect(adapter.lastRequest!.path, '/five-s-assessment-items/i1');
 

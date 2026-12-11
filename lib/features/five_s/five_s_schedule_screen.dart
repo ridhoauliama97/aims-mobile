@@ -7,7 +7,6 @@ import '../../app/theme.dart';
 import '../../core/format/date_format.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/status_badge.dart';
-import '../session/session_controller.dart';
 import '../sync/sync_banner.dart';
 import '../sync/sync_controller.dart';
 import 'five_s_schedule_controller.dart';
@@ -53,7 +52,7 @@ class _FiveSScheduleScreenState extends ConsumerState<FiveSScheduleScreen> {
     final value = ref.watch(
       fiveSScheduleControllerProvider(widget.scheduleId),
     );
-    final session = ref.watch(sessionControllerProvider);
+    final online = ref.watch(connectivityOnlineProvider).value ?? true;
     final areas = ref.watch(fiveSAreasProvider).value ?? const [];
     final areaLabels = {
       for (final area in areas) area.id: area.label,
@@ -76,8 +75,7 @@ class _FiveSScheduleScreenState extends ConsumerState<FiveSScheduleScreen> {
           final date = summary.scheduledStart == null
               ? 'Jadwal belum ditetapkan'
               : formatDate(summary.scheduledStart!);
-          final offline =
-              session is SessionAuthenticated && session.offline;
+          final offline = !online;
           final canStart =
               state.canStart && schedule.assessment == null;
 

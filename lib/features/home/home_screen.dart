@@ -14,6 +14,9 @@ class HomeScreen extends ConsumerWidget {
     final rawName = session is SessionAuthenticated ? session.profile.fullname : null;
     final name = rawName == null || rawName.trim().isEmpty ? 'Pengguna' : rawName;
     final textTheme = Theme.of(context).textTheme;
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final cardExtent =
+        150.0 + ((textScale - 1).clamp(0.0, 2.0) * 70).toDouble();
 
     return Scaffold(
       appBar: AppBar(
@@ -36,11 +39,11 @@ class HomeScreen extends ConsumerWidget {
           GridView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
-              mainAxisExtent: 150,
+              mainAxisExtent: cardExtent,
             ),
             children: [
               _ModuleCard(

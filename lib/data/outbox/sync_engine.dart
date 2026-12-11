@@ -294,7 +294,15 @@ class SyncEngine {
             }
             final assessment = await cache.loadAssessment(operation.executionId);
             if (assessment != null) {
-              await cache.saveAssessment(assessment.withItem(item));
+              // The item PATCH returns a bare DB row without criterion/domain,
+              // so merge its scalars into the cached item instead of replacing it.
+              final cachedItem = assessment.items.firstWhere(
+                (candidate) => candidate.id == item.id,
+                orElse: () => item,
+              );
+              await cache.saveAssessment(
+                assessment.withItem(cachedItem.mergePatch(item)),
+              );
             }
             changed.add(operation.executionId);
 

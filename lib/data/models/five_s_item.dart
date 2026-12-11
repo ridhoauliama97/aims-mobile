@@ -162,6 +162,22 @@ class FiveSItem {
     );
   }
 
+  FiveSItem mergePatch(FiveSItem patch) {
+    return FiveSItem(
+      id: id,
+      domainId: domainId,
+      criterion: criterion,
+      score: patch.score,
+      isGap: patch.isGap,
+      remarks: patch.remarks,
+      conformityResult: patch.conformityResult,
+      applicabilityJustification: patch.applicabilityJustification,
+      objectiveEvidenceSummary: patch.objectiveEvidenceSummary,
+      evidenceCount: evidenceCount,
+      finding: finding,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'domain_id': domainId,

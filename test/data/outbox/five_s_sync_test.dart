@@ -6,6 +6,7 @@ import 'package:aims_mobile/data/cache/audit_cache.dart';
 import 'package:aims_mobile/data/cache/five_s_cache.dart';
 import 'package:aims_mobile/data/media/media_storage.dart';
 import 'package:aims_mobile/data/models/audit_execution.dart';
+import 'package:aims_mobile/data/models/five_s_item.dart';
 import 'package:aims_mobile/data/outbox/outbox_operation.dart';
 import 'package:aims_mobile/data/outbox/outbox_queue.dart';
 import 'package:aims_mobile/data/outbox/outbox_store.dart';
@@ -35,9 +36,21 @@ void main() {
     await dir.delete(recursive: true);
   });
 
-  test('flushes a 5S item update and refreshes the cached assessment', () async {
+  test('merges the raw PATCH row into the cached 5S item', () async {
+    // The item PATCH returns a bare row with no criterion, domain, or evidence
+    // count; those must survive the cache update.
     final api = FakeFiveSApi()
-      ..updateResult = fiveSItemFixture(remarks: 'Baru', score: 3);
+      ..updateResult = FiveSItem.fromJson({
+        'id': 'i1',
+        'five_s_assessment_id': 'ae1',
+        'five_s_criterion_id': 'c1',
+        'score': '3',
+        'is_gap': false,
+        'remarks': 'Baru',
+        'conformity_result': null,
+        'applicability_justification': null,
+        'objective_evidence_summary': null,
+      });
     final engine = SyncEngine(
       queue: queue,
       executionApi: FakeAuditExecutionApi(),
@@ -46,7 +59,9 @@ void main() {
       fiveSEvidenceApi: FakeFiveSEvidenceApi(),
       fiveSCache: fiveSCache,
     );
-    await fiveSCache.saveAssessment(fiveSAssessmentFixture());
+    await fiveSCache.saveAssessment(
+      fiveSAssessmentFixture().withEvidenceCount('i1', 2),
+    );
     await queue.enqueueFiveSItem('ae1', 'i1', {'remarks': 'Baru', 'score': 3});
 
     final outcome = await engine.flush();
@@ -54,7 +69,12 @@ void main() {
     expect(outcome.status, SyncStatus.done);
     expect(outcome.changedFiveSAssessmentIds, contains('ae1'));
     expect(queue.pendingCount, 0);
-    expect((await fiveSCache.loadAssessment('ae1'))!.items.first.remarks, 'Baru');
+    final item = (await fiveSCache.loadAssessment('ae1'))!.items.first;
+    expect(item.remarks, 'Baru');
+    expect(item.score, 3);
+    expect(item.domainId, 'd1');
+    expect(item.criterion.maxScore, 4);
+    expect(item.evidenceCount, 2);
   });
 
   test('uploads 5S evidence with the persisted role', () async {

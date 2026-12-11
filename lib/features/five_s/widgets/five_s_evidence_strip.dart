@@ -14,7 +14,7 @@ import '../../sync/sync_controller.dart';
 final fiveSEvidenceListProvider =
     FutureProvider.family<List<Attachment>, String>((ref, itemId) async {
       final repository = ref.watch(fiveSEvidenceRepositoryProvider);
-      ref.watch(syncControllerProvider.select((state) => state.lastStatus));
+      ref.watch(syncControllerProvider.select((state) => state.revision));
       if (repository == null) {
         return const [];
       }
@@ -36,11 +36,13 @@ class FiveSEvidenceStrip extends ConsumerStatefulWidget {
     required this.assessmentId,
     required this.itemId,
     required this.enabled,
+    this.cachedCount = 0,
   });
 
   final String assessmentId;
   final String itemId;
   final bool enabled;
+  final int cachedCount;
 
   @override
   ConsumerState<FiveSEvidenceStrip> createState() =>
@@ -138,6 +140,7 @@ class _FiveSEvidenceStripState extends ConsumerState<FiveSEvidenceStrip> {
     final server = ref.watch(fiveSEvidenceListProvider(widget.itemId));
     final attachments = server.value ?? const <Attachment>[];
     final total = pending.length + attachments.length;
+    final shown = total > widget.cachedCount ? total : widget.cachedCount;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -146,7 +149,7 @@ class _FiveSEvidenceStripState extends ConsumerState<FiveSEvidenceStrip> {
           children: [
             Text('Bukti foto', style: Theme.of(context).textTheme.titleMedium),
             const Spacer(),
-            Text('$total', style: Theme.of(context).textTheme.labelSmall),
+            Text('$shown', style: Theme.of(context).textTheme.labelSmall),
           ],
         ),
         const SizedBox(height: 8),
@@ -327,20 +330,31 @@ class _Thumb extends StatelessWidget {
           InkWell(onTap: onTap, child: child),
           if (onDelete != null)
             Positioned(
-              top: 2,
-              right: 2,
-              child: GestureDetector(
-                onTap: onDelete,
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: const BoxDecoration(
-                    color: Colors.black54,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.close,
-                    size: 13,
-                    color: Colors.white,
+              top: 0,
+              right: 0,
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Tooltip(
+                  message: 'Hapus foto',
+                  child: InkWell(
+                    onTap: onDelete,
+                    customBorder: const CircleBorder(),
+                    child: Align(
+                      alignment: Alignment.topRight,
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: const BoxDecoration(
+                          color: Colors.black54,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.close,
+                          size: 13,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),

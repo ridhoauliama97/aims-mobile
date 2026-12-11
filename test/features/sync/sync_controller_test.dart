@@ -13,6 +13,7 @@ import 'package:aims_mobile/data/media/media_storage.dart';
 import 'package:aims_mobile/data/outbox/outbox_operation.dart';
 import 'package:aims_mobile/data/outbox/outbox_store.dart';
 import 'package:aims_mobile/data/outbox/sync_engine.dart';
+import 'package:aims_mobile/features/five_s/five_s_assessment_controller.dart';
 import 'package:aims_mobile/features/session/session_controller.dart';
 import 'package:aims_mobile/features/sync/sync_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,6 +61,21 @@ class _NoopEngine extends SyncEngine {
   @override
   Future<SyncOutcome> flush({bool Function()? shouldContinue}) async =>
       const SyncOutcome(status: SyncStatus.idle);
+}
+
+class _ChangedFiveSEngine extends SyncEngine {
+  _ChangedFiveSEngine({
+    required super.queue,
+    required super.executionApi,
+    required super.cache,
+  });
+
+  @override
+  Future<SyncOutcome> flush({bool Function()? shouldContinue}) async =>
+      const SyncOutcome(
+        status: SyncStatus.done,
+        changedFiveSAssessmentIds: {'ae1'},
+      );
 }
 
 class _ThrowingEngine extends SyncEngine {
@@ -249,6 +265,10 @@ void main() {
     );
     await queue.enqueueFiveSItem('ae1', 'i1', {'score': 9});
     await queue.markFailed(queue.operations.single.id, 'too high');
+    final before = await container.read(
+      fiveSAssessmentControllerProvider('ae1').future,
+    );
+    expect(before.assessment.items.first.remarks, 'Lokal');
 
     await container.read(syncControllerProvider.notifier).discard(
       queue.operations.single,
@@ -256,5 +276,43 @@ void main() {
 
     expect(queue.pendingCount, 0);
     expect((await fiveSCache.loadAssessment('ae1'))!.items.first.remarks, isNull);
+    final after = await container.read(
+      fiveSAssessmentControllerProvider('ae1').future,
+    );
+    expect(after.assessment.items.first.remarks, isNull);
+  });
+
+  test('sync invalidates the 5S assessment state and bumps the revision', () async {
+    final fiveSCache = FiveSCache(LocalStore(dir));
+    await fiveSCache.saveAssessment(fiveSAssessmentFixture());
+    final repository = FiveSRepository(FakeFiveSApi(), fiveSCache);
+    final engine = _ChangedFiveSEngine(
+      queue: queue,
+      executionApi: FakeAuditExecutionApi(),
+      cache: cache,
+    );
+    final container = containerWith(
+      engine,
+      fiveSRepository: repository,
+      fiveSCache: fiveSCache,
+    );
+    final before = await container.read(
+      fiveSAssessmentControllerProvider('ae1').future,
+    );
+    expect(before.assessment.items.first.remarks, isNull);
+    await fiveSCache.saveAssessment(
+      fiveSAssessmentFixture().withItem(
+        fiveSItemFixture(remarks: 'Server'),
+      ),
+    );
+    final revision = container.read(syncControllerProvider).revision;
+
+    await container.read(syncControllerProvider.notifier).syncNow();
+
+    final after = await container.read(
+      fiveSAssessmentControllerProvider('ae1').future,
+    );
+    expect(after.assessment.items.first.remarks, 'Server');
+    expect(container.read(syncControllerProvider).revision, revision + 1);
   });
 }

@@ -72,6 +72,12 @@ class FiveSAssessmentController extends AsyncNotifier<FiveSAssessmentState> {
     if (repository == null) {
       return;
     }
+    final queue = ref.read(outboxQueueProvider);
+    await queue?.ensureLoaded();
+    // Local edits win until the outbox is clean; a refresh must not hide them.
+    if (fiveSPendingCount(queue, assessmentId) > 0) {
+      return;
+    }
     try {
       final assessment = await repository.refreshAssessment(assessmentId);
       state = AsyncData(FiveSAssessmentState(assessment: assessment));
@@ -92,15 +98,29 @@ class FiveSAssessmentController extends AsyncNotifier<FiveSAssessmentState> {
     if (current == null || repository == null || queue == null) {
       return;
     }
-    await queue.enqueueFiveSItem(assessmentId, itemId, update.toJson());
-    final updated = await repository.updateLocalItem(
-      assessmentId,
-      itemId,
-      update,
+    // Update the visible state before persisting so guards see the typed value.
+    final item = current.assessment.items.firstWhere(
+      (candidate) => candidate.id == itemId,
     );
     state = AsyncData(
-      current.copyWith(assessment: updated, clearTransitionError: true),
+      current.copyWith(
+        assessment: current.assessment.withItem(update.applyTo(item)),
+        clearTransitionError: true,
+      ),
     );
+    try {
+      await queue.enqueueFiveSItem(assessmentId, itemId, update.toJson());
+      await repository.updateLocalItem(assessmentId, itemId, update);
+    } catch (_) {
+      state = AsyncData(
+        current.copyWith(
+          transitionError: const AppFailure(
+            message: 'Gagal menyimpan perubahan lokal.',
+          ),
+        ),
+      );
+      return;
+    }
     unawaited(ref.read(syncControllerProvider.notifier).syncNow());
   }
 

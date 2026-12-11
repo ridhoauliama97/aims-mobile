@@ -8,7 +8,6 @@ import '../../core/widgets/status_badge.dart';
 import '../../data/models/five_s_assessment.dart';
 import '../../data/outbox/outbox_operation.dart';
 import '../../data/outbox/outbox_queue.dart';
-import '../../data/outbox/sync_engine.dart';
 import '../sync/sync_banner.dart';
 import '../sync/sync_controller.dart';
 import 'five_s_assessment_controller.dart';
@@ -31,7 +30,22 @@ class _FiveSAssessmentScreenState
     extends ConsumerState<FiveSAssessmentScreen> {
   final Map<String, GlobalKey> _domainKeys = {};
   final Map<String, GlobalKey> _itemKeys = {};
+  final Set<String> _invalidItems = {};
   int _activeDomain = 0;
+
+  void _flushFocusedField() {
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
+  bool _rejectInvalidScores() {
+    if (_invalidItems.isEmpty) {
+      return false;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Ada skor yang tidak valid. Perbaiki dulu.')),
+    );
+    return true;
+  }
 
   @override
   void initState() {
@@ -47,6 +61,11 @@ class _FiveSAssessmentScreenState
   }
 
   Future<void> _assess() async {
+    _flushFocusedField();
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted || _rejectInvalidScores()) {
+      return;
+    }
     final controller = ref.read(
       fiveSAssessmentControllerProvider(widget.assessmentId).notifier,
     );
@@ -101,6 +120,11 @@ class _FiveSAssessmentScreenState
   }
 
   Future<void> _calculate() async {
+    _flushFocusedField();
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted || _rejectInvalidScores()) {
+      return;
+    }
     final controller = ref.read(
       fiveSAssessmentControllerProvider(widget.assessmentId).notifier,
     );
@@ -163,21 +187,11 @@ class _FiveSAssessmentScreenState
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<SyncState>(syncControllerProvider, (previous, next) {
-      if (previous?.lastStatus != SyncStatus.done &&
-          next.lastStatus == SyncStatus.done) {
-        ref
-            .read(
-              fiveSAssessmentControllerProvider(widget.assessmentId).notifier,
-            )
-            .refresh();
-      }
-    });
-
     final value = ref.watch(
       fiveSAssessmentControllerProvider(widget.assessmentId),
     );
     final sync = ref.watch(syncControllerProvider);
+    final online = ref.watch(connectivityOnlineProvider).value ?? true;
     final queue = ref.watch(outboxQueueProvider);
     final assessment = value.value?.assessment;
     final scheduleId = assessment?.fiveSScheduleId;
@@ -232,6 +246,9 @@ class _FiveSAssessmentScreenState
               const SyncBanner(),
               Expanded(
                 child: ListView(
+                  // Mount every criterion so the rail and guard-sheet jumps
+                  // always have a context to scroll to.
+                  scrollCacheExtent: const ScrollCacheExtent.pixels(20000),
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
                     Padding(
@@ -271,6 +288,17 @@ class _FiveSAssessmentScreenState
                         ),
                       ),
                     ),
+                    if (state.refreshError != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: Text(
+                          'Menampilkan data tersimpan. ${state.refreshError!.message}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AimsColors.pending,
+                          ),
+                        ),
+                      ),
                     if (assessment.scores.isNotEmpty ||
                         assessment.totalScore != null)
                       Padding(
@@ -335,6 +363,15 @@ class _FiveSAssessmentScreenState
                                         false,
                                     onChanged: (update) =>
                                         controller.saveItem(item.id, update),
+                                    onInvalidChanged: (invalid) {
+                                      setState(() {
+                                        if (invalid) {
+                                          _invalidItems.add(item.id);
+                                        } else {
+                                          _invalidItems.remove(item.id);
+                                        }
+                                      });
+                                    },
                                     onRetry: () {
                                       final operation = _itemOperation(
                                         queue,
@@ -365,6 +402,7 @@ class _FiveSAssessmentScreenState
                                       assessmentId: assessment.id,
                                       itemId: item.id,
                                       enabled: stage != FiveSStage.readOnly,
+                                      cachedCount: item.evidenceCount,
                                     ),
                                   ),
                                 ),
@@ -379,6 +417,8 @@ class _FiveSAssessmentScreenState
                 status: assessment.status,
                 pending: pending,
                 transitioning: state.transitioning,
+                online: online,
+                invalidScores: _invalidItems.isNotEmpty,
                 error: state.transitionError,
                 onAssess: _assess,
                 onCalculate: _calculate,
@@ -396,6 +436,8 @@ class _BottomBar extends StatelessWidget {
     required this.status,
     required this.pending,
     required this.transitioning,
+    required this.online,
+    required this.invalidScores,
     required this.error,
     required this.onAssess,
     required this.onCalculate,
@@ -404,6 +446,8 @@ class _BottomBar extends StatelessWidget {
   final String status;
   final int pending;
   final bool transitioning;
+  final bool online;
+  final bool invalidScores;
   final Object? error;
   final VoidCallback onAssess;
   final VoidCallback onCalculate;
@@ -412,6 +456,7 @@ class _BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final canAssess = status == 'in_progress';
     final canCalculate = status == 'assessment';
+    final blocked = pending > 0 || transitioning || !online;
 
     return SafeArea(
       top: false,
@@ -426,7 +471,7 @@ class _BottomBar extends StatelessWidget {
           children: [
             if (canAssess)
               FilledButton(
-                onPressed: pending > 0 || transitioning ? null : onAssess,
+                onPressed: blocked ? null : onAssess,
                 child: transitioning
                     ? const SizedBox(
                         width: 20,
@@ -437,9 +482,7 @@ class _BottomBar extends StatelessWidget {
               )
             else if (canCalculate)
               FilledButton(
-                onPressed: pending > 0 || transitioning
-                    ? null
-                    : onCalculate,
+                onPressed: blocked ? null : onCalculate,
                 child: transitioning
                     ? const SizedBox(
                         width: 20,
@@ -461,7 +504,19 @@ class _BottomBar extends StatelessWidget {
                   color: AimsColors.muted,
                 ),
               ),
-            if (pending > 0)
+            if (!online)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'Butuh koneksi untuk melanjutkan.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AimsColors.pending,
+                  ),
+                ),
+              )
+            else if (pending > 0)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
                 child: Text(
@@ -470,6 +525,18 @@ class _BottomBar extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     color: AimsColors.pending,
+                  ),
+                ),
+              ),
+            if (invalidScores)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'Ada skor yang tidak valid.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AimsColors.nonComply,
                   ),
                 ),
               ),
