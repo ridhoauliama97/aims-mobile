@@ -16,6 +16,7 @@ import 'package:aims_mobile/data/models/checklist_template.dart';
 import 'package:aims_mobile/data/models/finding.dart';
 import 'package:aims_mobile/data/models/page_result.dart';
 import 'package:aims_mobile/data/outbox/sync_engine.dart';
+import 'package:aims_mobile/features/session/session_controller.dart';
 import 'package:aims_mobile/features/sync/sync_controller.dart';
 import 'package:dio/dio.dart';
 
@@ -237,6 +238,11 @@ class FakeSyncController extends SyncController {
 
   @override
   Future<SyncOutcome?> syncNow() async => null;
+}
+
+class FakeSessionController extends SessionController {
+  @override
+  SessionState build() => SessionAuthenticated(profile: profileFixture);
 }
 
 class FakeEvidenceApi implements EvidenceApi {

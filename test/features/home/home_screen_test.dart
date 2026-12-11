@@ -1,0 +1,38 @@
+import 'package:aims_mobile/features/home/home_screen.dart';
+import 'package:aims_mobile/features/session/session_controller.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/fakes.dart';
+
+void main() {
+  testWidgets('shows four modules and opens 5S', (tester) async {
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const HomeScreen()),
+        GoRoute(path: '/audits', builder: (_, _) => const Text('audits')),
+        GoRoute(path: '/five-s', builder: (_, _) => const Text('five-s')),
+        GoRoute(path: '/profile', builder: (_, _) => const Text('profile')),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionControllerProvider.overrideWith(FakeSessionController.new),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Audit Internal'), findsOneWidget);
+    expect(find.text('5S'), findsOneWidget);
+    expect(find.text('Segera'), findsNWidgets(2));
+
+    await tester.tap(find.text('5S'));
+    await tester.pumpAndSettle();
+    expect(find.text('five-s'), findsOneWidget);
+  });
+}
