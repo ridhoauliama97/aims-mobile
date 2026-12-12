@@ -50,6 +50,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   shared_preferences: ^2.5.6
+  open_filex: ^5.0.0
 
 dev_dependencies:
   flutter_test:
