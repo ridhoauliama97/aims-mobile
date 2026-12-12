@@ -1,6 +1,6 @@
 # AIMS Mobile
 
-Android field app for **AIMS Internal Audit**. Auditors use it to see the audits they are assigned to, start an audit, answer checklist items, attach photo evidence, raise findings, and submit the audit. Answers and photos are kept locally when the company WiFi drops and are synced when it returns.
+Android field app for **AIMS Internal Audit**. Covers four modules: Audit Internal (checklist, findings, evidence, submit), 5S (patrol and assessment), P3 (field leader assessment), and CAPA (owner execution: root cause, plan, due date, evidence, submit). Answers, assessments, plan text, and photos are kept locally when the company WiFi drops and are synced when it returns.
 
 Backend: NestJS + Fastify + PostgreSQL in `Z:\aims\aims` (the API at `/api/v1`).
 
@@ -14,12 +14,12 @@ Backend: NestJS + Fastify + PostgreSQL in `Z:\aims\aims` (the API at `/api/v1`).
 
 ```bash
 flutter pub get
-flutter run --dart-define=API_BASE_URL=http://<LAN-IP>:4000
+flutter run --dart-define=API_BASE_URL=http://<LAN-IP>:<port>
 ```
 
-The Android emulator uses `http://10.0.2.2:4000` by default, so no define is needed there. For a physical phone on the company WiFi, pass the PC/server LAN IP.
+The Android emulator falls back to `http://10.0.2.2:4000`. For a physical tablet on the company WiFi, pass the server LAN IP (this deployment uses `192.168.11.2:3200`).
 
-Debug builds allow cleartext HTTP so the LAN API works. Release builds should point `API_BASE_URL` at an HTTPS endpoint.
+The release build has no fallback: `API_BASE_URL` must be provided through `config/release.json` (see Build).
 
 ## Backend prerequisites
 
@@ -34,15 +34,33 @@ flutter analyze
 flutter test
 ```
 
-Current suite: 87 tests covering the session interceptor, per-user storage, audit list cache, detail/start, checklist progress, outbox ordering/retry and session scoping, evidence idempotency, finding reconciliation, submit guard, logout isolation, and real HTTP failure mapping.
+Current suite: 245 unit and widget tests covering the four modules, per-user storage, list/detail caches, offline outbox ordering/retry, evidence idempotency, CAPA field recovery, submit/transition guards, and session isolation.
 
 ## Build
 
+Release builds read the API URL from `config/release.json` and require the release keystore:
+
 ```bash
-flutter build apk --release --dart-define=API_BASE_URL=https://<api-host>
+bash tool/build_release.sh
 ```
 
-The debug signing key is used for local release builds; configure a real signing key before distribution.
+The script runs `flutter build apk --release --dart-define-from-file=config/release.json` and writes a versioned APK to `build/app/outputs/flutter-apk/aims-mobile-<version>.apk`.
+
+Signing setup (one-time, local only — both files are gitignored):
+
+- `android/keystore/aims-release.jks` holds the release key.
+- `android/key.properties` holds its passwords and alias.
+- Back up both files outside the repo. Losing the keystore means installed apps can no longer be updated.
+
+Before each release, raise the build number in `pubspec.yaml` (for example `1.0.0+2` → `1.0.0+3`) so Android accepts the update. APKs signed with a different key cannot update an installed app; auditors must uninstall first (which clears local outbox data).
+
+## Distribution
+
+Auditors install the APK manually:
+
+1. Send the versioned APK file (or a LAN share link) with the version name.
+2. Allow "Install from unknown sources" for the file manager/browser and dismiss the Play Protect warning.
+3. Install over the previous version; keep the previous APK until the new one is confirmed working.
 
 ## Storage layout
 
@@ -60,10 +78,12 @@ Cache and outbox are per user. Logging out keeps them; the login screen never mi
 
 ## v1 limits
 
-- Audit Internal only. 5S, P3, and CAPA come next.
+- Audit Internal, 5S, P3, and CAPA owner execution only. CAPA create, assign, verify, close, reject, cancel, and effectiveness review stay in the web app.
 - Findings can only be raised from a `non_comply` answer that is already confirmed by the server (no offline creation before the answer syncs).
-- `start` and `submit` transitions are online-only. Submit is blocked while the outbox has pending work.
-- Verification and audit closure stay in the web app.
+- Audit `start`/`submit`, CAPA transitions, root-cause CRUD, and due-date changes are online-only. Submit is blocked while the CAPA outbox has pending work.
+- The CAPA list shows every CAPA in the user's scope; the list API has no assignee filter.
+- Verification/closure stay in the web app.
+- Release builds target the internal LAN over HTTP; there is no HTTPS endpoint yet, so credentials travel unencrypted on the office WiFi.
 - No push notifications; the app polls by refreshing.
 - Light theme only, portrait only, Bahasa Indonesia.
 
@@ -73,10 +93,10 @@ Cache and outbox are per user. Logging out keeps them; the login screen never mi
 lib/app/            bootstrap, router, theme, DI providers
 lib/core/           config, HTTP/session, storage, connectivity, shared widgets
 lib/data/           API clients, models, cache, outbox, repositories
-lib/features/       auth, session, audits, sync, profile, splash
+lib/features/       auth, session, audits, five_s, p3, capa, sync, profile, splash
 test/               unit and widget tests
-docs/               design spec, implementation plan, manual E2E
+docs/               design specs, implementation plans, manual E2E
+tool/               release build script
 ```
 
-Design: `docs/superpowers/specs/2026-12-10-aims-mobile-audit-design.md`.
-Plan: `docs/superpowers/plans/2026-12-10-aims-mobile-audit-v1.md`.
+Design specs and plans: `docs/superpowers/specs/` and `docs/superpowers/plans/`.

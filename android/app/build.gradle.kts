@@ -14,7 +14,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.example.aims_mobile"
+    namespace = "com.aims.mobile"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -54,9 +54,18 @@ android {
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
-                signingConfigs.getByName("debug")
+                null
             }
         }
+    }
+}
+
+gradle.taskGraph.whenReady {
+    val releaseBuild = allTasks.any { it.name.contains("Release") }
+    if (releaseBuild && !keystorePropertiesFile.exists()) {
+        throw GradleException(
+            "android/key.properties is missing. A release build requires the AIMS release keystore.",
+        )
     }
 }
 
