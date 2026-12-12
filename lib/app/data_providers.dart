@@ -70,9 +70,10 @@ final reportCenterRepositoryProvider = Provider<ReportCenterRepository>(
   (ref) => ReportCenterRepository(ref.watch(reportCenterApiProvider)),
 );
 
-final lookupRepositoryProvider = Provider<LookupRepository>(
-  (ref) => LookupRepository(ref.watch(lookupApiProvider)),
-);
+final lookupRepositoryProvider = Provider<LookupRepository>((ref) {
+  ref.watch(currentUserIdProvider);
+  return LookupRepository(ref.watch(lookupApiProvider));
+});
 
 final organizationUnitsProvider = FutureProvider<Map<String, String>>(
   (ref) => ref.watch(lookupRepositoryProvider).organizationUnits(),

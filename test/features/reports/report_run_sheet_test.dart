@@ -1,4 +1,5 @@
 import 'package:aims_mobile/app/data_providers.dart';
+import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/data/models/report_center.dart';
 import 'package:aims_mobile/features/reports/report_run_controller.dart';
 import 'package:aims_mobile/features/reports/widgets/report_run_sheet.dart';
@@ -9,8 +10,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/fixtures.dart';
 
 class _FakeReportRunController extends ReportRunController {
-  _FakeReportRunController(super.type);
+  _FakeReportRunController(
+    super.type, {
+    this.resultState = const ReportRunState(filePath: '/tmp/report.pdf'),
+  });
 
+  final ReportRunState resultState;
   int runCalls = 0;
   String? lastEndpointId;
   Map<String, dynamic>? lastParams;
@@ -27,7 +32,7 @@ class _FakeReportRunController extends ReportRunController {
     runCalls += 1;
     lastEndpointId = endpointId;
     lastParams = params;
-    state = const ReportRunState(filePath: '/tmp/report.pdf');
+    state = resultState;
   }
 }
 
@@ -35,16 +40,32 @@ Future<_FakeReportRunController> _pumpLauncher(
   WidgetTester tester, {
   required ReportCatalogItem report,
   Map<String, String> units = const {},
+  Future<Map<String, String>> Function()? unitsLoader,
+  Future<Map<String, String>> Function()? programsLoader,
+  ReportRunState resultState = const ReportRunState(
+    filePath: '/tmp/report.pdf',
+  ),
 }) async {
-  final controller = _FakeReportRunController(report.type);
+  final controller = _FakeReportRunController(
+    report.type,
+    resultState: resultState,
+  );
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         reportRunControllerProvider.overrideWith2((_) => controller),
-        organizationUnitsProvider.overrideWith((ref) async => units),
-        auditProgramsProvider.overrideWith(
-          (ref) async => const <String, String>{},
-        ),
+        organizationUnitsProvider.overrideWith((ref) async {
+          if (unitsLoader != null) {
+            return unitsLoader();
+          }
+          return units;
+        }),
+        auditProgramsProvider.overrideWith((ref) async {
+          if (programsLoader != null) {
+            return programsLoader();
+          }
+          return const <String, String>{};
+        }),
       ],
       child: MaterialApp(
         home: Scaffold(
@@ -136,5 +157,69 @@ void main() {
 
     expect(controller.runCalls, 1);
     expect(controller.lastParams, {'organization_unit_id': 'u1'});
+  });
+
+  testWidgets('a failed job message stays visible and Run is available', (
+    tester,
+  ) async {
+    final report = reportCatalogItemFixture(
+      endpointId: 'e1',
+      type: 'mst-11',
+      title: 'CAPA Workflow & SLA',
+      params: const [
+        ReportParam(
+          name: 'status',
+          label: null,
+          kind: null,
+          required: true,
+          options: [],
+        ),
+      ],
+    );
+
+    final controller = await _pumpLauncher(
+      tester,
+      report: report,
+      resultState: const ReportRunState(error: 'Laporan gagal dibuat.'),
+    );
+
+    await tester.tap(find.text('Jalankan'));
+    await tester.pump();
+
+    expect(find.text('Laporan gagal dibuat.'), findsOneWidget);
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Jalankan'),
+    );
+    expect(button.onPressed, isNotNull);
+    expect(controller.runCalls, 1);
+  });
+
+  testWidgets('a forbidden program lookup shows the permission message', (
+    tester,
+  ) async {
+    final report = reportCatalogItemFixture(
+      endpointId: 'e1',
+      type: 'annual-plan',
+      title: 'Annual Audit Plan',
+      params: const [
+        ReportParam(
+          name: 'audit_program_id',
+          label: null,
+          kind: null,
+          required: true,
+          options: [],
+        ),
+      ],
+    );
+
+    await _pumpLauncher(
+      tester,
+      report: report,
+      programsLoader: () async =>
+          throw const AppFailure(message: 'Forbidden', statusCode: 403),
+    );
+
+    expect(find.text('Tidak berhak melihat program audit.'), findsOneWidget);
+    expect(find.text('Coba lagi'), findsOneWidget);
   });
 }

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/data_providers.dart';
 import '../../../app/theme.dart';
 import '../../../core/format/date_format.dart';
+import '../../../core/http/app_failure.dart';
 import '../../../data/models/report_center.dart';
 import '../report_fields.dart';
 import '../report_run_controller.dart';
@@ -55,13 +56,15 @@ class _ReportRunSheetState extends ConsumerState<_ReportRunSheet> {
   }
 
   Future<String?> _pickLookup(
-    String title,
-    Future<Map<String, String>> future,
-  ) {
+    String title, {
+    required Future<Map<String, String>> Function() load,
+    required VoidCallback onRetry,
+  }) {
     return showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      builder: (context) => _LookupPicker(title: title, future: future),
+      builder: (context) =>
+          _LookupPicker(title: title, load: load, onRetry: onRetry),
     );
   }
 
@@ -105,9 +108,16 @@ class _ReportRunSheetState extends ConsumerState<_ReportRunSheet> {
                 const SizedBox(height: 8),
                 const Text('PDF berhasil dibuat.'),
                 TextButton(
-                  onPressed: () => ref
-                      .read(reportRunConfigProvider)
-                      .openFile(run.filePath!),
+                  onPressed: () async {
+                    final opened = await ref
+                        .read(reportRunConfigProvider)
+                        .openFile(run.filePath!);
+                    if (!opened && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('PDF tersimpan di ${run.filePath}')),
+                      );
+                    }
+                  },
                   child: const Text('Buka PDF'),
                 ),
               ],
@@ -133,7 +143,8 @@ class _ReportRunSheetState extends ConsumerState<_ReportRunSheet> {
           onTap: () async {
             final id = await _pickLookup(
               'Unit organisasi',
-              ref.read(organizationUnitsProvider.future),
+              load: () => ref.read(organizationUnitsProvider.future),
+              onRetry: () => ref.invalidate(organizationUnitsProvider),
             );
             if (id != null) {
               setState(() => _values[field.name] = id);
@@ -147,7 +158,24 @@ class _ReportRunSheetState extends ConsumerState<_ReportRunSheet> {
       case ReportFieldKind.auditProgram:
         final programs = ref.watch(auditProgramsProvider);
         if (programs.hasError) {
-          return const Text('Tidak berhak melihat program audit.');
+          final error = programs.error;
+          final message =
+              error is AppFailure &&
+                  (error.statusCode == 401 || error.statusCode == 403)
+              ? 'Tidak berhak melihat program audit.'
+              : error is AppFailure
+              ? error.message
+              : 'Tidak dapat memuat program audit.';
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(message),
+              TextButton(
+                onPressed: () => ref.invalidate(auditProgramsProvider),
+                child: const Text('Coba lagi'),
+              ),
+            ],
+          );
         }
         final selected = _values[field.name];
         final name = programs.value?[selected];
@@ -155,7 +183,8 @@ class _ReportRunSheetState extends ConsumerState<_ReportRunSheet> {
           onTap: () async {
             final id = await _pickLookup(
               'Program audit',
-              ref.read(auditProgramsProvider.future),
+              load: () => ref.read(auditProgramsProvider.future),
+              onRetry: () => ref.invalidate(auditProgramsProvider),
             );
             if (id != null) {
               setState(() => _values[field.name] = id);
@@ -214,10 +243,15 @@ class _ReportRunSheetState extends ConsumerState<_ReportRunSheet> {
 }
 
 class _LookupPicker extends StatefulWidget {
-  const _LookupPicker({required this.title, required this.future});
+  const _LookupPicker({
+    required this.title,
+    required this.load,
+    required this.onRetry,
+  });
 
   final String title;
-  final Future<Map<String, String>> future;
+  final Future<Map<String, String>> Function() load;
+  final VoidCallback onRetry;
 
   @override
   State<_LookupPicker> createState() => _LookupPickerState();
@@ -225,6 +259,12 @@ class _LookupPicker extends StatefulWidget {
 
 class _LookupPickerState extends State<_LookupPicker> {
   String _query = '';
+  late Future<Map<String, String>> _future = widget.load();
+
+  void _retry() {
+    widget.onRetry();
+    setState(() => _future = widget.load());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -252,14 +292,32 @@ class _LookupPickerState extends State<_LookupPicker> {
             ),
             Expanded(
               child: FutureBuilder<Map<String, String>>(
-                future: widget.future,
+                future: _future,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState != ConnectionState.done) {
                     return const Center(child: CircularProgressIndicator());
                   }
                   if (snapshot.hasError) {
-                    return const Center(
-                      child: Text('Tidak dapat memuat data.'),
+                    final error = snapshot.error;
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              error is AppFailure
+                                  ? error.message
+                                  : 'Tidak dapat memuat data.',
+                              textAlign: TextAlign.center,
+                            ),
+                            TextButton(
+                              onPressed: _retry,
+                              child: const Text('Coba lagi'),
+                            ),
+                          ],
+                        ),
+                      ),
                     );
                   }
                   final entries = (snapshot.data ?? const <String, String>{})

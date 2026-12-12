@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_filex/open_filex.dart';
@@ -28,24 +29,27 @@ class ReportRunConfig {
   ReportRunConfig({
     this.pollInterval = const Duration(seconds: 2),
     this.timeout = const Duration(seconds: 120),
-    Future<void> Function(String path)? openFile,
+    Future<bool> Function(String path)? openFile,
     Future<Directory> Function()? temporaryDirectory,
   }) : openFile = openFile ?? _openFile,
        temporaryDirectory = temporaryDirectory ?? getTemporaryDirectory;
 
   final Duration pollInterval;
   final Duration timeout;
-  final Future<void> Function(String path) openFile;
+  final Future<bool> Function(String path) openFile;
   final Future<Directory> Function() temporaryDirectory;
 }
 
-Future<void> _openFile(String path) async {
-  await OpenFilex.open(path);
+Future<bool> _openFile(String path) async {
+  final result = await OpenFilex.open(path);
+  return result.type == ResultType.done;
 }
 
 final reportRunConfigProvider = Provider<ReportRunConfig>(
   (ref) => ReportRunConfig(),
 );
+
+bool shouldResetReportRun(ReportRunState state) => !state.running;
 
 class ReportRunController extends Notifier<ReportRunState> {
   ReportRunController(this.type);
@@ -65,6 +69,9 @@ class ReportRunController extends Notifier<ReportRunState> {
     state = const ReportRunState(running: true);
     try {
       var job = await repository.run(endpointId, reportType, params);
+      if (!ref.mounted) {
+        return;
+      }
       final maxAttempts =
           config.timeout.inMilliseconds ~/ config.pollInterval.inMilliseconds;
       var attempts = 0;
@@ -76,7 +83,13 @@ class ReportRunController extends Notifier<ReportRunState> {
           throw const AppFailure(message: 'Laporan terlalu lama dibuat.');
         }
         await Future<void>.delayed(config.pollInterval);
+        if (!ref.mounted) {
+          return;
+        }
         job = await repository.job(endpointId, job.id);
+        if (!ref.mounted) {
+          return;
+        }
         attempts += 1;
         state = ReportRunState(
           running: true,
@@ -86,27 +99,59 @@ class ReportRunController extends Notifier<ReportRunState> {
       }
 
       final bytes = await repository.download(endpointId, job.id);
+      if (!ref.mounted) {
+        return;
+      }
+      if (!_isValidPdf(bytes, job.sizeBytes)) {
+        throw const AppFailure(message: 'File laporan tidak valid.');
+      }
       final temporary = await config.temporaryDirectory();
+      if (!ref.mounted) {
+        return;
+      }
       final directory = Directory('${temporary.path}/reports');
       await directory.create(recursive: true);
       final path =
           '${directory.path}/${job.fileName ?? '$reportType-${job.id}.pdf'}';
       await File(path).writeAsBytes(bytes, flush: true);
-      state = ReportRunState(filePath: path, job: job);
-      try {
-        await config.openFile(path);
-      } catch (_) {
-        state = ReportRunState(
-          filePath: path,
-          error: 'PDF tersimpan di $path',
-          job: job,
-        );
+      if (!ref.mounted) {
+        return;
       }
+      state = ReportRunState(filePath: path, job: job);
+      final opened = await config.openFile(path);
+      if (!ref.mounted) {
+        return;
+      }
+      state = opened
+          ? ReportRunState(filePath: path, job: job)
+          : ReportRunState(
+              filePath: path,
+              error: 'PDF tersimpan di $path',
+              job: job,
+            );
     } on AppFailure catch (failure) {
-      state = ReportRunState(error: failure.message);
+      if (ref.mounted) {
+        state = ReportRunState(error: failure.message);
+      }
     } catch (_) {
-      state = const ReportRunState(error: 'Laporan gagal dibuat.');
+      if (ref.mounted) {
+        state = const ReportRunState(error: 'Laporan gagal dibuat.');
+      }
     }
+  }
+
+  bool _isValidPdf(Uint8List bytes, int? expectedSize) {
+    if (bytes.isEmpty || bytes.length < 5) {
+      return false;
+    }
+    if (bytes[0] != 0x25 ||
+        bytes[1] != 0x50 ||
+        bytes[2] != 0x44 ||
+        bytes[3] != 0x46 ||
+        bytes[4] != 0x2D) {
+      return false;
+    }
+    return expectedSize == null || bytes.length == expectedSize;
   }
 }
 

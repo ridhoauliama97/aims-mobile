@@ -810,11 +810,14 @@ class FakeLookupApi implements LookupApi {
   Map<String, String> organizationUnitsResult = {};
   Map<String, String> usersResult = {};
   Map<String, String> auditProgramsResult = {};
+  int organizationUnitCalls = 0;
   int auditProgramCalls = 0;
 
   @override
-  Future<Map<String, String>> organizationUnits() async =>
-      organizationUnitsResult;
+  Future<Map<String, String>> organizationUnits() async {
+    organizationUnitCalls += 1;
+    return organizationUnitsResult;
+  }
 
   @override
   Future<Map<String, String>> users() async => usersResult;

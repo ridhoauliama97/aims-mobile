@@ -129,7 +129,11 @@ class _ReportList extends ConsumerWidget {
               subtitle: Text(item.type),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
-                ref.invalidate(reportRunControllerProvider(item.type));
+                if (shouldResetReportRun(
+                  ref.read(reportRunControllerProvider(item.type)),
+                )) {
+                  ref.invalidate(reportRunControllerProvider(item.type));
+                }
                 showReportRunSheet(
                   context,
                   endpointId: item.endpointId,

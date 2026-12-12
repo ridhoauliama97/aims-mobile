@@ -485,13 +485,14 @@ ReportJob reportJobFixture({
   String status = 'completed',
   int progress = 100,
   String? fileName = 'report.pdf',
+  int sizeBytes = 2600,
 }) => ReportJob(
   id: 'j1',
   type: 'audit-closure',
   status: status,
   progress: progress,
   fileName: status == 'completed' ? fileName : null,
-  sizeBytes: status == 'completed' ? 2600 : null,
+  sizeBytes: status == 'completed' ? sizeBytes : null,
 );
 
 CapaDetail capaDetailFixture({

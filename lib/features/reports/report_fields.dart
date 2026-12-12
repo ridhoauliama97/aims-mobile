@@ -15,11 +15,11 @@ class ReportField {
 }
 
 const reportStatusOptions = [
-  'completed',
-  'closed',
-  'submitted',
-  'in_progress',
   'draft',
+  'open',
+  'active',
+  'in_progress',
+  'completed',
   'approved',
   'cancelled',
   'inactive',

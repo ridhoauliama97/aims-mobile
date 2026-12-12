@@ -100,6 +100,19 @@ void main() {
     );
   });
 
+  test('status options cover the web general set', () {
+    expect(reportStatusOptions, [
+      'draft',
+      'open',
+      'active',
+      'in_progress',
+      'completed',
+      'approved',
+      'cancelled',
+      'inactive',
+    ]);
+  });
+
   test('payload sends the selected values verbatim', () {
     expect(
       reportPayload(const {

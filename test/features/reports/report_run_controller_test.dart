@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:aims_mobile/app/data_providers.dart';
 import 'package:aims_mobile/data/repositories/report_center_repository.dart';
@@ -9,11 +11,15 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/fakes.dart';
 import '../../support/fixtures.dart';
 
+final pdfBytes = Uint8List.fromList(
+  utf8.encode('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n'),
+);
+
 ProviderContainer containerFor(
   FakeReportCenterApi api, {
   required Directory dir,
   required List<String> opened,
-  Future<void> Function(String path)? openFile,
+  Future<bool> Function(String path)? openFile,
   Duration pollInterval = const Duration(milliseconds: 1),
   Duration timeout = const Duration(milliseconds: 100),
 }) {
@@ -26,7 +32,12 @@ ProviderContainer containerFor(
         ReportRunConfig(
           pollInterval: pollInterval,
           timeout: timeout,
-          openFile: openFile ?? (path) async => opened.add(path),
+          openFile:
+              openFile ??
+              (path) async {
+                opened.add(path);
+                return true;
+              },
           temporaryDirectory: () async => dir,
         ),
       ),
@@ -37,15 +48,20 @@ ProviderContainer containerFor(
 }
 
 void main() {
-  test('runs, polls, downloads, and opens the PDF', () async {
+  test('runs, polls, downloads, and opens a valid PDF', () async {
     final dir = await Directory.systemTemp.createTemp('aims-report-run');
     addTearDown(() => dir.delete(recursive: true));
     final opened = <String>[];
     final api = FakeReportCenterApi()
       ..runResult = reportJobFixture(status: 'pending')
+      ..downloadResult = pdfBytes
       ..jobResults = [
         reportJobFixture(status: 'processing', progress: 50),
-        reportJobFixture(status: 'completed', fileName: 'out.pdf'),
+        reportJobFixture(
+          status: 'completed',
+          fileName: 'out.pdf',
+          sizeBytes: pdfBytes.length,
+        ),
       ];
     final container = containerFor(api, dir: dir, opened: opened);
 
@@ -107,17 +123,24 @@ void main() {
     expect(opened, isEmpty);
   });
 
-  test('an open failure keeps the saved path', () async {
+  test('a non-done open result keeps the saved path', () async {
     final dir = await Directory.systemTemp.createTemp('aims-report-run-open');
     addTearDown(() => dir.delete(recursive: true));
     final api = FakeReportCenterApi()
       ..runResult = reportJobFixture(status: 'pending')
-      ..jobResults = [reportJobFixture(status: 'completed')];
+      ..downloadResult = pdfBytes
+      ..jobResults = [
+        reportJobFixture(
+          status: 'completed',
+          fileName: 'out.pdf',
+          sizeBytes: pdfBytes.length,
+        ),
+      ];
     final container = containerFor(
       api,
       dir: dir,
       opened: const [],
-      openFile: (path) async => throw Exception('no viewer'),
+      openFile: (path) async => false,
     );
 
     await container
@@ -128,5 +151,57 @@ void main() {
     expect(state.filePath, isNotNull);
     expect(state.error, contains(state.filePath!));
     expect(File(state.filePath!).existsSync(), isTrue);
+  });
+
+  test('an empty download is rejected', () async {
+    final dir = await Directory.systemTemp.createTemp('aims-report-run-empty');
+    addTearDown(() => dir.delete(recursive: true));
+    final opened = <String>[];
+    final api = FakeReportCenterApi()
+      ..runResult = reportJobFixture(status: 'pending')
+      ..downloadResult = Uint8List(0)
+      ..jobResults = [reportJobFixture(status: 'completed')];
+    final container = containerFor(api, dir: dir, opened: opened);
+
+    await container
+        .read(reportRunControllerProvider('x').notifier)
+        .run('e1', 'x', {});
+
+    final state = container.read(reportRunControllerProvider('x'));
+    expect(state.error, 'File laporan tidak valid.');
+    expect(opened, isEmpty);
+  });
+
+  test('a non-PDF download is rejected', () async {
+    final dir = await Directory.systemTemp.createTemp('aims-report-run-bytes');
+    addTearDown(() => dir.delete(recursive: true));
+    final opened = <String>[];
+    final api = FakeReportCenterApi()
+      ..runResult = reportJobFixture(status: 'pending')
+      ..downloadResult = Uint8List.fromList([1, 2, 3])
+      ..jobResults = [reportJobFixture(status: 'completed')];
+    final container = containerFor(api, dir: dir, opened: opened);
+
+    await container
+        .read(reportRunControllerProvider('x').notifier)
+        .run('e1', 'x', {});
+
+    final state = container.read(reportRunControllerProvider('x'));
+    expect(state.error, 'File laporan tidak valid.');
+    expect(opened, isEmpty);
+  });
+
+  test('only an idle or finished run is reset on reopen', () {
+    expect(shouldResetReportRun(const ReportRunState()), isTrue);
+    expect(
+      shouldResetReportRun(
+        const ReportRunState(filePath: '/tmp/out.pdf'),
+      ),
+      isTrue,
+    );
+    expect(
+      shouldResetReportRun(const ReportRunState(running: true)),
+      isFalse,
+    );
   });
 }
