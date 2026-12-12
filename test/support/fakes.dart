@@ -8,6 +8,7 @@ import 'package:aims_mobile/data/api/audit_api.dart';
 import 'package:aims_mobile/data/api/five_s_api.dart';
 import 'package:aims_mobile/data/api/capa_api.dart';
 import 'package:aims_mobile/data/api/p3_api.dart';
+import 'package:aims_mobile/data/api/report_center_api.dart';
 import 'package:aims_mobile/data/models/attachment.dart';
 import 'package:aims_mobile/data/models/five_s_assessment.dart';
 import 'package:aims_mobile/data/models/five_s_item.dart';
@@ -17,6 +18,7 @@ import 'package:aims_mobile/data/models/capa_summary.dart';
 import 'package:aims_mobile/data/models/p3_assessment.dart';
 import 'package:aims_mobile/data/models/p3_item.dart';
 import 'package:aims_mobile/data/models/p3_schedule.dart';
+import 'package:aims_mobile/data/models/report_center.dart';
 import 'package:aims_mobile/data/models/audit_execution.dart';
 import 'package:aims_mobile/data/models/audit_plan.dart';
 import 'package:aims_mobile/data/models/checklist_template.dart';
@@ -740,5 +742,65 @@ class FakeCapaEvidenceApi implements CapaEvidenceApi {
   Future<Uint8List> download(String attachmentId) async {
     downloadCalls += 1;
     return Uint8List(0);
+  }
+}
+
+class FakeReportCenterApi implements ReportCenterApi {
+  List<ReportEndpoint> endpointsResult = [];
+  Object? endpointsError;
+  Map<String, List<ReportCatalogItem>> catalogs = {};
+  Object? catalogError;
+  ReportJob? runResult;
+  Object? runError;
+  List<ReportJob> jobResults = [];
+  Object? jobError;
+  Uint8List downloadResult = Uint8List.fromList([1, 2, 3]);
+  Object? downloadError;
+  int runCalls = 0;
+  int jobCalls = 0;
+  int downloadCalls = 0;
+  String? lastType;
+  Map<String, dynamic>? lastParams;
+
+  @override
+  Future<List<ReportEndpoint>> endpoints() async {
+    if (endpointsError != null) throw endpointsError!;
+    return endpointsResult;
+  }
+
+  @override
+  Future<List<ReportCatalogItem>> catalog(String endpointId) async {
+    if (catalogError != null) throw catalogError!;
+    return catalogs[endpointId] ?? const [];
+  }
+
+  @override
+  Future<ReportJob> run(
+    String endpointId,
+    String type,
+    Map<String, dynamic> params,
+  ) async {
+    runCalls += 1;
+    lastType = type;
+    lastParams = params;
+    if (runError != null) throw runError!;
+    return runResult ?? ReportJob(id: 'j1', type: type, status: 'pending');
+  }
+
+  @override
+  Future<ReportJob> job(String endpointId, String jobId) async {
+    jobCalls += 1;
+    if (jobError != null) throw jobError!;
+    if (jobResults.isEmpty) {
+      return ReportJob(id: jobId, type: '', status: 'completed');
+    }
+    return jobResults.removeAt(0);
+  }
+
+  @override
+  Future<Uint8List> download(String endpointId, String jobId) async {
+    downloadCalls += 1;
+    if (downloadError != null) throw downloadError!;
+    return downloadResult;
   }
 }
