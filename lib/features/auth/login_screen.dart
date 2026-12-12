@@ -8,6 +8,7 @@ import '../../app/theme.dart';
 import '../../data/models/branding.dart';
 import '../session/session_controller.dart';
 import 'login_controller.dart';
+import 'login_preferences.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -21,6 +22,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _nik = TextEditingController();
   final _password = TextEditingController();
   bool _obscure = true;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() async {
+      final lastNik = await ref.read(loginPreferencesProvider).lastNik();
+      if (!mounted || lastNik == null || lastNik.isEmpty || _nik.text.isNotEmpty) {
+        return;
+      }
+      _nik.text = lastNik;
+    });
+  }
 
   @override
   void dispose() {

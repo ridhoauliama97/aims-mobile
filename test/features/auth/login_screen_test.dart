@@ -4,12 +4,14 @@ import 'package:aims_mobile/features/session/session_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/fakes.dart';
 import '../../support/fixtures.dart';
 
 void main() {
-  testWidgets('validates empty fields and logs in with a valid form', (tester) async {
+  testWidgets('validates empty fields, logs in, and remembers the NIK', (tester) async {
+    SharedPreferences.setMockInitialValues({});
     final store = InMemorySessionStore();
     final auth = FakeAuthApi()..profile = profileFixture;
 
@@ -38,5 +40,28 @@ void main() {
 
     final container = ProviderScope.containerOf(tester.element(find.byType(LoginScreen)));
     expect(container.read(sessionControllerProvider), isA<SessionAuthenticated>());
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('login.last_nik'), '1234');
+  });
+
+  testWidgets('prefills the last NIK', (tester) async {
+    SharedPreferences.setMockInitialValues({'login.last_nik': '1234'});
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionStoreProvider.overrideWithValue(InMemorySessionStore()),
+          authApiProvider.overrideWithValue(FakeAuthApi()..profile = profileFixture),
+          brandingProvider.overrideWith((ref) async => brandingFixture),
+          brandingLogoProvider.overrideWith((ref) async => null),
+        ],
+        child: const MaterialApp(home: LoginScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final field = tester.widget<TextFormField>(
+      find.byKey(const Key('login-nik')),
+    );
+    expect(field.controller!.text, '1234');
   });
 }

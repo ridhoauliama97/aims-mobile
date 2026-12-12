@@ -36,6 +36,12 @@ flutter test
 
 Current suite: 245 unit and widget tests covering the four modules, per-user storage, list/detail caches, offline outbox ordering/retry, evidence idempotency, CAPA field recovery, submit/transition guards, and session isolation.
 
+On a connected device or emulator, run the boot smoke test with:
+
+```bash
+flutter test integration_test -d <device-id>
+```
+
 ## Build
 
 Release builds read the API URL from `config/release.json` and require the release keystore:
@@ -95,6 +101,7 @@ lib/core/           config, HTTP/session, storage, connectivity, shared widgets
 lib/data/           API clients, models, cache, outbox, repositories
 lib/features/       auth, session, audits, five_s, p3, capa, sync, profile, splash
 test/               unit and widget tests
+integration_test/   device smoke tests
 docs/               design specs, implementation plans, manual E2E
 tool/               release build script
 ```
