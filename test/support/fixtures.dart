@@ -9,6 +9,7 @@ import 'package:aims_mobile/data/models/five_s_schedule.dart';
 import 'package:aims_mobile/data/models/p3_assessment.dart';
 import 'package:aims_mobile/data/models/p3_item.dart';
 import 'package:aims_mobile/data/models/p3_schedule.dart';
+import 'package:aims_mobile/data/models/report_center.dart';
 import 'package:aims_mobile/data/models/workflow_action.dart';
 import 'package:aims_mobile/data/models/branding.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
@@ -456,6 +457,41 @@ CapaRootCause capaRootCauseFixture({bool isPrimary = true}) => CapaRootCause(
   causeDescription: 'Tidak ada PIC pencatatan',
   isPrimary: isPrimary,
   sequenceNo: null,
+);
+
+ReportEndpoint reportEndpointFixture({String id = 'e1'}) => ReportEndpoint(
+  id: id,
+  name: 'aims',
+  systemCode: 'aims',
+  mode: 'async_job',
+  baseUrl: 'http://192.168.10.100:5007/reports',
+);
+
+ReportCatalogItem reportCatalogItemFixture({
+  String endpointId = 'e1',
+  String type = 'audit-closure',
+  String title = 'Audit Closure',
+  String category = 'Internal Audit',
+  List<ReportParam> params = const [],
+}) => ReportCatalogItem(
+  endpointId: endpointId,
+  type: type,
+  title: title,
+  category: category,
+  params: params,
+);
+
+ReportJob reportJobFixture({
+  String status = 'completed',
+  int progress = 100,
+  String? fileName = 'report.pdf',
+}) => ReportJob(
+  id: 'j1',
+  type: 'audit-closure',
+  status: status,
+  progress: progress,
+  fileName: status == 'completed' ? fileName : null,
+  sizeBytes: status == 'completed' ? 2600 : null,
 );
 
 CapaDetail capaDetailFixture({
