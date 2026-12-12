@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:aims_mobile/core/session/session_store.dart';
 import 'package:aims_mobile/data/api/auth_api.dart';
+import 'package:aims_mobile/data/api/lookup_api.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
 import 'package:aims_mobile/data/api/audit_api.dart';
 import 'package:aims_mobile/data/api/five_s_api.dart';
@@ -802,5 +803,25 @@ class FakeReportCenterApi implements ReportCenterApi {
     downloadCalls += 1;
     if (downloadError != null) throw downloadError!;
     return downloadResult;
+  }
+}
+
+class FakeLookupApi implements LookupApi {
+  Map<String, String> organizationUnitsResult = {};
+  Map<String, String> usersResult = {};
+  Map<String, String> auditProgramsResult = {};
+  int auditProgramCalls = 0;
+
+  @override
+  Future<Map<String, String>> organizationUnits() async =>
+      organizationUnitsResult;
+
+  @override
+  Future<Map<String, String>> users() async => usersResult;
+
+  @override
+  Future<Map<String, String>> auditPrograms() async {
+    auditProgramCalls += 1;
+    return auditProgramsResult;
   }
 }

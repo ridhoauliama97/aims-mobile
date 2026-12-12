@@ -7,6 +7,7 @@ class LookupRepository {
   final LookupApi _api;
   Map<String, String>? _organizationUnits;
   Map<String, String>? _users;
+  Map<String, String>? _auditPrograms;
 
   Future<Map<String, String>> organizationUnits() async {
     final cached = _organizationUnits;
@@ -25,6 +26,16 @@ class LookupRepository {
     }
     final loaded = await mapDioFailure(() => _api.users());
     _users = loaded;
+    return loaded;
+  }
+
+  Future<Map<String, String>> auditPrograms() async {
+    final cached = _auditPrograms;
+    if (cached != null) {
+      return cached;
+    }
+    final loaded = await mapDioFailure(() => _api.auditPrograms());
+    _auditPrograms = loaded;
     return loaded;
   }
 }

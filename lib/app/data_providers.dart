@@ -82,6 +82,10 @@ final usersProvider = FutureProvider<Map<String, String>>(
   (ref) => ref.watch(lookupRepositoryProvider).users(),
 );
 
+final auditProgramsProvider = FutureProvider<Map<String, String>>(
+  (ref) => ref.watch(lookupRepositoryProvider).auditPrograms(),
+);
+
 final checklistTemplatesProvider = FutureProvider<List<ChecklistTemplate>>((ref) async {
   final repository = ref.watch(auditPlanRepositoryProvider);
   if (repository == null) {
