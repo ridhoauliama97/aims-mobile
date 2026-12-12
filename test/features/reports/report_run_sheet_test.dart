@@ -194,6 +194,46 @@ void main() {
     expect(controller.runCalls, 1);
   });
 
+  testWidgets('a failed unit lookup can be retried', (tester) async {
+    final report = reportCatalogItemFixture(
+      endpointId: 'e1',
+      type: 'audit-closure',
+      title: 'Audit Closure',
+      params: const [
+        ReportParam(
+          name: 'organization_unit_id',
+          label: null,
+          kind: null,
+          required: true,
+          options: [],
+        ),
+      ],
+    );
+    var failing = true;
+
+    await _pumpLauncher(
+      tester,
+      report: report,
+      unitsLoader: () async {
+        if (failing) {
+          throw const AppFailure(message: 'Server sibuk.');
+        }
+        return {'u1': 'Internal Audit'};
+      },
+    );
+
+    await tester.tap(find.text('Pilih unit'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Server sibuk.'), findsOneWidget);
+
+    failing = false;
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Internal Audit'), findsOneWidget);
+  });
+
   testWidgets('a forbidden program lookup shows the permission message', (
     tester,
   ) async {

@@ -57,14 +57,14 @@ class _ReportRunSheetState extends ConsumerState<_ReportRunSheet> {
 
   Future<String?> _pickLookup(
     String title, {
-    required Future<Map<String, String>> Function() load,
+    required FutureProvider<Map<String, String>> provider,
     required VoidCallback onRetry,
   }) {
     return showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       builder: (context) =>
-          _LookupPicker(title: title, load: load, onRetry: onRetry),
+          _LookupPicker(title: title, provider: provider, onRetry: onRetry),
     );
   }
 
@@ -143,7 +143,7 @@ class _ReportRunSheetState extends ConsumerState<_ReportRunSheet> {
           onTap: () async {
             final id = await _pickLookup(
               'Unit organisasi',
-              load: () => ref.read(organizationUnitsProvider.future),
+              provider: organizationUnitsProvider,
               onRetry: () => ref.invalidate(organizationUnitsProvider),
             );
             if (id != null) {
@@ -183,7 +183,7 @@ class _ReportRunSheetState extends ConsumerState<_ReportRunSheet> {
           onTap: () async {
             final id = await _pickLookup(
               'Program audit',
-              load: () => ref.read(auditProgramsProvider.future),
+              provider: auditProgramsProvider,
               onRetry: () => ref.invalidate(auditProgramsProvider),
             );
             if (id != null) {
@@ -242,32 +242,45 @@ class _ReportRunSheetState extends ConsumerState<_ReportRunSheet> {
   }
 }
 
-class _LookupPicker extends StatefulWidget {
+class _LookupPicker extends ConsumerStatefulWidget {
   const _LookupPicker({
     required this.title,
-    required this.load,
+    required this.provider,
     required this.onRetry,
   });
 
   final String title;
-  final Future<Map<String, String>> Function() load;
+  final FutureProvider<Map<String, String>> provider;
   final VoidCallback onRetry;
 
   @override
-  State<_LookupPicker> createState() => _LookupPickerState();
+  ConsumerState<_LookupPicker> createState() => _LookupPickerState();
 }
 
-class _LookupPickerState extends State<_LookupPicker> {
+class _LookupPickerState extends ConsumerState<_LookupPicker> {
   String _query = '';
-  late Future<Map<String, String>> _future = widget.load();
 
-  void _retry() {
-    widget.onRetry();
-    setState(() => _future = widget.load());
+  Widget _entries(Map<String, String> map) {
+    final entries = map.entries
+        .where(
+          (entry) => entry.value.toLowerCase().contains(_query.toLowerCase()),
+        )
+        .toList(growable: false);
+    return ListView.builder(
+      itemCount: entries.length,
+      itemBuilder: (context, index) {
+        final entry = entries[index];
+        return ListTile(
+          title: Text(entry.value),
+          onTap: () => Navigator.of(context).pop(entry.key),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final values = ref.watch(widget.provider);
     return SafeArea(
       child: SizedBox(
         height: MediaQuery.sizeOf(context).height * 0.7,
@@ -291,55 +304,30 @@ class _LookupPickerState extends State<_LookupPicker> {
               ),
             ),
             Expanded(
-              child: FutureBuilder<Map<String, String>>(
-                future: _future,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  if (snapshot.hasError) {
-                    final error = snapshot.error;
-                    return Center(
+              child: values.hasError
+                  ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              error is AppFailure
-                                  ? error.message
+                              values.error is AppFailure
+                                  ? (values.error! as AppFailure).message
                                   : 'Tidak dapat memuat data.',
                               textAlign: TextAlign.center,
                             ),
                             TextButton(
-                              onPressed: _retry,
+                              onPressed: widget.onRetry,
                               child: const Text('Coba lagi'),
                             ),
                           ],
                         ),
                       ),
-                    );
-                  }
-                  final entries = (snapshot.data ?? const <String, String>{})
-                      .entries
-                      .where(
-                        (entry) => entry.value
-                            .toLowerCase()
-                            .contains(_query.toLowerCase()),
-                      )
-                      .toList(growable: false);
-                  return ListView.builder(
-                    itemCount: entries.length,
-                    itemBuilder: (context, index) {
-                      final entry = entries[index];
-                      return ListTile(
-                        title: Text(entry.value),
-                        onTap: () => Navigator.of(context).pop(entry.key),
-                      );
-                    },
-                  );
-                },
-              ),
+                    )
+                  : values.isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _entries(values.value ?? const {}),
             ),
           ],
         ),
