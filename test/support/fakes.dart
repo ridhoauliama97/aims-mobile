@@ -248,8 +248,12 @@ class FakeSyncController extends SyncController {
 }
 
 class FakeSessionController extends SessionController {
+  FakeSessionController({this.session});
+
+  final SessionState? session;
+
   @override
-  SessionState build() => SessionAuthenticated(profile: profileFixture);
+  SessionState build() => session ?? SessionAuthenticated(profile: profileFixture);
 }
 
 class FakeEvidenceApi implements EvidenceApi {

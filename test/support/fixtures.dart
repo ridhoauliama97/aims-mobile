@@ -43,6 +43,21 @@ final secondProfileFixture = UserProfile(
   scopeKind: 'organization',
 );
 
+final systemAdminProfileFixture = UserProfile(
+  id: 'admin-1',
+  username: 'admin',
+  fullname: 'System Administrator',
+  email: null,
+  phone: null,
+  division: null,
+  company: null,
+  avatarUrl: null,
+  signatureUrl: null,
+  roles: const ['SYSTEM_ADMIN'],
+  permissions: const [],
+  scopeKind: 'all',
+);
+
 const brandingFixture = Branding(
   appName: 'AIMS',
   appSubtitle: 'Audit & Improvement Management System',
