@@ -4,6 +4,34 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
 import '../session/session_controller.dart';
+import 'module_access.dart';
+
+const _modules = [
+  (
+    module: MobileModule.audit,
+    title: 'Audit Internal',
+    description: 'Checklist, temuan, dan submit',
+    icon: Icons.fact_check_outlined,
+  ),
+  (
+    module: MobileModule.fiveS,
+    title: '5S',
+    description: 'Patroli dan penilaian 5S',
+    icon: Icons.grid_view_outlined,
+  ),
+  (
+    module: MobileModule.p3,
+    title: 'P3',
+    description: 'Penilaian pemimpin lapangan',
+    icon: Icons.insights_outlined,
+  ),
+  (
+    module: MobileModule.capa,
+    title: 'CAPA',
+    description: 'Tindak lanjut temuan',
+    icon: Icons.assignment_turned_in_outlined,
+  ),
+];
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -11,21 +39,21 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionControllerProvider);
-    final rawName = session is SessionAuthenticated ? session.profile.fullname : null;
-    final name = rawName == null || rawName.trim().isEmpty ? 'Pengguna' : rawName;
+    final rawName = session is SessionAuthenticated
+        ? session.profile.fullname
+        : null;
+    final name = rawName == null || rawName.trim().isEmpty
+        ? 'Pengguna'
+        : rawName;
+    final modules = ref.watch(accessibleModulesProvider);
+    final visible = [
+      for (final entry in _modules)
+        if (modules.contains(entry.module)) entry,
+    ];
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('AIMS'),
-        actions: [
-          IconButton(
-            tooltip: 'Profil',
-            onPressed: () => context.push('/profile'),
-            icon: const Icon(Icons.person_outline),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('AIMS')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
         children: [
@@ -33,57 +61,38 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(height: 4),
           Text('Pilih modul kerja lapangan.', style: textTheme.bodySmall),
           const SizedBox(height: 20),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final cardWidth = (constraints.maxWidth - 12) / 2;
-              return Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  SizedBox(
-                    width: cardWidth,
-                    child: _ModuleCard(
-                      title: 'Audit Internal',
-                      description: 'Checklist, temuan, dan submit',
-                      icon: Icons.fact_check_outlined,
-                      enabled: true,
-                      onTap: () => context.push('/audits'),
-                    ),
-                  ),
-                  SizedBox(
-                    width: cardWidth,
-                    child: _ModuleCard(
-                      title: '5S',
-                      description: 'Patroli dan penilaian 5S',
-                      icon: Icons.grid_view_outlined,
-                      enabled: true,
-                      onTap: () => context.push('/five-s'),
-                    ),
-                  ),
-                  SizedBox(
-                    width: cardWidth,
-                    child: _ModuleCard(
-                      title: 'P3',
-                      description: 'Penilaian pemimpin lapangan',
-                      icon: Icons.insights_outlined,
-                      enabled: true,
-                      onTap: () => context.push('/p3'),
-                    ),
-                  ),
-                  SizedBox(
-                    width: cardWidth,
-                    child: _ModuleCard(
-                      title: 'CAPA',
-                      description: 'Tindak lanjut temuan',
-                      icon: Icons.assignment_turned_in_outlined,
-                      enabled: true,
-                      onTap: () => context.push('/capa'),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
+          if (visible.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text(
+                'Tidak ada modul untuk peran Anda.',
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium,
+              ),
+            )
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final cardWidth = (constraints.maxWidth - 12) / 2;
+                return Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    for (final entry in visible)
+                      SizedBox(
+                        width: cardWidth,
+                        child: _ModuleCard(
+                          title: entry.title,
+                          description: entry.description,
+                          icon: entry.icon,
+                          enabled: true,
+                          onTap: () => context.push(entry.module.route),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
         ],
       ),
     );

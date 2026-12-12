@@ -39,13 +39,6 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Audit Saya'),
-          actions: [
-            IconButton(
-              tooltip: 'Profil',
-              onPressed: () => context.push('/profile'),
-              icon: const Icon(Icons.person_outline),
-            ),
-          ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Semua'),

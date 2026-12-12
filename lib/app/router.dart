@@ -7,18 +7,21 @@ import '../features/audits/audit_list_screen.dart';
 import '../features/audits/checklist_screen.dart';
 import '../features/audits/item_screen.dart';
 import '../features/auth/login_screen.dart';
+import '../features/capa/capa_detail_screen.dart';
 import '../features/capa/capa_list_screen.dart';
 import '../features/five_s/five_s_assessment_screen.dart';
 import '../features/five_s/five_s_list_screen.dart';
 import '../features/five_s/five_s_schedule_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/home/module_access.dart';
 import '../features/p3/p3_assessment_screen.dart';
 import '../features/p3/p3_list_screen.dart';
 import '../features/p3/p3_schedule_screen.dart';
-import '../features/capa/capa_detail_screen.dart';
 import '../features/profile/profile_screen.dart';
+import '../features/reports/report_screen.dart';
 import '../features/session/session_controller.dart';
 import '../features/splash/splash_screen.dart';
+import 'app_shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
@@ -39,49 +42,69 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (session is SessionUnauthenticated) {
         return path == '/login' ? null : '/login';
       }
-      if (session is SessionAuthenticated && (path == '/splash' || path == '/login')) {
+      if (session is SessionAuthenticated &&
+          (path == '/splash' || path == '/login')) {
         return '/home';
       }
       return null;
     },
     routes: [
-      GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
-      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
-      GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
-      GoRoute(path: '/five-s', builder: (context, state) => const FiveSListScreen()),
-      GoRoute(path: '/p3', builder: (context, state) => const P3ListScreen()),
-      GoRoute(path: '/capa', builder: (context, state) => const CapaListScreen()),
       GoRoute(
-        path: '/capa/:id',
-        builder: (context, state) => CapaDetailScreen(
-          capaId: state.pathParameters['id']!,
-        ),
+        path: '/splash',
+        builder: (context, state) => const SplashScreen(),
       ),
       GoRoute(
-        path: '/p3/schedules/:id',
-        builder: (context, state) => P3ScheduleScreen(
-          scheduleId: state.pathParameters['id']!,
-        ),
+        path: '/login',
+        builder: (context, state) => const LoginScreen(),
       ),
-      GoRoute(
-        path: '/p3/assessments/:id',
-        builder: (context, state) => P3AssessmentScreen(
-          assessmentId: state.pathParameters['id']!,
-        ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => AppShell(shell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/home',
+                builder: (context, state) => const HomeScreen(),
+                redirect: (context, state) => homeLandingLocation(
+                  ref.read(accessibleModulesProvider),
+                ),
+              ),
+              GoRoute(
+                path: '/audits',
+                builder: (context, state) => const AuditListScreen(),
+              ),
+              GoRoute(
+                path: '/five-s',
+                builder: (context, state) => const FiveSListScreen(),
+              ),
+              GoRoute(
+                path: '/p3',
+                builder: (context, state) => const P3ListScreen(),
+              ),
+              GoRoute(
+                path: '/capa',
+                builder: (context, state) => const CapaListScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/reports',
+                builder: (context, state) => const ReportScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/profile',
+                builder: (context, state) => const ProfileScreen(),
+              ),
+            ],
+          ),
+        ],
       ),
-      GoRoute(
-        path: '/five-s/schedules/:id',
-        builder: (context, state) => FiveSScheduleScreen(
-          scheduleId: state.pathParameters['id']!,
-        ),
-      ),
-      GoRoute(
-        path: '/five-s/assessments/:id',
-        builder: (context, state) => FiveSAssessmentScreen(
-          assessmentId: state.pathParameters['id']!,
-        ),
-      ),
-      GoRoute(path: '/audits', builder: (context, state) => const AuditListScreen()),
       GoRoute(
         path: '/audits/:planId',
         builder: (context, state) => AuditDetailScreen(
@@ -101,7 +124,36 @@ final routerProvider = Provider<GoRouter>((ref) {
           itemId: state.pathParameters['itemId']!,
         ),
       ),
-      GoRoute(path: '/profile', builder: (context, state) => const ProfileScreen()),
+      GoRoute(
+        path: '/five-s/schedules/:id',
+        builder: (context, state) => FiveSScheduleScreen(
+          scheduleId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/five-s/assessments/:id',
+        builder: (context, state) => FiveSAssessmentScreen(
+          assessmentId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/p3/schedules/:id',
+        builder: (context, state) => P3ScheduleScreen(
+          scheduleId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/p3/assessments/:id',
+        builder: (context, state) => P3AssessmentScreen(
+          assessmentId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/capa/:id',
+        builder: (context, state) => CapaDetailScreen(
+          capaId: state.pathParameters['id']!,
+        ),
+      ),
     ],
   );
 });

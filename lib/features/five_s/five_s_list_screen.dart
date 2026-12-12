@@ -45,13 +45,6 @@ class _FiveSListScreenState extends ConsumerState<FiveSListScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('5S Saya'),
-          actions: [
-            IconButton(
-              tooltip: 'Profil',
-              onPressed: () => context.push('/profile'),
-              icon: const Icon(Icons.person_outline),
-            ),
-          ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Akan datang'),

@@ -40,13 +40,6 @@ class _CapaListScreenState extends ConsumerState<CapaListScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('CAPA'),
-          actions: [
-            IconButton(
-              tooltip: 'Profil',
-              onPressed: () => context.push('/profile'),
-              icon: const Icon(Icons.person_outline),
-            ),
-          ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Aktif'),

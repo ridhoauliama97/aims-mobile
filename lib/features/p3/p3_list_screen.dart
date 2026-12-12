@@ -42,13 +42,6 @@ class _P3ListScreenState extends ConsumerState<P3ListScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('P3 Saya'),
-          actions: [
-            IconButton(
-              tooltip: 'Profil',
-              onPressed: () => context.push('/profile'),
-              icon: const Icon(Icons.person_outline),
-            ),
-          ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Akan datang'),
