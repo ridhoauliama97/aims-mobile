@@ -52,7 +52,7 @@ Map<String, String?> defaultReportValues(
         ReportFieldKind.organizationUnit ||
         ReportFieldKind.auditProgram ||
         ReportFieldKind.text => null,
-        ReportFieldKind.date => _dateOnly(
+        ReportFieldKind.date => formatReportDate(
           field.name == 'period_start'
               ? DateTime(now.year, 1, 1)
               : DateTime(now.year, 12, 31),
@@ -93,7 +93,7 @@ Map<String, dynamic> reportPayload(Map<String, String?> values) => {
       entry.key: entry.value,
 };
 
-String _dateOnly(DateTime date) {
+String formatReportDate(DateTime date) {
   final month = date.month.toString().padLeft(2, '0');
   final day = date.day.toString().padLeft(2, '0');
   return '${date.year.toString().padLeft(4, '0')}-$month-$day';

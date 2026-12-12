@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/models/report_center.dart';
 import '../home/module_access.dart';
 import 'report_providers.dart';
+import 'report_run_controller.dart';
+import 'widgets/report_run_sheet.dart';
 
 class ReportScreen extends ConsumerWidget {
   const ReportScreen({super.key});
@@ -101,14 +103,14 @@ class ReportScreen extends ConsumerWidget {
   }
 }
 
-class _ReportList extends StatelessWidget {
+class _ReportList extends ConsumerWidget {
   const _ReportList({required this.reports, required this.onRefresh});
 
   final List<ReportCatalogItem> reports;
   final Future<void> Function() onRefresh;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (reports.isEmpty) {
       return const Center(child: Text('Belum ada laporan untuk modul ini.'));
     }
@@ -127,7 +129,12 @@ class _ReportList extends StatelessWidget {
               subtitle: Text(item.type),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
-                // Report parameters and the run sheet are wired in Task 7.
+                ref.invalidate(reportRunControllerProvider(item.type));
+                showReportRunSheet(
+                  context,
+                  endpointId: item.endpointId,
+                  report: item,
+                );
               },
             ),
           );
