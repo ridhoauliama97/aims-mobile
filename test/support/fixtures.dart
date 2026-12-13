@@ -8,10 +8,13 @@ import 'package:aims_mobile/data/models/five_s_item.dart';
 import 'package:aims_mobile/data/models/five_s_schedule.dart';
 import 'package:aims_mobile/data/models/p3_assessment.dart';
 import 'package:aims_mobile/data/models/p3_item.dart';
+import 'package:aims_mobile/data/models/home_dashboard.dart';
+import 'package:aims_mobile/data/models/mobile_module.dart';
 import 'package:aims_mobile/data/models/p3_schedule.dart';
 import 'package:aims_mobile/data/models/report_center.dart';
 import 'package:aims_mobile/data/models/workflow_action.dart';
 import 'package:aims_mobile/data/models/branding.dart';
+import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
 
 final profileFixture = UserProfile(
@@ -567,3 +570,25 @@ CapaDetail capaDetailFixture({
     _ => const [],
   },
 );
+
+HomeTask homeTaskFixture({
+  MobileModule module = MobileModule.audit,
+  String id = 't1',
+  String code = 'T-1',
+  String title = 'Tugas',
+  String status = 'completed',
+  DateTime? updatedAt,
+}) => HomeTask(
+  module: module,
+  id: id,
+  code: code,
+  title: title,
+  status: status,
+  updatedAt: updatedAt,
+);
+
+HomeModuleSnapshot homeSnapshotFixture({
+  MobileModule module = MobileModule.audit,
+  List<HomeTask> tasks = const [],
+  AppFailure? error,
+}) => HomeModuleSnapshot(module: module, tasks: tasks, error: error);

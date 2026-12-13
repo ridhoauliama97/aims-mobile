@@ -1,0 +1,57 @@
+import '../../core/http/app_failure.dart';
+import '../api/home_api.dart';
+import '../models/home_dashboard.dart';
+import '../models/mobile_module.dart';
+
+class HomeRepository {
+  HomeRepository(this._api);
+
+  final HomeApi _api;
+
+  Future<List<HomeModuleSnapshot>> fetch(
+    List<MobileModule> modules,
+    String userId,
+  ) async {
+    final snapshots = <HomeModuleSnapshot>[];
+    for (final module in modules) {
+      try {
+        final rows = await mapDioFailure(
+          () => switch (module) {
+            MobileModule.audit => _api.auditPlans(),
+            MobileModule.fiveS => _api.fiveSSchedules(userId),
+            MobileModule.p3 => _api.p3Schedules(userId),
+            MobileModule.capa => _api.correctiveActions(),
+          },
+        );
+        snapshots.add(
+          HomeModuleSnapshot(
+            module: module,
+            tasks: [for (final row in rows) _task(module, row)],
+          ),
+        );
+      } on AppFailure catch (failure) {
+        snapshots.add(
+          HomeModuleSnapshot(module: module, tasks: const [], error: failure),
+        );
+      }
+    }
+    return snapshots;
+  }
+
+  HomeTask _task(MobileModule module, Map<String, dynamic> row) {
+    return HomeTask(
+      module: module,
+      id: row['id'] as String? ?? '',
+      code:
+          (row['plan_no'] ??
+              row['schedule_no'] ??
+              row['patrol_no'] ??
+              row['action_no'] ??
+              '')
+              as String,
+      title: (row['title'] ?? row['name'] ?? '') as String,
+      status: row['status'] as String? ?? '',
+      updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? ''),
+    );
+  }
+}

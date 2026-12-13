@@ -6,6 +6,7 @@ import '../core/connectivity/connectivity_plus_monitor.dart';
 import '../data/api/audit_api.dart';
 import '../data/api/five_s_api.dart';
 import '../data/api/capa_api.dart';
+import '../data/api/home_api.dart';
 import '../data/api/p3_api.dart';
 import '../data/api/report_center_api.dart';
 import '../data/cache/capa_cache.dart';
@@ -14,6 +15,7 @@ import '../data/repositories/capa_repository.dart';
 import '../data/repositories/capa_evidence_repository.dart';
 import '../data/repositories/p3_evidence_repository.dart';
 import '../data/repositories/p3_repository.dart';
+import '../data/repositories/home_repository.dart';
 import '../data/repositories/report_center_repository.dart';
 import '../data/api/lookup_api.dart';
 import '../data/cache/audit_cache.dart';
@@ -60,6 +62,14 @@ final auditPlanRepositoryProvider = Provider<AuditPlanRepository?>((ref) {
 
 final lookupApiProvider = Provider<LookupApi>(
   (ref) => HttpLookupApi(ref.watch(apiClientProvider).dio),
+);
+
+final homeApiProvider = Provider<HomeApi>(
+  (ref) => HttpHomeApi(ref.watch(apiClientProvider).dio),
+);
+
+final homeRepositoryProvider = Provider<HomeRepository>(
+  (ref) => HomeRepository(ref.watch(homeApiProvider)),
 );
 
 final reportCenterApiProvider = Provider<ReportCenterApi>(

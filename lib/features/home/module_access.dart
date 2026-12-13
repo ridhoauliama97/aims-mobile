@@ -1,9 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/models/mobile_module.dart';
 import '../../data/models/user_profile.dart';
 import '../session/session_controller.dart';
 
-enum MobileModule { audit, fiveS, p3, capa }
+export '../../data/models/mobile_module.dart';
 
 extension MobileModuleInfo on MobileModule {
   String get label => switch (this) {

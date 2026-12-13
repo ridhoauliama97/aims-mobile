@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:aims_mobile/core/session/session_store.dart';
 import 'package:aims_mobile/data/api/auth_api.dart';
+import 'package:aims_mobile/data/api/home_api.dart';
 import 'package:aims_mobile/data/api/lookup_api.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
 import 'package:aims_mobile/data/api/audit_api.dart';
@@ -827,4 +828,45 @@ class FakeLookupApi implements LookupApi {
     auditProgramCalls += 1;
     return auditProgramsResult;
   }
+}
+
+class FakeHomeApi implements HomeApi {
+  List<Map<String, dynamic>> auditRows = [];
+  List<Map<String, dynamic>> fiveSRows = [];
+  List<Map<String, dynamic>> p3Rows = [];
+  List<Map<String, dynamic>> capaRows = [];
+  Object? auditError;
+  Object? fiveSError;
+  Object? p3Error;
+  Object? capaError;
+  String? lastFiveSUserId;
+  String? lastP3UserId;
+
+  Future<List<Map<String, dynamic>>> _rows(
+    List<Map<String, dynamic>> rows,
+    Object? error,
+  ) async {
+    if (error != null) throw error;
+    return rows;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> auditPlans() =>
+      _rows(auditRows, auditError);
+
+  @override
+  Future<List<Map<String, dynamic>>> fiveSSchedules(String userId) {
+    lastFiveSUserId = userId;
+    return _rows(fiveSRows, fiveSError);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> p3Schedules(String userId) {
+    lastP3UserId = userId;
+    return _rows(p3Rows, p3Error);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> correctiveActions() =>
+      _rows(capaRows, capaError);
 }
