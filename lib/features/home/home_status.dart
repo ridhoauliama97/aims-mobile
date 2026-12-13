@@ -43,14 +43,10 @@ HomeStatusBucket homeBucketFor(MobileModule module, String status) {
     },
   };
   final waiting = switch (module) {
-    MobileModule.audit || MobileModule.fiveS || MobileModule.p3 => const {
-      'submitted',
-      'verification',
-    },
-    MobileModule.capa => const {
-      'submitted_for_verification',
-      'verification',
-    },
+    MobileModule.audit ||
+    MobileModule.fiveS ||
+    MobileModule.p3 => const {'submitted', 'verification'},
+    MobileModule.capa => const {'submitted_for_verification', 'verification'},
   };
   if (done.contains(status)) {
     return HomeStatusBucket.done;

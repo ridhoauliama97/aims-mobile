@@ -6,6 +6,8 @@ import '../../app/data_providers.dart';
 import '../../app/theme.dart';
 import '../../core/widgets/async_view.dart';
 import '../../data/models/five_s_schedule.dart';
+import '../home/module_access.dart';
+import '../home/widgets/home_header.dart';
 import '../session/session_controller.dart';
 import '../sync/sync_banner.dart';
 import '../sync/sync_controller.dart';
@@ -35,10 +37,9 @@ class _FiveSListScreenState extends ConsumerState<FiveSListScreen> {
   Widget build(BuildContext context) {
     final value = ref.watch(fiveSListControllerProvider);
     final session = ref.watch(sessionControllerProvider);
+    final showHeader = ref.watch(accessibleModulesProvider).length == 1;
     final areas = ref.watch(fiveSAreasProvider).value ?? const [];
-    final areaLabels = {
-      for (final area in areas) area.id: area.label,
-    };
+    final areaLabels = {for (final area in areas) area.id: area.label};
 
     return DefaultTabController(
       length: 3,
@@ -53,117 +54,125 @@ class _FiveSListScreenState extends ConsumerState<FiveSListScreen> {
             ],
           ),
         ),
-        body: AsyncView<FiveSListState>(
-          value: value,
-          onRetry: () =>
-              ref.read(fiveSListControllerProvider.notifier).refresh(),
-          builder: (state) {
-            Future<void> refresh() async {
-              await ref.read(syncControllerProvider.notifier).syncNow();
-              await ref
-                  .read(fiveSListControllerProvider.notifier)
-                  .refresh();
-            }
+        body: Column(
+          children: [
+            if (showHeader) const HomeHeader(),
+            Expanded(
+              child: AsyncView<FiveSListState>(
+                value: value,
+                onRetry: () =>
+                    ref.read(fiveSListControllerProvider.notifier).refresh(),
+                builder: (state) {
+                  Future<void> refresh() async {
+                    await ref.read(syncControllerProvider.notifier).syncNow();
+                    await ref
+                        .read(fiveSListControllerProvider.notifier)
+                        .refresh();
+                  }
 
-            void loadMore() {
-              ref.read(fiveSListControllerProvider.notifier).loadMore();
-            }
+                  void loadMore() {
+                    ref.read(fiveSListControllerProvider.notifier).loadMore();
+                  }
 
-            String labelFor(FiveSScheduleSummary schedule) =>
-                areaLabels[schedule.fiveSAreaId] ??
-                schedule.title ??
-                'Patroli 5S';
+                  String labelFor(FiveSScheduleSummary schedule) =>
+                      areaLabels[schedule.fiveSAreaId] ??
+                      schedule.title ??
+                      'Patroli 5S';
 
-            return Column(
-              children: [
-                const SyncBanner(),
-                if (session is SessionAuthenticated && session.offline)
-                  Container(
-                    width: double.infinity,
-                    color: AimsColors.navy.withValues(alpha: 0.06),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(
-                          Icons.cloud_off_outlined,
-                          size: 16,
-                          color: AimsColors.navy,
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Mode offline — menampilkan data tersimpan.',
-                            style: TextStyle(fontSize: 13),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (state.refreshError != null)
-                  Container(
-                    width: double.infinity,
-                    color: AimsColors.pending.withValues(alpha: 0.1),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.wifi_off_outlined,
-                          size: 16,
-                          color: AimsColors.pending,
-                        ),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'Tidak dapat memperbarui. Menampilkan data tersimpan.',
-                            style: TextStyle(fontSize: 13),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: refresh,
-                          child: const Text('Coba'),
-                        ),
-                      ],
-                    ),
-                  ),
-                Expanded(
-                  child: TabBarView(
+                  return Column(
                     children: [
-                      _FiveSList(
-                        schedules: filterFiveSUpcoming(state.schedules),
-                        hasMore: state.hasMore,
-                        labelFor: labelFor,
-                        emptyText: 'Belum ada jadwal 5S untuk Anda.',
-                        onRefresh: refresh,
-                        onLoadMore: loadMore,
-                      ),
-                      _FiveSList(
-                        schedules: filterFiveSRunning(state.schedules),
-                        hasMore: state.hasMore,
-                        labelFor: labelFor,
-                        emptyText: 'Tidak ada jadwal yang sedang berjalan.',
-                        onRefresh: refresh,
-                        onLoadMore: loadMore,
-                      ),
-                      _FiveSList(
-                        schedules: filterFiveSDone(state.schedules),
-                        hasMore: state.hasMore,
-                        labelFor: labelFor,
-                        emptyText: 'Belum ada jadwal yang selesai.',
-                        onRefresh: refresh,
-                        onLoadMore: loadMore,
+                      const SyncBanner(),
+                      if (session is SessionAuthenticated && session.offline)
+                        Container(
+                          width: double.infinity,
+                          color: AimsColors.navy.withValues(alpha: 0.06),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(
+                                Icons.cloud_off_outlined,
+                                size: 16,
+                                color: AimsColors.navy,
+                              ),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Mode offline — menampilkan data tersimpan.',
+                                  style: TextStyle(fontSize: 13),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (state.refreshError != null)
+                        Container(
+                          width: double.infinity,
+                          color: AimsColors.pending.withValues(alpha: 0.1),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.wifi_off_outlined,
+                                size: 16,
+                                color: AimsColors.pending,
+                              ),
+                              const SizedBox(width: 8),
+                              const Expanded(
+                                child: Text(
+                                  'Tidak dapat memperbarui. Menampilkan data tersimpan.',
+                                  style: TextStyle(fontSize: 13),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: refresh,
+                                child: const Text('Coba'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Expanded(
+                        child: TabBarView(
+                          children: [
+                            _FiveSList(
+                              schedules: filterFiveSUpcoming(state.schedules),
+                              hasMore: state.hasMore,
+                              labelFor: labelFor,
+                              emptyText: 'Belum ada jadwal 5S untuk Anda.',
+                              onRefresh: refresh,
+                              onLoadMore: loadMore,
+                            ),
+                            _FiveSList(
+                              schedules: filterFiveSRunning(state.schedules),
+                              hasMore: state.hasMore,
+                              labelFor: labelFor,
+                              emptyText:
+                                  'Tidak ada jadwal yang sedang berjalan.',
+                              onRefresh: refresh,
+                              onLoadMore: loadMore,
+                            ),
+                            _FiveSList(
+                              schedules: filterFiveSDone(state.schedules),
+                              hasMore: state.hasMore,
+                              labelFor: labelFor,
+                              emptyText: 'Belum ada jadwal yang selesai.',
+                              onRefresh: refresh,
+                              onLoadMore: loadMore,
+                            ),
+                          ],
+                        ),
                       ),
                     ],
-                  ),
-                ),
-              ],
-            );
-          },
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -1,0 +1,166 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/theme.dart';
+import '../../../core/http/app_failure.dart';
+import '../../session/session_controller.dart';
+import '../../tutorial/tutorial_keys.dart';
+import '../home_last_task.dart';
+import '../home_providers.dart';
+import 'home_last_task_card.dart';
+import 'home_status_chart.dart';
+
+class HomeHeader extends ConsumerWidget {
+  const HomeHeader({
+    super.key,
+    this.subtitle = 'Ringkasan kerja lapangan.',
+    this.now,
+  });
+
+  final String subtitle;
+  final DateTime? now;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(sessionControllerProvider);
+    final rawName = session is SessionAuthenticated
+        ? session.profile.fullname
+        : null;
+    final name = rawName == null || rawName.trim().isEmpty
+        ? 'Pengguna'
+        : rawName;
+    final dashboard = ref.watch(homeDashboardProvider);
+    final keys = ref.watch(tutorialKeysProvider);
+    final previousDay = previousWorkingDay(now ?? DateTime.now());
+    final textTheme = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Halo, $name', style: textTheme.headlineSmall),
+          const SizedBox(height: 2),
+          Text(subtitle, style: textTheme.bodySmall),
+          const SizedBox(height: 16),
+          Container(
+            decoration: BoxDecoration(
+              color: AimsColors.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AimsColors.border),
+            ),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: dashboard.hasError
+                ? _SummaryError(
+                    error: dashboard.error!,
+                    onRetry: () => ref.invalidate(homeDashboardProvider),
+                  )
+                : dashboard.isLoading
+                ? const _LoadingSummary()
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text('RINGKASAN', style: _kicker),
+                          ),
+                          IconButton(
+                            tooltip: 'Muat ulang',
+                            onPressed: () =>
+                                ref.invalidate(homeDashboardProvider),
+                            icon: const Icon(
+                              Icons.refresh,
+                              size: 18,
+                              color: AimsColors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                      KeyedSubtree(
+                        key: keys.chart,
+                        child: HomeStatusChart(
+                          snapshots: dashboard.value ?? const [],
+                        ),
+                      ),
+                      const Divider(height: 24),
+                      KeyedSubtree(
+                        key: keys.lastTask,
+                        child: HomeLastTaskCard(
+                          snapshots: dashboard.value ?? const [],
+                          previousDay: previousDay,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const _kicker = TextStyle(
+  fontFamily: 'Plus Jakarta Sans',
+  fontSize: 11,
+  fontWeight: FontWeight.w600,
+  letterSpacing: 1.2,
+  color: AimsColors.muted,
+);
+
+class _LoadingSummary extends StatelessWidget {
+  const _LoadingSummary();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Row(
+          children: [Expanded(child: Text('RINGKASAN', style: _kicker))],
+        ),
+        const SizedBox(height: 12),
+        for (var index = 0; index < 2; index++) ...[
+          if (index > 0) const SizedBox(height: 8),
+          Container(
+            height: 8,
+            decoration: BoxDecoration(
+              color: AimsColors.border.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SummaryError extends StatelessWidget {
+  const _SummaryError({required this.error, required this.onRetry});
+
+  final Object error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final message = error is AppFailure
+        ? (error as AppFailure).message
+        : 'Ringkasan belum tersedia.';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('RINGKASAN', style: _kicker),
+        const SizedBox(height: 8),
+        Text(
+          message,
+          style: const TextStyle(
+            fontFamily: 'Plus Jakarta Sans',
+            fontSize: 12,
+            color: AimsColors.muted,
+          ),
+        ),
+        TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+      ],
+    );
+  }
+}

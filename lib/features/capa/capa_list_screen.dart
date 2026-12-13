@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../core/widgets/async_view.dart';
 import '../../data/models/capa_summary.dart';
+import '../home/module_access.dart';
+import '../home/widgets/home_header.dart';
 import '../session/session_controller.dart';
 import '../sync/sync_banner.dart';
 import '../sync/sync_controller.dart';
@@ -23,9 +25,7 @@ class _CapaListScreenState extends ConsumerState<CapaListScreen> {
   void initState() {
     super.initState();
     Future.microtask(() async {
-      await ref
-          .read(capaListControllerProvider.notifier)
-          .refresh(silent: true);
+      await ref.read(capaListControllerProvider.notifier).refresh(silent: true);
       await ref.read(syncControllerProvider.notifier).syncNow();
     });
   }
@@ -34,6 +34,7 @@ class _CapaListScreenState extends ConsumerState<CapaListScreen> {
   Widget build(BuildContext context) {
     final value = ref.watch(capaListControllerProvider);
     final session = ref.watch(sessionControllerProvider);
+    final showHeader = ref.watch(accessibleModulesProvider).length == 1;
 
     return DefaultTabController(
       length: 3,
@@ -48,116 +49,126 @@ class _CapaListScreenState extends ConsumerState<CapaListScreen> {
             ],
           ),
         ),
-        body: AsyncView<CapaListState>(
-          value: value,
-          onRetry: () => ref.read(capaListControllerProvider.notifier).refresh(),
-          builder: (state) {
-            Future<void> refresh() async {
-              await ref.read(syncControllerProvider.notifier).syncNow();
-              await ref.read(capaListControllerProvider.notifier).refresh();
-            }
+        body: Column(
+          children: [
+            if (showHeader) const HomeHeader(),
+            Expanded(
+              child: AsyncView<CapaListState>(
+                value: value,
+                onRetry: () =>
+                    ref.read(capaListControllerProvider.notifier).refresh(),
+                builder: (state) {
+                  Future<void> refresh() async {
+                    await ref.read(syncControllerProvider.notifier).syncNow();
+                    await ref
+                        .read(capaListControllerProvider.notifier)
+                        .refresh();
+                  }
 
-            void loadMore() {
-              ref.read(capaListControllerProvider.notifier).loadMore();
-            }
+                  void loadMore() {
+                    ref.read(capaListControllerProvider.notifier).loadMore();
+                  }
 
-            Future<void> open(CapaSummary capa) async {
-              await context.push('/capa/${capa.id}');
-              if (mounted) {
-                await refresh();
-              }
-            }
+                  Future<void> open(CapaSummary capa) async {
+                    await context.push('/capa/${capa.id}');
+                    if (mounted) {
+                      await refresh();
+                    }
+                  }
 
-            return Column(
-              children: [
-                const SyncBanner(),
-                if (session is SessionAuthenticated && session.offline)
-                  Container(
-                    width: double.infinity,
-                    color: AimsColors.navy.withValues(alpha: 0.06),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(
-                          Icons.cloud_off_outlined,
-                          size: 16,
-                          color: AimsColors.navy,
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Mode offline — menampilkan data tersimpan.',
-                            style: TextStyle(fontSize: 13),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (state.refreshError != null)
-                  Container(
-                    width: double.infinity,
-                    color: AimsColors.pending.withValues(alpha: 0.1),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.wifi_off_outlined,
-                          size: 16,
-                          color: AimsColors.pending,
-                        ),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'Tidak dapat memperbarui. Menampilkan data tersimpan.',
-                            style: TextStyle(fontSize: 13),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: refresh,
-                          child: const Text('Coba'),
-                        ),
-                      ],
-                    ),
-                  ),
-                Expanded(
-                  child: TabBarView(
+                  return Column(
                     children: [
-                      _CapaList(
-                        items: filterCapaActive(state.items),
-                        hasMore: state.hasMore,
-                        emptyText: 'Tidak ada CAPA aktif.',
-                        onRefresh: refresh,
-                        onLoadMore: loadMore,
-                        onOpen: open,
-                      ),
-                      _CapaList(
-                        items: filterCapaVerification(state.items),
-                        hasMore: state.hasMore,
-                        emptyText: 'Tidak ada CAPA menunggu verifikasi.',
-                        onRefresh: refresh,
-                        onLoadMore: loadMore,
-                        onOpen: open,
-                      ),
-                      _CapaList(
-                        items: filterCapaDone(state.items),
-                        hasMore: state.hasMore,
-                        emptyText: 'Belum ada CAPA selesai.',
-                        onRefresh: refresh,
-                        onLoadMore: loadMore,
-                        onOpen: open,
+                      const SyncBanner(),
+                      if (session is SessionAuthenticated && session.offline)
+                        Container(
+                          width: double.infinity,
+                          color: AimsColors.navy.withValues(alpha: 0.06),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(
+                                Icons.cloud_off_outlined,
+                                size: 16,
+                                color: AimsColors.navy,
+                              ),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Mode offline — menampilkan data tersimpan.',
+                                  style: TextStyle(fontSize: 13),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (state.refreshError != null)
+                        Container(
+                          width: double.infinity,
+                          color: AimsColors.pending.withValues(alpha: 0.1),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.wifi_off_outlined,
+                                size: 16,
+                                color: AimsColors.pending,
+                              ),
+                              const SizedBox(width: 8),
+                              const Expanded(
+                                child: Text(
+                                  'Tidak dapat memperbarui. Menampilkan data tersimpan.',
+                                  style: TextStyle(fontSize: 13),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: refresh,
+                                child: const Text('Coba'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Expanded(
+                        child: TabBarView(
+                          children: [
+                            _CapaList(
+                              items: filterCapaActive(state.items),
+                              hasMore: state.hasMore,
+                              emptyText: 'Tidak ada CAPA aktif.',
+                              onRefresh: refresh,
+                              onLoadMore: loadMore,
+                              onOpen: open,
+                            ),
+                            _CapaList(
+                              items: filterCapaVerification(state.items),
+                              hasMore: state.hasMore,
+                              emptyText: 'Tidak ada CAPA menunggu verifikasi.',
+                              onRefresh: refresh,
+                              onLoadMore: loadMore,
+                              onOpen: open,
+                            ),
+                            _CapaList(
+                              items: filterCapaDone(state.items),
+                              hasMore: state.hasMore,
+                              emptyText: 'Belum ada CAPA selesai.',
+                              onRefresh: refresh,
+                              onLoadMore: loadMore,
+                              onOpen: open,
+                            ),
+                          ],
+                        ),
                       ),
                     ],
-                  ),
-                ),
-              ],
-            );
-          },
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -241,10 +252,7 @@ class _CapaList extends StatelessWidget {
               border: Border.all(color: AimsColors.border),
             ),
             clipBehavior: Clip.antiAlias,
-            child: CapaCard(
-              capa: capa,
-              onTap: () => onOpen(capa),
-            ),
+            child: CapaCard(capa: capa, onTap: () => onOpen(capa)),
           );
         },
       ),

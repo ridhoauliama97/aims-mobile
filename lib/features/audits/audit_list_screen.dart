@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../core/widgets/async_view.dart';
 import '../../data/models/audit_plan.dart';
+import '../home/module_access.dart';
+import '../home/widgets/home_header.dart';
 import '../session/session_controller.dart';
 import '../sync/sync_banner.dart';
 import '../sync/sync_controller.dart';
@@ -23,7 +25,9 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
   void initState() {
     super.initState();
     Future.microtask(() async {
-      await ref.read(auditListControllerProvider.notifier).refresh(silent: true);
+      await ref
+          .read(auditListControllerProvider.notifier)
+          .refresh(silent: true);
       await ref.read(syncControllerProvider.notifier).syncNow();
     });
   }
@@ -33,6 +37,7 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
     final value = ref.watch(auditListControllerProvider);
     final userId = ref.watch(currentUserIdProvider);
     final session = ref.watch(sessionControllerProvider);
+    final showHeader = ref.watch(accessibleModulesProvider).length == 1;
 
     return DefaultTabController(
       length: 4,
@@ -48,70 +53,123 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
             ],
           ),
         ),
-        body: AsyncView<AuditListState>(
-          value: value,
-          onRetry: () => ref.read(auditListControllerProvider.notifier).refresh(),
-          builder: (state) {
-            Future<void> refresh() async {
-              await ref.read(syncControllerProvider.notifier).syncNow();
-              await ref.read(auditListControllerProvider.notifier).refresh();
-            }
-            void loadMore() {
-              ref.read(auditListControllerProvider.notifier).loadMore();
-            }
-            return Column(
-              children: [
-                const SyncBanner(),
-                if (session is SessionAuthenticated && session.offline)
-                  Container(
-                    width: double.infinity,
-                    color: AimsColors.navy.withValues(alpha: 0.06),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.cloud_off_outlined, size: 16, color: AimsColors.navy),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Mode offline — menampilkan data tersimpan.',
-                            style: TextStyle(fontSize: 13),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (state.refreshError != null)
-                  Container(
-                    width: double.infinity,
-                    color: AimsColors.pending.withValues(alpha: 0.1),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.wifi_off_outlined, size: 16, color: AimsColors.pending),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'Tidak dapat memperbarui. Menampilkan data tersimpan.',
-                            style: TextStyle(fontSize: 13),
-                          ),
-                        ),
-                        TextButton(onPressed: refresh, child: const Text('Coba')),
-                      ],
-                    ),
-                  ),
-                Expanded(
-                  child: TabBarView(
+        body: Column(
+          children: [
+            if (showHeader) const HomeHeader(),
+            Expanded(
+              child: AsyncView<AuditListState>(
+                value: value,
+                onRetry: () =>
+                    ref.read(auditListControllerProvider.notifier).refresh(),
+                builder: (state) {
+                  Future<void> refresh() async {
+                    await ref.read(syncControllerProvider.notifier).syncNow();
+                    await ref
+                        .read(auditListControllerProvider.notifier)
+                        .refresh();
+                  }
+
+                  void loadMore() {
+                    ref.read(auditListControllerProvider.notifier).loadMore();
+                  }
+
+                  return Column(
                     children: [
-                      _PlanList(plans: state.plans, hasMore: state.hasMore, userId: userId, onRefresh: refresh, onLoadMore: loadMore),
-                      _PlanList(plans: filterUpcoming(state.plans), hasMore: state.hasMore, userId: userId, onRefresh: refresh, onLoadMore: loadMore),
-                      _PlanList(plans: filterRunning(state.plans), hasMore: state.hasMore, userId: userId, onRefresh: refresh, onLoadMore: loadMore),
-                      _PlanList(plans: filterDone(state.plans), hasMore: state.hasMore, userId: userId, onRefresh: refresh, onLoadMore: loadMore),
+                      const SyncBanner(),
+                      if (session is SessionAuthenticated && session.offline)
+                        Container(
+                          width: double.infinity,
+                          color: AimsColors.navy.withValues(alpha: 0.06),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(
+                                Icons.cloud_off_outlined,
+                                size: 16,
+                                color: AimsColors.navy,
+                              ),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Mode offline — menampilkan data tersimpan.',
+                                  style: TextStyle(fontSize: 13),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (state.refreshError != null)
+                        Container(
+                          width: double.infinity,
+                          color: AimsColors.pending.withValues(alpha: 0.1),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.wifi_off_outlined,
+                                size: 16,
+                                color: AimsColors.pending,
+                              ),
+                              const SizedBox(width: 8),
+                              const Expanded(
+                                child: Text(
+                                  'Tidak dapat memperbarui. Menampilkan data tersimpan.',
+                                  style: TextStyle(fontSize: 13),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: refresh,
+                                child: const Text('Coba'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Expanded(
+                        child: TabBarView(
+                          children: [
+                            _PlanList(
+                              plans: state.plans,
+                              hasMore: state.hasMore,
+                              userId: userId,
+                              onRefresh: refresh,
+                              onLoadMore: loadMore,
+                            ),
+                            _PlanList(
+                              plans: filterUpcoming(state.plans),
+                              hasMore: state.hasMore,
+                              userId: userId,
+                              onRefresh: refresh,
+                              onLoadMore: loadMore,
+                            ),
+                            _PlanList(
+                              plans: filterRunning(state.plans),
+                              hasMore: state.hasMore,
+                              userId: userId,
+                              onRefresh: refresh,
+                              onLoadMore: loadMore,
+                            ),
+                            _PlanList(
+                              plans: filterDone(state.plans),
+                              hasMore: state.hasMore,
+                              userId: userId,
+                              onRefresh: refresh,
+                              onLoadMore: loadMore,
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
-                  ),
-                ),
-              ],
-            );
-          },
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -142,7 +200,11 @@ class _PlanList extends StatelessWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 96),
           children: [
-            const Icon(Icons.assignment_outlined, size: 40, color: AimsColors.muted),
+            const Icon(
+              Icons.assignment_outlined,
+              size: 40,
+              color: AimsColors.muted,
+            ),
             const SizedBox(height: 12),
             Text(
               'Belum ada audit untuk Anda',
@@ -156,7 +218,10 @@ class _PlanList extends StatelessWidget {
               style: TextStyle(fontSize: 13, color: AimsColors.muted),
             ),
             if (hasMore)
-              TextButton(onPressed: onLoadMore, child: const Text('Muat lebih banyak')),
+              TextButton(
+                onPressed: onLoadMore,
+                child: const Text('Muat lebih banyak'),
+              ),
           ],
         ),
       );
@@ -172,7 +237,10 @@ class _PlanList extends StatelessWidget {
           if (index == plans.length) {
             return Padding(
               padding: const EdgeInsets.all(8),
-              child: TextButton(onPressed: onLoadMore, child: const Text('Muat lebih banyak')),
+              child: TextButton(
+                onPressed: onLoadMore,
+                child: const Text('Muat lebih banyak'),
+              ),
             );
           }
           final plan = plans[index];

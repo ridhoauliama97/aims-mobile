@@ -1,6 +1,7 @@
 import 'package:aims_mobile/app/data_providers.dart';
 import 'package:aims_mobile/features/p3/p3_list_controller.dart';
 import 'package:aims_mobile/features/p3/p3_list_screen.dart';
+import 'package:aims_mobile/features/home/module_access.dart';
 import 'package:aims_mobile/features/session/session_controller.dart';
 import 'package:aims_mobile/features/sync/sync_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,6 +61,10 @@ void main() {
       ProviderScope(
         overrides: [
           sessionControllerProvider.overrideWith(FakeSessionController.new),
+          accessibleModulesProvider.overrideWithValue(const [
+            MobileModule.audit,
+            MobileModule.p3,
+          ]),
           syncControllerProvider.overrideWith(FakeSyncController.new),
           p3ListControllerProvider.overrideWith(_FakeP3ListController.new),
           p3EmployeesProvider.overrideWith(
@@ -95,6 +100,10 @@ void main() {
       ProviderScope(
         overrides: [
           sessionControllerProvider.overrideWith(FakeSessionController.new),
+          accessibleModulesProvider.overrideWithValue(const [
+            MobileModule.audit,
+            MobileModule.p3,
+          ]),
           syncControllerProvider.overrideWith(FakeSyncController.new),
           p3ListControllerProvider.overrideWith(() => controller),
           p3EmployeesProvider.overrideWith((ref) async => const {}),

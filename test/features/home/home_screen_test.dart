@@ -1,4 +1,8 @@
+import 'package:aims_mobile/core/http/app_failure.dart';
+import 'package:aims_mobile/data/models/home_dashboard.dart';
+import 'package:aims_mobile/data/models/mobile_module.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
+import 'package:aims_mobile/features/home/home_providers.dart';
 import 'package:aims_mobile/features/home/home_screen.dart';
 import 'package:aims_mobile/features/session/session_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +16,8 @@ import '../../support/fixtures.dart';
 Future<void> pumpHome(
   WidgetTester tester, {
   SessionState? session,
+  List<HomeModuleSnapshot> snapshots = const [],
+  Object? error,
 }) async {
   final router = GoRouter(
     routes: [
@@ -28,6 +34,12 @@ Future<void> pumpHome(
         sessionControllerProvider.overrideWith(
           () => FakeSessionController(session: session),
         ),
+        homeDashboardProvider.overrideWith((ref) async {
+          if (error != null) {
+            throw error;
+          }
+          return snapshots;
+        }),
       ],
       child: MaterialApp.router(routerConfig: router),
     ),
@@ -50,14 +62,39 @@ final noModuleProfile = UserProfile(
   scopeKind: 'all',
 );
 
+final auditAndFiveSProfile = UserProfile(
+  id: 'union-1',
+  username: 'union',
+  fullname: 'Auditor 5S',
+  email: null,
+  phone: null,
+  division: null,
+  company: null,
+  avatarUrl: null,
+  signatureUrl: null,
+  roles: const ['AUDITOR', 'FIVE_S_COORDINATOR'],
+  permissions: const ['audit_plans:read', 'five_s_schedules:read'],
+  scopeKind: 'division',
+);
+
 void main() {
-  testWidgets('admin sees four modules and opens 5S', (tester) async {
+  testWidgets('admin sees the header and four modules, and opens 5S', (
+    tester,
+  ) async {
     await pumpHome(
       tester,
       session: SessionAuthenticated(profile: systemAdminProfileFixture),
+      snapshots: [
+        homeSnapshotFixture(
+          module: MobileModule.audit,
+          tasks: [homeTaskFixture(module: MobileModule.audit)],
+        ),
+      ],
     );
 
-    expect(find.text('Audit Internal'), findsOneWidget);
+    expect(find.text('Status pekerjaan'), findsOneWidget);
+    expect(find.text('Halo, System Administrator'), findsOneWidget);
+    expect(find.text('Audit Internal'), findsWidgets);
     expect(find.text('5S'), findsOneWidget);
     expect(find.text('P3'), findsOneWidget);
     expect(find.text('CAPA'), findsOneWidget);
@@ -67,22 +104,30 @@ void main() {
     expect(find.text('five-s'), findsOneWidget);
   });
 
-  testWidgets('an audit-only user sees only Audit', (tester) async {
-    await pumpHome(tester);
+  testWidgets('a role union sees only its two modules', (tester) async {
+    await pumpHome(
+      tester,
+      session: SessionAuthenticated(profile: auditAndFiveSProfile),
+    );
 
     expect(find.text('Audit Internal'), findsOneWidget);
-    expect(find.text('5S'), findsNothing);
+    expect(find.text('5S'), findsOneWidget);
     expect(find.text('P3'), findsNothing);
     expect(find.text('CAPA'), findsNothing);
   });
 
-  testWidgets('no module shows the empty state', (tester) async {
+  testWidgets('no module shows the empty state without the header', (
+    tester,
+  ) async {
     await pumpHome(
       tester,
       session: SessionAuthenticated(profile: noModuleProfile),
+      error: const AppFailure(message: 'should not run'),
     );
 
     expect(find.text('Tidak ada modul untuk peran Anda.'), findsOneWidget);
+    expect(find.text('Status pekerjaan'), findsNothing);
+    expect(find.text('should not run'), findsNothing);
   });
 
   testWidgets('hub does not overflow at 3x text size', (tester) async {
@@ -95,6 +140,12 @@ void main() {
     await pumpHome(
       tester,
       session: SessionAuthenticated(profile: systemAdminProfileFixture),
+      snapshots: [
+        homeSnapshotFixture(
+          module: MobileModule.audit,
+          tasks: [homeTaskFixture(module: MobileModule.audit)],
+        ),
+      ],
     );
 
     expect(tester.takeException(), isNull);

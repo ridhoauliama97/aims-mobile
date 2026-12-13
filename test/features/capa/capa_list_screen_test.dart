@@ -1,5 +1,6 @@
 import 'package:aims_mobile/features/capa/capa_list_controller.dart';
 import 'package:aims_mobile/features/capa/capa_list_screen.dart';
+import 'package:aims_mobile/features/home/module_access.dart';
 import 'package:aims_mobile/features/session/session_controller.dart';
 import 'package:aims_mobile/features/sync/sync_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,6 +53,10 @@ void main() {
       ProviderScope(
         overrides: [
           sessionControllerProvider.overrideWith(FakeSessionController.new),
+          accessibleModulesProvider.overrideWithValue(const [
+            MobileModule.audit,
+            MobileModule.capa,
+          ]),
           syncControllerProvider.overrideWith(FakeSyncController.new),
           capaListControllerProvider.overrideWith(_FakeCapaListController.new),
         ],
@@ -81,6 +86,10 @@ void main() {
       ProviderScope(
         overrides: [
           sessionControllerProvider.overrideWith(FakeSessionController.new),
+          accessibleModulesProvider.overrideWithValue(const [
+            MobileModule.audit,
+            MobileModule.capa,
+          ]),
           syncControllerProvider.overrideWith(FakeSyncController.new),
           capaListControllerProvider.overrideWith(() => controller),
         ],

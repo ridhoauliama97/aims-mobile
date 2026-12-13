@@ -1,5 +1,9 @@
 import 'package:aims_mobile/app/router.dart';
+import 'package:aims_mobile/core/http/app_failure.dart';
+import 'package:aims_mobile/data/models/home_dashboard.dart';
+import 'package:aims_mobile/data/models/mobile_module.dart';
 import 'package:aims_mobile/features/audits/audit_list_controller.dart';
+import 'package:aims_mobile/features/home/home_providers.dart';
 import 'package:aims_mobile/features/session/session_controller.dart';
 import 'package:aims_mobile/features/sync/sync_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/fakes.dart';
+import '../support/fixtures.dart';
 
 class _FakeAuditListController extends AuditListController {
   @override
@@ -20,35 +25,76 @@ class _FakeAuditListController extends AuditListController {
   Future<void> loadMore() async {}
 }
 
+ProviderContainer _container({
+  SessionState? session,
+  List<HomeModuleSnapshot> snapshots = const [],
+  Object? homeError,
+}) {
+  return ProviderContainer(
+    overrides: [
+      sessionControllerProvider.overrideWith(
+        () => FakeSessionController(session: session),
+      ),
+      auditListControllerProvider.overrideWith(_FakeAuditListController.new),
+      syncControllerProvider.overrideWith(FakeSyncController.new),
+      homeDashboardProvider.overrideWith((ref) async {
+        if (homeError != null) {
+          throw homeError;
+        }
+        return snapshots;
+      }),
+    ],
+  );
+}
+
+Future<void> _pump(WidgetTester tester, ProviderContainer container) async {
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp.router(routerConfig: container.read(routerProvider)),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('an audit-only user lands on Audit Saya with the bottom bar', (
+  testWidgets('an audit-only user lands on Audit Saya with the header', (
     tester,
   ) async {
-    final container = ProviderContainer(
-      overrides: [
-        sessionControllerProvider.overrideWith(FakeSessionController.new),
-        auditListControllerProvider.overrideWith(
-          _FakeAuditListController.new,
+    final container = _container(
+      snapshots: [
+        homeSnapshotFixture(
+          module: MobileModule.audit,
+          tasks: [homeTaskFixture(module: MobileModule.audit)],
         ),
-        syncControllerProvider.overrideWith(FakeSyncController.new),
       ],
     );
     addTearDown(container.dispose);
 
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp.router(
-          routerConfig: container.read(routerProvider),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await _pump(tester, container);
 
     expect(find.text('Audit Saya'), findsOneWidget);
+    expect(find.text('Status pekerjaan'), findsOneWidget);
     expect(find.text('Beranda'), findsOneWidget);
     expect(find.text('Laporan'), findsOneWidget);
     expect(find.text('Profil'), findsOneWidget);
     expect(find.text('AIMS'), findsNothing);
+  });
+
+  testWidgets('a multi-module user opens Audit Saya without the header', (
+    tester,
+  ) async {
+    final container = _container(
+      session: SessionAuthenticated(profile: systemAdminProfileFixture),
+      homeError: const AppFailure(message: 'Server sibuk.'),
+    );
+    addTearDown(container.dispose);
+
+    await _pump(tester, container);
+    container.read(routerProvider).go('/audits');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Audit Saya'), findsOneWidget);
+    expect(find.text('Server sibuk.'), findsNothing);
   });
 }
