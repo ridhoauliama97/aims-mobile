@@ -38,7 +38,7 @@ flutter analyze
 flutter test
 ```
 
-Current suite: 308 unit and widget tests covering the four modules, the module access resolver, the report catalog/parameters/job runner, per-user storage, list/detail caches, offline outbox ordering/retry, evidence idempotency, CAPA field recovery, submit/transition guards, and session isolation.
+Current suite: 309 unit and widget tests covering the four modules, the module access resolver, the report catalog/parameters/job runner, per-user storage, list/detail caches, offline outbox ordering/retry, evidence idempotency, CAPA field recovery, submit/transition guards, and session isolation.
 
 On a connected device or emulator, run the boot smoke test with:
 
