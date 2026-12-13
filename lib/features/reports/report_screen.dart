@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/theme.dart';
 import '../../data/models/report_center.dart';
 import '../home/module_access.dart';
 import 'report_providers.dart';
@@ -42,7 +43,9 @@ class ReportScreen extends ConsumerWidget {
         if (reports.isEmpty) {
           return Scaffold(
             appBar: AppBar(title: const Text('Laporan')),
-            body: const Center(child: Text('Belum ada laporan untuk modul ini.')),
+            body: const Center(
+              child: Text('Belum ada laporan untuk modul ini.'),
+            ),
           );
         }
 
@@ -116,33 +119,42 @@ class _ReportList extends ConsumerWidget {
     }
     return RefreshIndicator(
       onRefresh: onRefresh,
-      child: ListView.separated(
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
-        itemCount: reports.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 8),
-        itemBuilder: (context, index) {
-          final item = reports[index];
-          return Card(
-            margin: EdgeInsets.zero,
-            child: ListTile(
-              title: Text(item.title),
-              subtitle: Text(item.type),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                if (shouldResetReportRun(
-                  ref.read(reportRunControllerProvider(item.type)),
-                )) {
-                  ref.invalidate(reportRunControllerProvider(item.type));
-                }
-                showReportRunSheet(
-                  context,
-                  endpointId: item.endpointId,
-                  report: item,
-                );
-              },
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: AimsColors.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AimsColors.border),
             ),
-          );
-        },
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var index = 0; index < reports.length; index++) ...[
+                  if (index > 0) const Divider(height: 1),
+                  _ReportRow(
+                    report: reports[index],
+                    onTap: () {
+                      final item = reports[index];
+                      if (shouldResetReportRun(
+                        ref.read(reportRunControllerProvider(item.type)),
+                      )) {
+                        ref.invalidate(reportRunControllerProvider(item.type));
+                      }
+                      showReportRunSheet(
+                        context,
+                        endpointId: item.endpointId,
+                        report: item,
+                      );
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -165,6 +177,46 @@ class _ErrorState extends StatelessWidget {
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 12),
             TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReportRow extends StatelessWidget {
+  const _ReportRow({required this.report, required this.onTap});
+
+  final ReportCatalogItem report;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(report.type, style: textTheme.labelSmall),
+                  const SizedBox(height: 2),
+                  Text(
+                    report.title,
+                    style: textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      height: 20 / 14,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.chevron_right, size: 18, color: AimsColors.muted),
           ],
         ),
       ),

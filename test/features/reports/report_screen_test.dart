@@ -93,4 +93,11 @@ void main() {
     expect(find.text('Server laporan tidak dapat dihubungi.'), findsOneWidget);
     expect(find.text('Coba lagi'), findsOneWidget);
   });
+
+  testWidgets('report rows live in one surface per category', (tester) async {
+    await pumpScreen(tester, modules: const [MobileModule.audit]);
+
+    expect(find.byType(Card), findsNothing);
+    expect(find.text('Audit Closure'), findsOneWidget);
+  });
 }

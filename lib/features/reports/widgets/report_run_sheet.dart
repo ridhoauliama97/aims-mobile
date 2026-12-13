@@ -17,7 +17,12 @@ Future<void> showReportRunSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (context) => _ReportRunSheet(endpointId: endpointId, report: report),
+    backgroundColor: AimsColors.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    ),
+    builder: (context) =>
+        _ReportRunSheet(endpointId: endpointId, report: report),
   );
 }
 
@@ -114,7 +119,9 @@ class _ReportRunSheetState extends ConsumerState<_ReportRunSheet> {
                         .openFile(run.filePath!);
                     if (!opened && context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('PDF tersimpan di ${run.filePath}')),
+                        SnackBar(
+                          content: Text('PDF tersimpan di ${run.filePath}'),
+                        ),
                       );
                     }
                   },
@@ -210,15 +217,15 @@ class _ReportRunSheetState extends ConsumerState<_ReportRunSheet> {
               lastDate: DateTime(2100),
             );
             if (picked != null) {
-              setState(
-                () => _values[field.name] = formatReportDate(picked),
-              );
+              setState(() => _values[field.name] = formatReportDate(picked));
             }
           },
           child: InputDecorator(
             decoration: InputDecoration(labelText: label),
             child: Text(
-              value == null ? 'Pilih tanggal' : formatDate(DateTime.parse(value)),
+              value == null
+                  ? 'Pilih tanggal'
+                  : formatDate(DateTime.parse(value)),
             ),
           ),
         );
