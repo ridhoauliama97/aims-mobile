@@ -1,4 +1,6 @@
 import 'package:aims_mobile/app/app_shell.dart';
+import 'package:aims_mobile/features/tutorial/tutorial_keys.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,8 +41,20 @@ void main() {
         ),
       ],
     );
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
     await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AppShell)),
+    );
+    final keys = container.read(tutorialKeysProvider);
+    expect(find.byKey(keys.beranda), findsOneWidget);
+    expect(find.byKey(keys.laporan), findsOneWidget);
+    expect(find.byKey(keys.profil), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'x');
     await tester.tap(find.text('Laporan'));
