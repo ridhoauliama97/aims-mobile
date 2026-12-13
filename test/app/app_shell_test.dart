@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:showcaseview/showcaseview.dart';
 
 void main() {
   testWidgets('switches branches and preserves state', (tester) async {
@@ -52,9 +53,10 @@ void main() {
       tester.element(find.byType(AppShell)),
     );
     final keys = container.read(tutorialKeysProvider);
-    expect(find.byKey(keys.beranda), findsOneWidget);
-    expect(find.byKey(keys.laporan), findsOneWidget);
-    expect(find.byKey(keys.profil), findsOneWidget);
+    final showcase = ShowcaseView.get();
+    expect(showcase.isTargetRendered(keys.beranda), isTrue);
+    expect(showcase.isTargetRendered(keys.laporan), isTrue);
+    expect(showcase.isTargetRendered(keys.profil), isTrue);
 
     await tester.enterText(find.byType(TextField), 'x');
     await tester.tap(find.text('Laporan'));

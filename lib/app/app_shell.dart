@@ -1,21 +1,59 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:showcaseview/showcaseview.dart';
 
+import '../features/tutorial/tutorial_content.dart';
+import '../features/tutorial/tutorial_controller.dart';
 import '../features/tutorial/tutorial_keys.dart';
+import '../features/tutorial/widgets/tutorial_card.dart';
 import 'theme.dart';
 
-class AppShell extends ConsumerWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  late final ShowcaseView _showcase;
+
+  @override
+  void initState() {
+    super.initState();
+    _showcase = ShowcaseView.register(
+      onFinish: _markSeen,
+      onDismiss: (_) => _markSeen(),
+      overlayColor: AimsColors.ink,
+      overlayOpacity: 0.72,
+      disableScaleAnimation: true,
+      disableMovingAnimation: true,
+      skipIfTargetNotPresent: true,
+    );
+  }
+
+  void _markSeen() {
+    if (!mounted) {
+      return;
+    }
+    ref.read(tutorialControllerProvider.notifier).markSeen();
+  }
+
+  @override
+  void dispose() {
+    _showcase.unregister();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final keys = ref.watch(tutorialKeysProvider);
     return Scaffold(
-      body: shell,
-      bottomNavigationBar: _AimsBottomBar(shell: shell, keys: keys),
+      body: widget.shell,
+      bottomNavigationBar: _AimsBottomBar(shell: widget.shell, keys: keys),
     );
   }
 }
@@ -34,18 +72,21 @@ class _AimsBottomBar extends StatelessWidget {
         icon: Icons.home_outlined,
         selectedIcon: Icons.home,
         key: keys.beranda,
+        step: tutorialSteps[0],
       ),
       (
         label: 'Laporan',
         icon: Icons.bar_chart_outlined,
         selectedIcon: Icons.bar_chart,
         key: keys.laporan,
+        step: tutorialSteps[3],
       ),
       (
         label: 'Profil',
         icon: Icons.person_outline,
         selectedIcon: Icons.person,
         key: keys.profil,
+        step: tutorialSteps[4],
       ),
     ];
 
@@ -60,8 +101,18 @@ class _AimsBottomBar extends StatelessWidget {
           children: [
             for (var index = 0; index < items.length; index++)
               Expanded(
-                child: KeyedSubtree(
+                child: Showcase.withWidget(
                   key: items[index].key,
+                  container: TutorialCard(
+                    step: items[index].step,
+                    onNext: () => ShowcaseView.get().next(),
+                    onSkip: () => ShowcaseView.get().dismiss(),
+                  ),
+                  targetShapeBorder: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(10)),
+                  ),
+                  overlayColor: AimsColors.ink,
+                  overlayOpacity: 0.72,
                   child: _BottomBarItem(
                     label: items[index].label,
                     icon: items[index].icon,

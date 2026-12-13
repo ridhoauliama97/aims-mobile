@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fakes.dart';
+import '../../support/tutorial_host.dart';
 import '../../support/fixtures.dart';
 
 Future<void> pumpHome(
@@ -41,7 +42,7 @@ Future<void> pumpHome(
           return snapshots;
         }),
       ],
-      child: MaterialApp.router(routerConfig: router),
+      child: TutorialHost(child: MaterialApp.router(routerConfig: router)),
     ),
   );
   await tester.pumpAndSettle();

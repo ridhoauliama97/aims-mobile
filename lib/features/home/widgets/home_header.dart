@@ -1,10 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:showcaseview/showcaseview.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/http/app_failure.dart';
 import '../../session/session_controller.dart';
+import '../../tutorial/tutorial_content.dart';
+import '../../tutorial/tutorial_controller.dart';
 import '../../tutorial/tutorial_keys.dart';
+import '../../tutorial/widgets/tutorial_card.dart';
 import '../home_last_task.dart';
 import '../home_providers.dart';
 import 'home_last_task_card.dart';
@@ -34,70 +38,119 @@ class HomeHeader extends ConsumerWidget {
     final previousDay = previousWorkingDay(now ?? DateTime.now());
     final textTheme = Theme.of(context).textTheme;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Halo, $name', style: textTheme.headlineSmall),
-          const SizedBox(height: 2),
-          Text(subtitle, style: textTheme.bodySmall),
-          const SizedBox(height: 16),
-          Container(
-            decoration: BoxDecoration(
-              color: AimsColors.surface,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AimsColors.border),
-            ),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            child: dashboard.hasError
-                ? _SummaryError(
-                    error: dashboard.error!,
-                    onRetry: () => ref.invalidate(homeDashboardProvider),
-                  )
-                : dashboard.isLoading
-                ? const _LoadingSummary()
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text('RINGKASAN', style: _kicker),
-                          ),
-                          IconButton(
-                            tooltip: 'Muat ulang',
-                            onPressed: () =>
-                                ref.invalidate(homeDashboardProvider),
-                            icon: const Icon(
-                              Icons.refresh,
-                              size: 18,
-                              color: AimsColors.muted,
+    void next() => ShowcaseView.get().next();
+    void skip() => ShowcaseView.get().dismiss();
+
+    return _TutorialLauncher(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Halo, $name', style: textTheme.headlineSmall),
+            const SizedBox(height: 2),
+            Text(subtitle, style: textTheme.bodySmall),
+            const SizedBox(height: 16),
+            Container(
+              decoration: BoxDecoration(
+                color: AimsColors.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AimsColors.border),
+              ),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: dashboard.hasError
+                  ? _SummaryError(
+                      error: dashboard.error!,
+                      onRetry: () => ref.invalidate(homeDashboardProvider),
+                    )
+                  : dashboard.isLoading
+                  ? const _LoadingSummary()
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text('RINGKASAN', style: _kicker),
                             ),
+                            IconButton(
+                              tooltip: 'Muat ulang',
+                              onPressed: () =>
+                                  ref.invalidate(homeDashboardProvider),
+                              icon: const Icon(
+                                Icons.refresh,
+                                size: 18,
+                                color: AimsColors.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Showcase.withWidget(
+                          key: keys.chart,
+                          container: TutorialCard(
+                            step: tutorialSteps[1],
+                            onNext: next,
+                            onSkip: skip,
                           ),
-                        ],
-                      ),
-                      KeyedSubtree(
-                        key: keys.chart,
-                        child: HomeStatusChart(
-                          snapshots: dashboard.value ?? const [],
+                          targetShapeBorder: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(10)),
+                          ),
+                          overlayColor: AimsColors.ink,
+                          overlayOpacity: 0.72,
+                          child: HomeStatusChart(
+                            snapshots: dashboard.value ?? const [],
+                          ),
                         ),
-                      ),
-                      const Divider(height: 24),
-                      KeyedSubtree(
-                        key: keys.lastTask,
-                        child: HomeLastTaskCard(
-                          snapshots: dashboard.value ?? const [],
-                          previousDay: previousDay,
+                        const Divider(height: 24),
+                        Showcase.withWidget(
+                          key: keys.lastTask,
+                          container: TutorialCard(
+                            step: tutorialSteps[2],
+                            onNext: next,
+                            onSkip: skip,
+                          ),
+                          targetShapeBorder: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(10)),
+                          ),
+                          overlayColor: AimsColors.ink,
+                          overlayOpacity: 0.72,
+                          child: HomeLastTaskCard(
+                            snapshots: dashboard.value ?? const [],
+                            previousDay: previousDay,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-          ),
-        ],
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
+}
+
+class _TutorialLauncher extends ConsumerStatefulWidget {
+  const _TutorialLauncher({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_TutorialLauncher> createState() => _TutorialLauncherState();
+}
+
+class _TutorialLauncherState extends ConsumerState<_TutorialLauncher> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(tutorialControllerProvider.notifier).maybeStart();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 const _kicker = TextStyle(

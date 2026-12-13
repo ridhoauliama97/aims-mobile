@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -8,8 +9,10 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/config/api_config.dart';
 import '../../data/outbox/sync_engine.dart';
+import '../home/module_access.dart';
 import '../session/session_controller.dart';
 import '../sync/sync_controller.dart';
+import '../tutorial/tutorial_controller.dart';
 import 'profile_controller.dart';
 
 final avatarProvider = FutureProvider<Uint8List?>((ref) async {
@@ -98,6 +101,7 @@ class ProfileScreen extends ConsumerWidget {
     final avatar = ref.watch(avatarProvider).value;
     final sync = ref.watch(syncControllerProvider);
     final version = ref.watch(appVersionProvider).value ?? '-';
+    final canReplayTutorial = ref.watch(accessibleModulesProvider).isNotEmpty;
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -182,6 +186,27 @@ class ProfileScreen extends ConsumerWidget {
           Text('AIMS Mobile $version', style: textTheme.bodySmall),
           const SizedBox(height: 2),
           Text(ApiConfig.baseUrl, style: textTheme.labelSmall),
+          const SizedBox(height: 20),
+          const Divider(),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('Panduan aplikasi', style: textTheme.titleMedium),
+            subtitle: Text(
+              'Lihat lagi lima langkah pengenalan.',
+              style: textTheme.bodySmall,
+            ),
+            trailing: const Icon(
+              Icons.chevron_right,
+              size: 18,
+              color: AimsColors.muted,
+            ),
+            onTap: canReplayTutorial
+                ? () {
+                    ref.read(tutorialControllerProvider.notifier).replay();
+                    context.go('/home');
+                  }
+                : null,
+          ),
           const SizedBox(height: 28),
           OutlinedButton.icon(
             onPressed: () => _logout(context, ref, sync.pending),
