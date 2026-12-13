@@ -231,8 +231,9 @@ class _PlanList extends StatelessWidget {
       onRefresh: onRefresh,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         itemCount: plans.length + (hasMore ? 1 : 0),
-        separatorBuilder: (context, index) => const Divider(height: 1),
+        separatorBuilder: (context, index) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
           if (index == plans.length) {
             return Padding(
@@ -244,10 +245,18 @@ class _PlanList extends StatelessWidget {
             );
           }
           final plan = plans[index];
-          return AuditCard(
-            plan: plan,
-            isLead: userId != null && plan.leadAuditorUserId == userId,
-            onTap: () => context.push('/audits/${plan.id}'),
+          return Container(
+            decoration: BoxDecoration(
+              color: AimsColors.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AimsColors.border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: AuditCard(
+              plan: plan,
+              isLead: userId != null && plan.leadAuditorUserId == userId,
+              onTap: () => context.push('/audits/${plan.id}'),
+            ),
           );
         },
       ),

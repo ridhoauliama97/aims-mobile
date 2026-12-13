@@ -30,7 +30,7 @@ class FiveSScheduleCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(width: 4, color: statusColor(schedule.status)),
+            Container(width: 3, color: statusColor(schedule.status)),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),

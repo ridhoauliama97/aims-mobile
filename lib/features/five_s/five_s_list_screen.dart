@@ -236,8 +236,9 @@ class _FiveSList extends StatelessWidget {
       onRefresh: onRefresh,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         itemCount: schedules.length + (hasMore ? 1 : 0),
-        separatorBuilder: (context, index) => const Divider(height: 1),
+        separatorBuilder: (context, index) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
           if (index == schedules.length) {
             return Padding(
@@ -249,10 +250,18 @@ class _FiveSList extends StatelessWidget {
             );
           }
           final schedule = schedules[index];
-          return FiveSScheduleCard(
-            schedule: schedule,
-            areaLabel: labelFor(schedule),
-            onTap: () => context.push('/five-s/schedules/${schedule.id}'),
+          return Container(
+            decoration: BoxDecoration(
+              color: AimsColors.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AimsColors.border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: FiveSScheduleCard(
+              schedule: schedule,
+              areaLabel: labelFor(schedule),
+              onTap: () => context.push('/five-s/schedules/${schedule.id}'),
+            ),
           );
         },
       ),

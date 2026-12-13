@@ -26,7 +26,7 @@ class AuditCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(width: 4, color: statusColor(plan.status)),
+            Container(width: 3, color: statusColor(plan.status)),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
@@ -72,7 +72,10 @@ class AuditCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        _RoleChip(label: isLead ? 'Lead' : 'Anggota', emphasized: isLead),
+                        _RoleChip(
+                          label: isLead ? 'Lead' : 'Anggota',
+                          emphasized: isLead,
+                        ),
                       ],
                     ),
                   ],

@@ -259,7 +259,7 @@ class _P3List extends StatelessWidget {
           return Container(
             decoration: BoxDecoration(
               color: AimsColors.surface,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(color: AimsColors.border),
             ),
             clipBehavior: Clip.antiAlias,

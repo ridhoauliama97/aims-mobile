@@ -24,7 +24,7 @@ class CapaCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(width: 4, color: statusColor(capa.status)),
+            Container(width: 3, color: statusColor(capa.status)),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
