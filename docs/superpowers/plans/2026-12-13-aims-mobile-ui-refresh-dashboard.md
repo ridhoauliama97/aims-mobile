@@ -388,7 +388,7 @@ modules in order, calls the matching API method, maps rows (id, code from
 plan_no/schedule_no/action_no, title, status, updated_at), and catches `AppFailure` into
 `error`. `homeDashboardProvider` in `home_providers.dart`:
 
-```dart
+```
 final homeDashboardProvider = FutureProvider<List<HomeModuleSnapshot>>((ref) async {
   final modules = ref.watch(accessibleModulesProvider);
   final userId = ref.watch(currentUserIdProvider);
@@ -399,7 +399,7 @@ final homeDashboardProvider = FutureProvider<List<HomeModuleSnapshot>>((ref) asy
 
 - [ ] **Step 4: Write the failing repository test**
 
-```dart
+```
 test('keeps a failed module isolated and maps the others', () async {
   final api = FakeHomeApi()
     ..auditRows = [
@@ -431,7 +431,7 @@ Expected: PASS. Then `flutter test` (full) green.
 
 - [ ] **Step 6: Commit**
 
-```bash
+```
 git add lib/data/models/home_dashboard.dart lib/data/api/home_api.dart lib/data/repositories/home_repository.dart lib/features/home/home_status.dart lib/features/home/home_last_task.dart lib/features/home/home_providers.dart lib/app/data_providers.dart test/support/fakes.dart test/features/home test/data/repositories/home_repository_test.dart
 git commit -m "feat: add the home dashboard data layer"
 ```
@@ -469,7 +469,7 @@ git commit -m "feat: add the home dashboard data layer"
 
 - [ ] **Step 1: Write the failing header tests**
 
-```dart
+```
 testWidgets('renders the chart rows, legend, and the last task', (tester) async {
   final snapshots = [
     homeSnapshotFixture(module: MobileModule.audit, tasks: [
@@ -544,7 +544,7 @@ sees only its two tiles; audit-only router test lands on Audit Saya with the hea
 
 - [ ] **Step 6: Commit**
 
-```bash
+```
 git add lib/features/home lib/features/audits/audit_list_screen.dart lib/features/five_s/five_s_list_screen.dart lib/features/p3/p3_list_screen.dart lib/features/capa/capa_list_screen.dart test/features/home test/app/router_test.dart
 git commit -m "feat: add the home dashboard header and landing"
 ```
@@ -570,7 +570,7 @@ git commit -m "feat: add the home dashboard header and landing"
 
 Add a widget assertion that the report list renders rows without one `Card` per report:
 
-```dart
+```
 testWidgets('report rows live in one surface per category', (tester) async {
   await pumpScreen(tester, modules: const [MobileModule.audit]);
   expect(find.byType(Card), findsNothing);
@@ -600,7 +600,7 @@ Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
-```bash
+```
 git add lib/features/reports/report_screen.dart lib/features/reports/widgets/report_run_sheet.dart test/features/reports
 git commit -m "style: refine the report list and sheet"
 ```
@@ -623,7 +623,7 @@ git commit -m "style: refine the report list and sheet"
 
 - [ ] **Step 1: Write the failing card test**
 
-```dart
+```
 testWidgets('audit card shows the plan number, title, and status in the new surface', (tester) async {
   await tester.pumpWidget(MaterialApp(home: Scaffold(body: AuditCard(plan: auditPlanFixture()))));
   expect(find.text('AP-2026-0001'), findsOneWidget);
@@ -652,7 +652,7 @@ Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
-```bash
+```
 git add lib/features/audits/widgets/audit_card.dart lib/features/five_s/widgets/five_s_schedule_card.dart lib/features/p3/widgets/p3_schedule_card.dart lib/features/capa/widgets/capa_card.dart test/features/audits/audit_card_test.dart
 git commit -m "style: refresh the module list cards"
 ```
@@ -689,7 +689,7 @@ Expected: PASS.
 
 - [ ] **Step 4: Commit**
 
-```bash
+```
 git add lib/features/profile/profile_screen.dart lib/features/auth/login_screen.dart
 git commit -m "style: refresh the profile and login screens"
 ```
@@ -735,7 +735,7 @@ Run: `TEMP=D:/tmp TMP=D:/tmp flutter pub add showcaseview` → expect `showcasev
 
 `test/features/tutorial/tutorial_test.dart`:
 
-```dart
+```
 test('auto-start only for unseen users with at least one module', () {
   expect(shouldAutoStart(seen: false, moduleCount: 1), isTrue);
   expect(shouldAutoStart(seen: true, moduleCount: 1), isFalse);
@@ -777,7 +777,7 @@ Expected: PASS; full suite green.
 
 - [ ] **Step 5: Commit**
 
-```bash
+```
 git add pubspec.yaml pubspec.lock lib/features/tutorial lib/app/app_shell.dart lib/features/home/widgets/home_header.dart lib/features/profile/profile_screen.dart test/features/tutorial
 git commit -m "feat: add the five-step guided tutorial"
 ```
@@ -804,7 +804,7 @@ Change `version: 1.0.0+4` → `version: 1.0.0+5`.
 - [ ] **Step 3: Run analyze and the full suite**
 
 Run:
-```bash
+```
 TEMP=D:/tmp TMP=D:/tmp flutter analyze
 TEMP=D:/tmp TMP=D:/tmp flutter test
 ```
@@ -813,7 +813,7 @@ Expected: clean; all tests pass.
 - [ ] **Step 4: Build and install the signed APK**
 
 Run:
-```bash
+```
 GRADLE_USER_HOME=D:/gradle-home TEMP=D:/tmp TMP=D:/tmp bash tool/build_release.sh
 D:/platform-tools/adb.exe -s c320a869 install -r build/app/outputs/flutter-apk/aims-mobile-1.0.0+5.apk
 ```
@@ -838,8 +838,9 @@ Expected: versioned APK built; install over `1.0.0+4` succeeds without uninstall
 
 - [ ] **Step 6: Commit and push**
 
-```bash
+```
 git add README.md pubspec.yaml pubspec.lock
 git commit -m "docs: document the UI refresh and bump release"
 git push origin main
+```
 ```
