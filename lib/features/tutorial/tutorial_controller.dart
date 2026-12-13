@@ -22,7 +22,11 @@ class TutorialController extends Notifier<bool> {
 
   @override
   bool build() {
+    ref.watch(currentUserIdProvider);
     ref.onDispose(() => _timer?.cancel());
+    _timer?.cancel();
+    _pending = false;
+    _replayRequested = false;
     return false;
   }
 
