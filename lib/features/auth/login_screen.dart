@@ -28,7 +28,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.initState();
     Future.microtask(() async {
       final lastNik = await ref.read(loginPreferencesProvider).lastNik();
-      if (!mounted || lastNik == null || lastNik.isEmpty || _nik.text.isNotEmpty) {
+      if (!mounted ||
+          lastNik == null ||
+          lastNik.isEmpty ||
+          _nik.text.isNotEmpty) {
         return;
       }
       _nik.text = lastNik;
@@ -56,7 +59,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final login = ref.watch(loginControllerProvider);
     final session = ref.watch(sessionControllerProvider);
-    final sessionError = session is SessionUnauthenticated ? session.message : null;
+    final sessionError = session is SessionUnauthenticated
+        ? session.message
+        : null;
     final branding = ref.watch(brandingProvider).value ?? Branding.fallback;
     final logo = ref.watch(brandingLogoProvider).value;
 
@@ -78,7 +83,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
                         color: AimsColors.surface,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(10),
                         border: Border.all(color: AimsColors.border),
                       ),
                       child: Column(
@@ -91,7 +96,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             autofillHints: const [AutofillHints.username],
                             decoration: const InputDecoration(labelText: 'NIK'),
                             validator: (value) =>
-                                value == null || value.trim().isEmpty ? 'NIK wajib diisi' : null,
+                                value == null || value.trim().isEmpty
+                                ? 'NIK wajib diisi'
+                                : null,
                           ),
                           const SizedBox(height: 16),
                           TextFormField(
@@ -103,22 +110,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             decoration: InputDecoration(
                               labelText: 'Password',
                               suffixIcon: IconButton(
-                                tooltip: _obscure ? 'Tampilkan password' : 'Sembunyikan password',
+                                tooltip: _obscure
+                                    ? 'Tampilkan password'
+                                    : 'Sembunyikan password',
                                 icon: Icon(
-                                  _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                                  _obscure
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
                                 ),
-                                onPressed: () => setState(() => _obscure = !_obscure),
+                                onPressed: () =>
+                                    setState(() => _obscure = !_obscure),
                               ),
                             ),
-                            validator: (value) =>
-                                value == null || value.isEmpty ? 'Password wajib diisi' : null,
+                            validator: (value) => value == null || value.isEmpty
+                                ? 'Password wajib diisi'
+                                : null,
                             onFieldSubmitted: (_) => _submit(),
                           ),
                           if (login.error != null || sessionError != null) ...[
                             const SizedBox(height: 16),
                             Text(
                               login.error ?? sessionError!,
-                              style: const TextStyle(color: AimsColors.nonComply),
+                              style: const TextStyle(
+                                color: AimsColors.nonComply,
+                              ),
                             ),
                           ],
                           const SizedBox(height: 24),
@@ -128,7 +143,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ? const SizedBox(
                                     width: 20,
                                     height: 20,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
                                   )
                                 : const Text('Masuk'),
                           ),
@@ -136,10 +153,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    const Text(
+                    Text(
                       'Gunakan NIK dan password AIMS Anda.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: AimsColors.muted),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
                 ),
@@ -172,7 +189,7 @@ class _BrandHeader extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: AimsColors.navy,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
               branding.appName.isEmpty ? 'A' : branding.appName.substring(0, 1),

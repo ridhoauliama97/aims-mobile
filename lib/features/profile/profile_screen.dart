@@ -115,7 +115,9 @@ class ProfileScreen extends ConsumerWidget {
                     : null,
                 child: avatar == null || avatar.isEmpty
                     ? Text(
-                        profile.fullname.isEmpty ? 'A' : profile.fullname.substring(0, 1),
+                        profile.fullname.isEmpty
+                            ? 'A'
+                            : profile.fullname.substring(0, 1),
                         style: const TextStyle(
                           fontFamily: 'Plus Jakarta Sans',
                           fontSize: 26,
@@ -160,9 +162,9 @@ class ProfileScreen extends ConsumerWidget {
             style: textTheme.bodySmall,
           ),
           if (sync.lastStatus == SyncStatus.offline)
-            const Text(
+            Text(
               'Offline. Data tersimpan di perangkat.',
-              style: TextStyle(fontSize: 13, color: AimsColors.pending),
+              style: textTheme.bodySmall?.copyWith(color: AimsColors.pending),
             ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
@@ -183,7 +185,11 @@ class ProfileScreen extends ConsumerWidget {
           const SizedBox(height: 28),
           OutlinedButton.icon(
             onPressed: () => _logout(context, ref, sync.pending),
-            icon: const Icon(Icons.logout, size: 18, color: AimsColors.nonComply),
+            icon: const Icon(
+              Icons.logout,
+              size: 18,
+              color: AimsColors.nonComply,
+            ),
             label: const Text(
               'Keluar',
               style: TextStyle(color: AimsColors.nonComply),
