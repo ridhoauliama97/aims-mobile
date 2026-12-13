@@ -835,4 +835,3 @@ git add README.md pubspec.yaml pubspec.lock
 git commit -m "docs: document the UI refresh and bump release"
 git push origin main
 ```
-```

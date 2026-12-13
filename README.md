@@ -2,6 +2,8 @@
 
 Android field app for **AIMS Internal Audit**. Covers four modules: Audit Internal (checklist, findings, evidence, submit), 5S (patrol and assessment), P3 (field leader assessment), and CAPA (owner execution: root cause, plan, due date, evidence, submit). Answers, assessments, plan text, and photos are kept locally when the company WiFi drops and are synced when it returns. A Beranda / Laporan / Profil bottom bar links the module hub, the external report catalog for the user's module, and the profile.
 
+The UI uses Plus Jakarta Sans with a warm editorial palette (paper background, navy ink, blue actions), a custom bottom bar, and a home dashboard with a status chart and the previous workday's last task. A five-step guided tutorial runs once per user on Beranda and can be replayed from Profil. Current release: `1.0.0+5`.
+
 Backend: NestJS + Fastify + PostgreSQL in `Z:\aims\aims` (the API at `/api/v1`).
 
 ## Prerequisites
@@ -23,7 +25,7 @@ The release build has no fallback: `API_BASE_URL` must be provided through `conf
 
 ## Backend prerequisites
 
-- Deploy the `mine=true` filter on `GET /api/v1/audit-plans` (see the backend plan/working tree). The app always calls `mine=true&page=1&page_size=50`.
+- Deploy the `mine=true` filter on `GET /api/v1/audit-plans` (see the backend plan/working tree). The app always calls `mine=true&page=1&page_size=500`.
 - Each field auditor must have an access scope covering the audited unit(s), or scope `ALL`. `mine=true` is still combined with the server scope filter.
 - The audit programme needs a published checklist whose ISO version matches the programme profile.
 - Report access needs `reports:read` on the module roles (`AUDIT_*`, `FIVE_S_*`, `P3_*`, `CAPA_VERIFIER`, `FINDING_OWNER`) and `audit_programs:read` on `AUDITOR`/`AUDIT_VERIFIER` for the Annual Audit Plan picker. These grants are applied in the deployed database.
@@ -36,7 +38,7 @@ flutter analyze
 flutter test
 ```
 
-Current suite: 277 unit and widget tests covering the four modules, the module access resolver, the report catalog/parameters/job runner, per-user storage, list/detail caches, offline outbox ordering/retry, evidence idempotency, CAPA field recovery, submit/transition guards, and session isolation.
+Current suite: 308 unit and widget tests covering the four modules, the module access resolver, the report catalog/parameters/job runner, per-user storage, list/detail caches, offline outbox ordering/retry, evidence idempotency, CAPA field recovery, submit/transition guards, and session isolation.
 
 On a connected device or emulator, run the boot smoke test with:
 
@@ -73,7 +75,12 @@ Auditors install the APK manually:
 ## Navigation and reports
 
 - Bottom bar: **Beranda**, **Laporan**, **Profil**.
-- Beranda lands on the user's single mobile module (Audit, 5S, P3, or CAPA). `SYSTEM_ADMIN` sees the four-module hub.
+- Beranda shows the shared dashboard header (greeting, Ringkasan chart, last task from the previous Monday–Friday) above the landing content:
+  - one module: that module's list (Audit Saya, 5S Saya, P3 Saya, or CAPA);
+  - two or more modules: a filtered module hub (a `SYSTEM_ADMIN` sees all four);
+  - zero modules: the empty state, without the header or the tutorial.
+- The dashboard chart counts the user's tasks per module (done, running, waiting, other) from the same list endpoints, so an unavailable module keeps its row with a dash instead of hiding the others.
+- The tutorial highlights Beranda, the chart, the last task, Laporan, and Profil. It is stored per user as `tutorial.seen.<userId>` and is marked seen on Lewati or Selesai; Profil → Panduan aplikasi replays it.
 - Laporan mirrors the external report catalog through the backend integration and filters it to the user's mobile module:
   - `Internal Audit` (26 reports), `5S Management`, `P3 Leadership`, `Findings, NCR & CAPA`.
 - Each report opens a parameter sheet (`organization_unit_id`, period, status, and `audit_program_id` when required), runs an async job, downloads the PDF, and opens it with the system viewer.
@@ -113,7 +120,7 @@ Cache and outbox are per user. Logging out keeps them; the login screen never mi
 lib/app/            bootstrap, router, theme, DI providers
 lib/core/           config, HTTP/session, storage, connectivity, shared widgets
 lib/data/           API clients, models, cache, outbox, repositories
-lib/features/       auth, session, audits, five_s, p3, capa, reports, sync, profile, splash
+lib/features/       auth, session, home, tutorials, audits, five_s, p3, capa, reports, sync, profile, splash
 test/               unit and widget tests
 integration_test/   device smoke tests
 docs/               design specs, implementation plans, manual E2E
