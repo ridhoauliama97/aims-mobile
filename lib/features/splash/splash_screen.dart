@@ -41,7 +41,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
             Text(
               branding?.appName ?? 'AIMS',
               style: const TextStyle(
-                fontFamily: 'Barlow Semi Condensed',
+                fontFamily: 'Plus Jakarta Sans',
                 fontSize: 34,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
@@ -53,7 +53,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
               branding?.appSubtitle ?? 'Audit & Improvement Management System',
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontFamily: 'Barlow',
+                fontFamily: 'Plus Jakarta Sans',
                 fontSize: 13,
                 color: Colors.white70,
               ),

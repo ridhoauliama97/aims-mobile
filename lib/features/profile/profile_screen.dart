@@ -117,7 +117,7 @@ class ProfileScreen extends ConsumerWidget {
                     ? Text(
                         profile.fullname.isEmpty ? 'A' : profile.fullname.substring(0, 1),
                         style: const TextStyle(
-                          fontFamily: 'Barlow Semi Condensed',
+                          fontFamily: 'Plus Jakarta Sans',
                           fontSize: 26,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,

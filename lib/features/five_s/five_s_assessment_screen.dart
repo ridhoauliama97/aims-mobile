@@ -679,7 +679,7 @@ class _ScoreChip extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          fontFamily: 'Barlow',
+          fontFamily: 'Plus Jakarta Sans',
           fontSize: 12,
           fontWeight: emphasized ? FontWeight.w600 : FontWeight.w500,
           color: color,

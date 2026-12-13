@@ -177,7 +177,7 @@ class _BrandHeader extends StatelessWidget {
             child: Text(
               branding.appName.isEmpty ? 'A' : branding.appName.substring(0, 1),
               style: const TextStyle(
-                fontFamily: 'Barlow Semi Condensed',
+                fontFamily: 'Plus Jakarta Sans',
                 fontSize: 30,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,

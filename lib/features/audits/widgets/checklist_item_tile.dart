@@ -75,7 +75,7 @@ class ChecklistItemTile extends StatelessWidget {
                             Text(
                               'Temuan ${item.finding!.findingNo ?? ''}',
                               style: const TextStyle(
-                                fontFamily: 'Barlow',
+                                fontFamily: 'Plus Jakarta Sans',
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: AimsColors.nonComply,

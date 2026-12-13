@@ -88,7 +88,7 @@ class DomainRail extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontFamily: 'Barlow',
+                        fontFamily: 'Plus Jakarta Sans',
                         fontSize: 13,
                         fontWeight: active
                             ? FontWeight.w600
