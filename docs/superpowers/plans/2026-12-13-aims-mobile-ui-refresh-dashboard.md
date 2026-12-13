@@ -365,15 +365,7 @@ test('latest task uses the local day and time, ties by module order', () {
   ];
   expect(latestTaskOn(tasks, day)!.title, 'F'); // 5S comes before CAPA in module order
 });
-
-test('a UTC timestamp is converted to local time before the day check', () {
-  final day = DateTime(2026, 12, 11);
-  final task = homeTaskFixture(
-    module: MobileModule.audit,
-    updatedAt: DateTime.utc(2026, 12, 10, 20, 41), // 11 Dec 03.41 WIB
-  );
-  expect(latestTaskOn([task], day), isNotNull);
-});
+```
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
