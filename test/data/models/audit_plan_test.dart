@@ -50,7 +50,22 @@ void main() {
         {'organization_unit_id': 'u1'},
       ],
       'findings': [
-        {'id': 'f1', 'finding_no': 'F-1', 'status': 'open', 'title': 'Temuan'},
+        {
+          'id': 'f1',
+          'finding_no': 'F-1',
+          'status': 'assigned',
+          'title': 'Temuan',
+          'due_date': '2026-12-31',
+          'corrective_actions': [
+            {
+              'id': 'c1',
+              'action_no': 'CAPA-1',
+              'title': 'Perbaikan',
+              'status': 'open',
+              'due_date': '2026-12-31',
+            },
+          ],
+        },
       ],
     });
 
@@ -58,6 +73,11 @@ void main() {
     expect(detail.actions.single.actionCode, 'submit');
     expect(detail.auditors.single.isLead, isTrue);
     expect(detail.findings.single.findingNo, 'F-1');
+    expect(detail.findings.single.dueDate?.year, 2026);
+    expect(
+      detail.findings.single.correctiveActions.single.status,
+      'open',
+    );
     expect(detail.toJson()['execution']['id'], 'e1');
   });
 

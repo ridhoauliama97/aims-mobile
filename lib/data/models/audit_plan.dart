@@ -128,6 +128,8 @@ class PlanFindingRef {
     required this.findingNo,
     required this.status,
     required this.title,
+    this.dueDate,
+    this.correctiveActions = const [],
   });
 
   factory PlanFindingRef.fromJson(Map<String, dynamic> json) {
@@ -136,6 +138,11 @@ class PlanFindingRef {
       findingNo: json['finding_no'] as String?,
       status: json['status'] as String? ?? '',
       title: json['title'] as String? ?? '',
+      dueDate: _date(json['due_date']),
+      correctiveActions: _list(
+        json['corrective_actions'],
+        PlanCapaRef.fromJson,
+      ),
     );
   }
 
@@ -143,12 +150,52 @@ class PlanFindingRef {
   final String? findingNo;
   final String status;
   final String title;
+  final DateTime? dueDate;
+  final List<PlanCapaRef> correctiveActions;
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'finding_no': findingNo,
     'status': status,
     'title': title,
+    'due_date': dueDate?.toIso8601String(),
+    'corrective_actions': [
+      for (final action in correctiveActions) action.toJson(),
+    ],
+  };
+}
+
+class PlanCapaRef {
+  const PlanCapaRef({
+    required this.id,
+    required this.actionNo,
+    required this.title,
+    required this.status,
+    this.dueDate,
+  });
+
+  factory PlanCapaRef.fromJson(Map<String, dynamic> json) {
+    return PlanCapaRef(
+      id: json['id'] as String,
+      actionNo: json['action_no'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      status: json['status'] as String? ?? '',
+      dueDate: _date(json['due_date']),
+    );
+  }
+
+  final String id;
+  final String actionNo;
+  final String title;
+  final String status;
+  final DateTime? dueDate;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'action_no': actionNo,
+    'title': title,
+    'status': status,
+    'due_date': dueDate?.toIso8601String(),
   };
 }
 

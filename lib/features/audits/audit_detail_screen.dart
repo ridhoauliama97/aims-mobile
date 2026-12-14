@@ -11,6 +11,7 @@ import 'audit_detail_controller.dart';
 import '../sync/sync_banner.dart';
 import 'start_audit_sheet.dart';
 import 'submit_dialog.dart';
+import 'widgets/plan_finding_card.dart';
 
 class AuditDetailScreen extends ConsumerStatefulWidget {
   const AuditDetailScreen({super.key, required this.planId});
@@ -261,10 +262,11 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
                 else
                   ...plan.findings.map(
                     (finding) => Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        '${finding.findingNo ?? finding.id} — ${finding.title}',
-                        style: Theme.of(context).textTheme.bodySmall,
+                      padding: const EdgeInsets.only(top: 8),
+                      child: PlanFindingCard(
+                        finding: finding,
+                        onTap: () =>
+                            context.push('/capa/findings/${finding.id}'),
                       ),
                     ),
                   ),
