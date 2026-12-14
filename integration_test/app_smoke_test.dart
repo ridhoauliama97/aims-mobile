@@ -10,14 +10,14 @@ void main() {
     for (var i = 0; i < 50; i++) {
       await tester.pump(const Duration(milliseconds: 200));
       if (find.text('Masuk').evaluate().isNotEmpty ||
-          find.textContaining('Halo,').evaluate().isNotEmpty) {
+          find.textContaining('Welcome back!,').evaluate().isNotEmpty) {
         break;
       }
     }
 
     expect(
       find.text('Masuk').evaluate().isNotEmpty ||
-          find.textContaining('Halo,').evaluate().isNotEmpty,
+          find.textContaining('Welcome back!,').evaluate().isNotEmpty,
       isTrue,
     );
   });

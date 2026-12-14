@@ -1,8 +1,8 @@
 # AIMS Mobile
 
-Android field app for **AIMS Internal Audit**. Covers four modules: Audit Internal (checklist, findings, evidence, submit), 5S (patrol and assessment), P3 (field leader assessment), and CAPA (owner execution: root cause, plan, due date, evidence, submit). Answers, assessments, plan text, and photos are kept locally when the company WiFi drops and are synced when it returns. A Beranda / Laporan / Profil bottom bar links the module hub, the external report catalog for the user's module, and the profile.
+Android field app for **AIMS Internal Audit**. Covers four modules: Audit Internal (create a startable plan, checklist, findings, evidence, submit), 5S (create a schedule, patrol and assessment), P3 (create a schedule from Leader Standard Work, field leader assessment), and Temuan & CAPA (findings plus owner execution: create, root cause, plan, due date, evidence, submit). Answers, assessments, plan text, and photos are kept locally when the company WiFi drops and are synced when it returns. A Beranda / Laporan / Profil bottom bar links the module hub, the external report catalog for the user's module, and the profile.
 
-The UI uses Plus Jakarta Sans with a warm editorial palette (paper background, navy ink, blue actions), a custom bottom bar, and a home dashboard with a status chart and the previous workday's last task. A five-step guided tutorial runs once per user on Beranda and can be replayed from Profil. Current release: `1.0.0+5`.
+The UI uses Plus Jakarta Sans with a warm editorial palette (paper background, navy ink, blue actions), a custom bottom bar, and a home dashboard with a status chart and the previous workday's last task. Lists and forms use a shared page header, visible scrollbar with a “Gulir” cue, and a sticky action bar. A five-step guided tutorial runs once per user on Beranda and can be replayed from Profil. Current release: `1.0.0+6`.
 
 Backend: NestJS + Fastify + PostgreSQL in `Z:\aims\aims` (the API at `/api/v1`).
 
@@ -25,11 +25,38 @@ The release build has no fallback: `API_BASE_URL` must be provided through `conf
 
 ## Backend prerequisites
 
-- Deploy the `mine=true` filter on `GET /api/v1/audit-plans` (see the backend plan/working tree). The app always calls `mine=true&page=1&page_size=500`.
-- Each field auditor must have an access scope covering the audited unit(s), or scope `ALL`. `mine=true` is still combined with the server scope filter.
-- The audit programme needs a published checklist whose ISO version matches the programme profile.
+- `GET /api/v1/audit-plans` supports `mine`. Audit Manager/Verifier and system admins list all plans in scope; an Auditor lists `mine=true`. Each field auditor still needs an access scope covering the audited unit(s), or scope `ALL`.
+- 5S/P3 lists omit `assessor_user_id` for Coordinator/Verifier/Leader (all in scope) and set it to the current user for an Assessor.
+- `POST /api/v1/qms-profiles/:id/activate` must be deployed. The mobile CRUD demo creates the ISO 9001 QMS profile as a draft, then activates it.
+- The audit programme needs a published checklist whose ISO version matches the programme profile, and an active ISO 9001 QMS profile plus retention class. The seed below creates these.
 - Report access needs `reports:read` on the module roles (`AUDIT_*`, `FIVE_S_*`, `P3_*`, `CAPA_VERIFIER`, `FINDING_OWNER`) and `audit_programs:read` on `AUDITOR`/`AUDIT_VERIFIER` for the Annual Audit Plan picker. These grants are applied in the deployed database.
 - The external report integration endpoint `aims` (`/reports/external-endpoints`) must be active and reachable from the API server.
+
+## Demo data
+
+`tool/seed_demo_divisions.mjs` creates the division demo set through the admin API. It is idempotent by username, code, and title, and never deletes data.
+
+- 11 users: `demo.audit.{head,member,verifier}`, `demo.5s.{coordinator,assessor}`, `demo.p3.{coordinator,assessor,verifier,leader}`, and `demo.capa.{owner,verifier}`. Display names follow `Demo User - <position/division>`.
+- 5 access scopes: Internal Audit, Produksi Inject (audit), Area Produksi A, Produksi Inject (P3), and QA.
+- ISO 9001/QMS master data: standard and version, an active default QMS profile, retention class, question bank, published checklist, audit programme, P3 operational control + Leader Standard Work, and 5S operational control + area QMS defaults.
+- Demo records: an in-progress audit execution, scheduled 5S and P3 schedules, and an assigned finding with a CAPA submitted for verification (with a placeholder PDF).
+
+Preview the plan without writing:
+
+```bash
+AIMS_BASE_URL=http://192.168.11.2:3200/api/v1 node tool/seed_demo_divisions.mjs --dry-run
+```
+
+Apply it (back up `iams_db` first):
+
+```bash
+AIMS_BASE_URL=http://192.168.11.2:3200/api/v1 \
+ADMIN_USERNAME=<admin> ADMIN_PASSWORD=<admin-password> \
+DEMO_PASSWORD=<demo-password> SEED_CONFIRM=yes \
+node tool/seed_demo_divisions.mjs
+```
+
+The last run writes `tool/.seed-demo-last-run.json` (gitignored). All demo users share `DEMO_PASSWORD`; they hold only module roles, never `SYSTEM_ADMIN`.
 
 ## Quality gate
 
@@ -38,7 +65,7 @@ flutter analyze
 flutter test
 ```
 
-Current suite: 309 unit and widget tests covering the four modules, the module access resolver, the report catalog/parameters/job runner, per-user storage, list/detail caches, offline outbox ordering/retry, evidence idempotency, CAPA field recovery, submit/transition guards, and session isolation.
+Current suite: 346 unit and widget tests covering the four modules, the audit plan wizard, the 5S/P3 create forms, findings and CAPA create, role-based list scopes, the lookup picker, the module access resolver, the report catalog/parameters/job runner, per-user storage, list/detail caches, offline outbox ordering/retry, evidence idempotency, CAPA field recovery, submit/transition guards, and session isolation.
 
 On a connected device or emulator, run the boot smoke test with:
 
@@ -101,10 +128,18 @@ Auditors install the APK manually:
 
 Cache and outbox are per user. Logging out keeps them; the login screen never mixes one user's queue with another. "Keluar dan buang data" deletes only the current user's directory.
 
+## Mobile create and edit
+
+- **Audit**: the list FAB opens a three-step wizard (Rencana → Tim & scope → Jadwal). It creates the plan, scope, auditor team, and schedule, then transitions the plan to `scheduled`. Start uses the existing published-checklist picker. A partial failure keeps the plan id and retries without creating a second plan.
+- **5S**: the list FAB creates a schedule from an area, title, start time, and assessor, then performs `schedule`.
+- **P3**: the list FAB creates a schedule from Leader Standard Work, a published template, an assessor, and a start time. Leader employee, unit, QMS profile/control, objective, criteria, and evidence are derived from the LSW; incomplete QMS context blocks submit.
+- **Temuan & CAPA**: two tabs. A Finding Owner sees assigned findings from `/home/my-work`; other readers see `/findings`. Finding detail opens “Buat CAPA” (title, action type, planned start, due date, optional root cause), then refreshes the CAPA list.
+- Edit and comment-only transitions reuse the existing detail actions. 5S/P3 verification, finding assignment, and CAPA effectiveness/close stay in the web app.
+
 ## v1 limits
 
-- Audit Internal, 5S, P3, and CAPA owner execution only. CAPA create, assign, verify, close, reject, cancel, and effectiveness review stay in the web app.
-- Findings can only be raised from a `non_comply` answer that is already confirmed by the server (no offline creation before the answer syncs).
+- Mobile supports create/edit for audit plans, 5S/P3 schedules, findings, and CAPA. Assign, verify, close, reject, cancel, effectiveness review, 5S/P3 verification, and finding assignment stay in the web app.
+- Findings can only be raised from a `non_comply` answer that is already confirmed by the server (no offline creation before the answer syncs, and no manual finding-create screen).
 - Audit `start`/`submit`, CAPA transitions, root-cause CRUD, and due-date changes are online-only. Submit is blocked while the CAPA outbox has pending work.
 - The CAPA list shows every CAPA in the user's scope; the list API has no assignee filter.
 - The Report tab only exposes the four mobile categories; the other catalog categories (KPI, Training, Document, Kaizen, etc.) stay web-only.
@@ -124,7 +159,7 @@ lib/features/       auth, session, home, tutorials, audits, five_s, p3, capa, re
 test/               unit and widget tests
 integration_test/   device smoke tests
 docs/               design specs, implementation plans, manual E2E
-tool/               release build script
+tool/               release build script and division demo seed
 ```
 
 Design specs and plans: `docs/superpowers/specs/` and `docs/superpowers/plans/`.
