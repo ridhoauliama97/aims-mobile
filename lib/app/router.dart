@@ -30,6 +30,14 @@ final routerProvider = Provider<GoRouter>((ref) {
     refresh.value += 1;
   });
 
+  String? landing() {
+    final session = ref.read(sessionControllerProvider);
+    if (session is! SessionAuthenticated) {
+      return null;
+    }
+    return homeLandingLocation(mobileModulesFor(session.profile));
+  }
+
   return GoRouter(
     initialLocation: '/splash',
     refreshListenable: refresh,
@@ -45,8 +53,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (session is SessionAuthenticated &&
           (path == '/splash' || path == '/login')) {
         // Land directly so a single-module user skips the hub after login.
-        return homeLandingLocation(ref.read(accessibleModulesProvider)) ??
-            '/home';
+        return landing() ?? '/home';
       }
       return null;
     },
@@ -67,9 +74,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/home',
                 builder: (context, state) => const HomeScreen(),
-                redirect: (context, state) => homeLandingLocation(
-                  ref.read(accessibleModulesProvider),
-                ),
+                redirect: (context, state) => landing(),
               ),
               GoRoute(
                 path: '/audits',
