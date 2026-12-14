@@ -69,24 +69,49 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
     }
   }
 
-  Future<void> _beginVerification() => _transition(
-    'begin_verification',
-    title: 'Mulai verifikasi?',
-    message: 'Audit akan masuk ke tahap verifikasi.',
-  );
+  Future<void> _approve() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Setujui audit?'),
+        content: const Text('Status audit akan berubah menjadi Selesai.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Setujui'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+    final controller = ref.read(
+      auditDetailControllerProvider(widget.planId).notifier,
+    );
+    _report(await controller.approve());
+  }
 
-  Future<void> _verify() => _transition(
-    'verify',
-    title: 'Setujui audit?',
-    message: 'Status audit akan berubah menjadi Selesai.',
-  );
-
-  Future<void> _reject() => _transition(
-    'reject',
-    title: 'Tolak audit',
-    message: 'Audit akan kembali ke status Berjalan.',
-    requiresComment: true,
-  );
+  Future<void> _reject() async {
+    final comment = await showDialog<String>(
+      context: context,
+      builder: (context) => const _CommentDialog(
+        title: 'Tolak audit',
+        message: 'Audit akan kembali ke status Berjalan.',
+      ),
+    );
+    if (comment == null) {
+      return;
+    }
+    final controller = ref.read(
+      auditDetailControllerProvider(widget.planId).notifier,
+    );
+    _report(await controller.reject(comment));
+  }
 
   Future<void> _close() => _transition(
     'close',
@@ -137,7 +162,10 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
         return;
       }
     }
-    final ok = await controller.transition(action, comment: comment);
+    _report(await controller.transition(action, comment: comment));
+  }
+
+  void _report(bool ok) {
     if (!mounted) {
       return;
     }
@@ -285,8 +313,7 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
               onStart: _startAudit,
               onOpen: () => context.push('/executions/${value.value!.plan.execution!.id}'),
               onSubmit: _submitAudit,
-              onBeginVerification: _beginVerification,
-              onVerify: _verify,
+              onApprove: _approve,
               onReject: _reject,
               onClose: _close,
             ),
@@ -389,8 +416,7 @@ class _ActionBar extends StatelessWidget {
     required this.onStart,
     required this.onOpen,
     required this.onSubmit,
-    required this.onBeginVerification,
-    required this.onVerify,
+    required this.onApprove,
     required this.onReject,
     required this.onClose,
   });
@@ -399,14 +425,17 @@ class _ActionBar extends StatelessWidget {
   final Future<void> Function() onStart;
   final VoidCallback onOpen;
   final VoidCallback onSubmit;
-  final Future<void> Function() onBeginVerification;
-  final Future<void> Function() onVerify;
+  final Future<void> Function() onApprove;
   final Future<void> Function() onReject;
   final Future<void> Function() onClose;
 
   @override
   Widget build(BuildContext context) {
     final plan = state.plan;
+    final status = plan.summary.status;
+    final canReview =
+        (status == 'submitted' || status == 'verification') &&
+        (state.canBeginVerification || state.canVerify || state.canReject);
     Widget? action;
     if (state.transitioning) {
       action = const Center(
@@ -416,29 +445,22 @@ class _ActionBar extends StatelessWidget {
           child: CircularProgressIndicator(strokeWidth: 2),
         ),
       );
-    } else if (state.canBeginVerification) {
-      action = FilledButton(
-        onPressed: onBeginVerification,
-        child: const Text('Mulai Verifikasi'),
-      );
-    } else if (state.canVerify || state.canReject) {
+    } else if (canReview) {
       action = Row(
         children: [
-          if (state.canReject)
-            Expanded(
-              child: OutlinedButton(
-                onPressed: onReject,
-                child: const Text('Tolak'),
-              ),
+          Expanded(
+            child: OutlinedButton(
+              onPressed: onReject,
+              child: const Text('Tolak'),
             ),
-          if (state.canReject && state.canVerify) const SizedBox(width: 8),
-          if (state.canVerify)
-            Expanded(
-              child: FilledButton(
-                onPressed: onVerify,
-                child: const Text('Setujui'),
-              ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: FilledButton(
+              onPressed: onApprove,
+              child: const Text('Setujui'),
             ),
+          ),
         ],
       );
     } else if (state.canClose) {

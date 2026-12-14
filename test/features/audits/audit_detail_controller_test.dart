@@ -159,4 +159,49 @@ void main() {
     expect(state.plan.summary.status, 'submitted');
     expect(state.transitionError?.message, 'Transisi tidak diizinkan.');
   });
+
+  test('approve chains begin_verification and verify', () async {
+    api.detailResult = detailFixture(
+      status: 'submitted',
+      actions: ['begin_verification'],
+    );
+    await container.read(auditDetailControllerProvider('p1').future);
+    api.detailResult = detailFixture(
+      status: 'verification',
+      actions: ['verify', 'reject'],
+    );
+
+    final ok = await container
+        .read(auditDetailControllerProvider('p1').notifier)
+        .approve();
+
+    expect(ok, isTrue);
+    expect(api.transitions, ['begin_verification', 'verify']);
+  });
+
+  test('a failed verify refreshes to the verification state', () async {
+    api.detailResult = detailFixture(
+      status: 'submitted',
+      actions: ['begin_verification'],
+    );
+    await container.read(auditDetailControllerProvider('p1').future);
+    api.detailResult = detailFixture(
+      status: 'verification',
+      actions: ['verify', 'reject'],
+    );
+    api.transitionErrors['verify'] = const AppFailure(
+      message: 'Server menolak verifikasi.',
+      statusCode: 400,
+    );
+
+    final ok = await container
+        .read(auditDetailControllerProvider('p1').notifier)
+        .approve();
+
+    expect(ok, isFalse);
+    final state = container.read(auditDetailControllerProvider('p1')).value!;
+    expect(state.plan.summary.status, 'verification');
+    expect(state.canVerify, isTrue);
+    expect(state.transitionError?.message, 'Server menolak verifikasi.');
+  });
 }

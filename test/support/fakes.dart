@@ -163,6 +163,7 @@ class FakeAuditPlanApi implements AuditPlanApi {
   Object? addAuditorError;
   Object? addScheduleError;
   Object? transitionError;
+  final Map<String, Object?> transitionErrors = {};
 
   @override
   Future<PageResult<AuditPlanSummary>> listPlans({
@@ -243,6 +244,10 @@ class FakeAuditPlanApi implements AuditPlanApi {
   }) async {
     calls.add(action);
     transitions.add(action);
+    final actionError = transitionErrors[action];
+    if (actionError != null) {
+      throw actionError;
+    }
     if (transitionError != null) {
       throw transitionError!;
     }

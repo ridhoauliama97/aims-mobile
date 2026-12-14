@@ -171,13 +171,17 @@ class AuditDetailController extends AsyncNotifier<AuditDetailState> {
       ref.invalidate(auditListControllerProvider);
       return true;
     } on AppFailure catch (failure) {
+      await refresh();
+      final latest = state.value ?? current;
       state = AsyncData(
-        current.copyWith(transitioning: false, transitionError: failure),
+        latest.copyWith(transitioning: false, transitionError: failure),
       );
       return false;
     } catch (_) {
+      await refresh();
+      final latest = state.value ?? current;
       state = AsyncData(
-        current.copyWith(
+        latest.copyWith(
           transitioning: false,
           transitionError: const AppFailure(
             message: 'Tidak dapat memperbarui status audit.',
@@ -186,6 +190,22 @@ class AuditDetailController extends AsyncNotifier<AuditDetailState> {
       );
       return false;
     }
+  }
+
+  Future<bool> approve() async {
+    final status = state.value?.plan.summary.status;
+    if (status == 'submitted' && !await transition('begin_verification')) {
+      return false;
+    }
+    return transition('verify');
+  }
+
+  Future<bool> reject(String comment) async {
+    final status = state.value?.plan.summary.status;
+    if (status == 'submitted' && !await transition('begin_verification')) {
+      return false;
+    }
+    return transition('reject', comment: comment);
   }
 
   void clearSubmitError() {
