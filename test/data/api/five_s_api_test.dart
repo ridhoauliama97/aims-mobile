@@ -1,4 +1,5 @@
 import 'package:aims_mobile/data/api/five_s_api.dart';
+import 'package:aims_mobile/data/models/five_s_schedule.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -23,6 +24,41 @@ void main() {
     expect(page.items.single.id, 's1');
     expect(adapter.lastRequest!.queryParameters['assessor_user_id'], 'user-1');
     expect(adapter.lastRequest!.path, '/five-s-schedules');
+  });
+
+  test('creates a schedule and posts the schedule transition', () async {
+    final adapter = FakeAdapter()
+      ..respondFactory = () => ResponseBody.fromString(
+        '{"id":"s9","title":"Patroli","status":"planned","five_s_area_id":"a1"}',
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    final dio = Dio(BaseOptions(baseUrl: 'http://x/api/v1'))
+      ..httpClientAdapter = adapter;
+    final api = HttpFiveSApi(dio);
+
+    final summary = await api.createSchedule(
+      FiveSScheduleDraft(
+        areaId: 'a1',
+        title: 'Patroli',
+        scheduledStart: DateTime.utc(2026, 12, 15, 1),
+        assessorUserId: 'u1',
+      ),
+    );
+
+    expect(summary.id, 's9');
+    expect(adapter.lastRequest!.method, 'POST');
+    expect(adapter.lastRequest!.path, '/five-s-schedules');
+    final data = adapter.lastRequest!.data as Map<String, dynamic>;
+    expect(data['five_s_area_id'], 'a1');
+    expect(data['title'], 'Patroli');
+    expect(data['scheduled_start'], '2026-12-15T01:00:00.000Z');
+    expect(data['assessor_user_id'], 'u1');
+
+    await api.schedule('s9');
+    expect(adapter.lastRequest!.path, '/five-s-schedules/s9/transitions/schedule');
   });
 
   test('patches an item and posts transitions on the 5S paths', () async {

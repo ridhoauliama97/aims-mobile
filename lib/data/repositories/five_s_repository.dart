@@ -39,8 +39,14 @@ class FiveSRepository {
   Future<FiveSScheduleDetail?> cachedSchedule(String id) =>
       _cache.loadSchedule(id);
 
+  Future<FiveSScheduleSummary> createSchedule(FiveSScheduleDraft draft) async {
+    final summary = await mapDioFailure(() => _api.createSchedule(draft));
+    await mapDioFailure(() => _api.schedule(summary.id));
+    return summary;
+  }
+
   Future<FiveSScheduleDetail> refreshSchedule(String id) async {
-    final schedule = await mapDioFailure(() => _api.schedule(id));
+    final schedule = await mapDioFailure(() => _api.detail(id));
     await _cache.saveSchedule(schedule);
     return schedule;
   }

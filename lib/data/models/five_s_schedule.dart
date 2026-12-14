@@ -1,5 +1,27 @@
 import 'workflow_action.dart';
 
+class FiveSScheduleDraft {
+  const FiveSScheduleDraft({
+    required this.areaId,
+    this.title,
+    this.scheduledStart,
+    this.assessorUserId,
+  });
+
+  final String areaId;
+  final String? title;
+  final DateTime? scheduledStart;
+  final String? assessorUserId;
+
+  Map<String, dynamic> toJson() => {
+    'five_s_area_id': areaId,
+    if (title != null && title!.trim().isNotEmpty) 'title': title!.trim(),
+    if (scheduledStart != null)
+      'scheduled_start': scheduledStart!.toUtc().toIso8601String(),
+    if (assessorUserId != null) 'assessor_user_id': assessorUserId,
+  };
+}
+
 class FiveSScheduleSummary {
   const FiveSScheduleSummary({
     required this.id,

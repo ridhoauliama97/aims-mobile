@@ -17,7 +17,11 @@ abstract interface class FiveSApi {
     String? status,
   });
 
-  Future<FiveSScheduleDetail> schedule(String scheduleId);
+  Future<FiveSScheduleSummary> createSchedule(FiveSScheduleDraft draft);
+
+  Future<FiveSScheduleDetail> detail(String scheduleId);
+
+  Future<void> schedule(String scheduleId);
 
   Future<void> start(String scheduleId);
 
@@ -70,12 +74,25 @@ class HttpFiveSApi implements FiveSApi {
   }
 
   @override
-  Future<FiveSScheduleDetail> schedule(String scheduleId) async {
+  Future<FiveSScheduleSummary> createSchedule(FiveSScheduleDraft draft) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/five-s-schedules',
+      data: draft.toJson(),
+    );
+    return FiveSScheduleSummary.fromJson(response.data!);
+  }
+
+  @override
+  Future<FiveSScheduleDetail> detail(String scheduleId) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/five-s-schedules/$scheduleId',
     );
     return FiveSScheduleDetail.fromJson(response.data!);
   }
+
+  @override
+  Future<void> schedule(String scheduleId) =>
+      _transition(scheduleId, 'schedule');
 
   @override
   Future<void> start(String scheduleId) =>

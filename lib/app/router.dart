@@ -11,6 +11,7 @@ import '../features/capa/capa_detail_screen.dart';
 import '../features/capa/capa_list_screen.dart';
 import '../features/five_s/five_s_assessment_screen.dart';
 import '../features/five_s/five_s_list_screen.dart';
+import '../features/five_s/five_s_schedule_form_screen.dart';
 import '../features/five_s/five_s_schedule_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/home/module_access.dart';
@@ -130,6 +131,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           executionId: state.pathParameters['executionId']!,
           itemId: state.pathParameters['itemId']!,
         ),
+      ),
+      GoRoute(
+        path: '/five-s/new',
+        builder: (context, state) => const FiveSScheduleFormScreen(),
       ),
       GoRoute(
         path: '/five-s/schedules/:id',

@@ -328,8 +328,14 @@ class FakeFiveSApi implements FiveSApi {
   int assessCalls = 0;
   int calculateCalls = 0;
   int updateCalls = 0;
+  int createCalls = 0;
+  int scheduleCalls = 0;
   Map<String, dynamic>? lastUpdate;
   String? lastAssessorUserId;
+  FiveSScheduleDraft? lastDraft;
+  FiveSScheduleSummary? createResult;
+  Object? createError;
+  Object? scheduleError;
 
   @override
   Future<PageResult<FiveSScheduleSummary>> listSchedules({
@@ -350,11 +356,29 @@ class FakeFiveSApi implements FiveSApi {
   }
 
   @override
-  Future<FiveSScheduleDetail> schedule(String scheduleId) async {
+  Future<FiveSScheduleSummary> createSchedule(FiveSScheduleDraft draft) async {
+    createCalls += 1;
+    lastDraft = draft;
+    if (createError != null) {
+      throw createError!;
+    }
+    return createResult ?? fiveSScheduleSummaryFixture();
+  }
+
+  @override
+  Future<FiveSScheduleDetail> detail(String scheduleId) async {
     if (detailResult == null) {
       throw UnimplementedError();
     }
     return detailResult!;
+  }
+
+  @override
+  Future<void> schedule(String scheduleId) async {
+    scheduleCalls += 1;
+    if (scheduleError != null) {
+      throw scheduleError!;
+    }
   }
 
   @override
@@ -495,7 +519,7 @@ class FakeP3Api implements P3Api {
   }
 
   @override
-  Future<P3ScheduleDetail> schedule(String scheduleId) async {
+  Future<P3ScheduleDetail> detail(String scheduleId) async {
     if (error != null) {
       throw error!;
     }

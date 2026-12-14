@@ -40,7 +40,7 @@ class P3Repository {
       _cache.loadSchedule(id);
 
   Future<P3ScheduleDetail> refreshSchedule(String id) async {
-    final schedule = await mapDioFailure(() => _api.schedule(id));
+    final schedule = await mapDioFailure(() => _api.detail(id));
     await _cache.saveSchedule(schedule);
     return schedule;
   }

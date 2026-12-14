@@ -6,6 +6,7 @@ import '../../app/data_providers.dart';
 import '../../app/theme.dart';
 import '../../core/widgets/async_view.dart';
 import '../../data/models/five_s_schedule.dart';
+import '../auth/permissions.dart';
 import '../home/module_access.dart';
 import '../home/widgets/home_header.dart';
 import '../session/session_controller.dart';
@@ -55,6 +56,21 @@ class _FiveSListScreenState extends ConsumerState<FiveSListScreen> {
             ],
           ),
         ),
+        floatingActionButton: profile != null &&
+                can(profile, 'five_s_schedules:create')
+            ? FloatingActionButton.extended(
+                onPressed: () async {
+                  final created = await context.push<bool>('/five-s/new');
+                  if (created == true) {
+                    await ref
+                        .read(fiveSListControllerProvider.notifier)
+                        .refresh();
+                  }
+                },
+                icon: const Icon(Icons.add),
+                label: const Text('Jadwal baru'),
+              )
+            : null,
         body: Column(
           children: [
             if (showHeader) const HomeHeader(),

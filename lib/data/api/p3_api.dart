@@ -17,7 +17,7 @@ abstract interface class P3Api {
     String? status,
   });
 
-  Future<P3ScheduleDetail> schedule(String scheduleId);
+  Future<P3ScheduleDetail> detail(String scheduleId);
 
   Future<void> start(String scheduleId);
 
@@ -68,7 +68,7 @@ class HttpP3Api implements P3Api {
   }
 
   @override
-  Future<P3ScheduleDetail> schedule(String scheduleId) async {
+  Future<P3ScheduleDetail> detail(String scheduleId) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/p3-schedules/$scheduleId',
     );
