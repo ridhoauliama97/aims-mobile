@@ -4,7 +4,6 @@ import 'package:showcaseview/showcaseview.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/http/app_failure.dart';
-import '../../session/session_controller.dart';
 import '../../tutorial/tutorial_content.dart';
 import '../../tutorial/tutorial_controller.dart';
 import '../../tutorial/tutorial_keys.dart';
@@ -15,28 +14,15 @@ import 'home_last_task_card.dart';
 import 'home_status_chart.dart';
 
 class HomeHeader extends ConsumerWidget {
-  const HomeHeader({
-    super.key,
-    this.subtitle = 'Ringkasan kerja lapangan.',
-    this.now,
-  });
+  const HomeHeader({super.key, this.now});
 
-  final String subtitle;
   final DateTime? now;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final session = ref.watch(sessionControllerProvider);
-    final rawName = session is SessionAuthenticated
-        ? session.profile.fullname
-        : null;
-    final name = rawName == null || rawName.trim().isEmpty
-        ? 'Pengguna'
-        : rawName;
     final dashboard = ref.watch(homeDashboardProvider);
     final keys = ref.watch(tutorialKeysProvider);
     final previousDay = previousWorkingDay(now ?? DateTime.now());
-    final textTheme = Theme.of(context).textTheme;
 
     void next() => ShowcaseView.get().next();
     void skip() => ShowcaseView.get().dismiss();
@@ -44,87 +30,77 @@ class HomeHeader extends ConsumerWidget {
     return _TutorialLauncher(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Welcome back!, $name', style: textTheme.headlineSmall),
-            const SizedBox(height: 2),
-            Text(subtitle, style: textTheme.bodySmall),
-            const SizedBox(height: 16),
-            Container(
-              decoration: BoxDecoration(
-                color: AimsColors.surface,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AimsColors.border),
-              ),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              child: dashboard.hasError
-                  ? _SummaryError(
-                      error: dashboard.error!,
-                      onRetry: () => ref.invalidate(homeDashboardProvider),
-                    )
-                  : dashboard.isLoading
-                  ? const _LoadingSummary()
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Container(
+          decoration: BoxDecoration(
+            color: AimsColors.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AimsColors.border),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: dashboard.hasError
+              ? _SummaryError(
+                  error: dashboard.error!,
+                  onRetry: () => ref.invalidate(homeDashboardProvider),
+                )
+              : dashboard.isLoading
+              ? const _LoadingSummary()
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
                       children: [
-                        Row(
-                          children: [
-                            const Expanded(
-                              child: Text('RINGKASAN', style: _kicker),
-                            ),
-                            IconButton(
-                              tooltip: 'Muat ulang',
-                              onPressed: () =>
-                                  ref.invalidate(homeDashboardProvider),
-                              icon: const Icon(
-                                Icons.refresh,
-                                size: 18,
-                                color: AimsColors.muted,
-                              ),
-                            ),
-                          ],
+                        const Expanded(
+                          child: Text('RINGKASAN', style: _kicker),
                         ),
-                        Showcase.withWidget(
-                          key: keys.chart,
-                          container: TutorialCard(
-                            step: tutorialSteps[1],
-                            onNext: next,
-                            onSkip: skip,
-                          ),
-                          targetShapeBorder: const RoundedRectangleBorder(
-                            borderRadius: BorderRadius.all(Radius.circular(10)),
-                          ),
-                          overlayColor: AimsColors.ink,
-                          overlayOpacity: 0.72,
-                          child: HomeStatusChart(
-                            snapshots: dashboard.value ?? const [],
-                            onRetry: () =>
-                                ref.invalidate(homeDashboardProvider),
-                          ),
-                        ),
-                        const Divider(height: 24),
-                        Showcase.withWidget(
-                          key: keys.lastTask,
-                          container: TutorialCard(
-                            step: tutorialSteps[2],
-                            onNext: next,
-                            onSkip: skip,
-                          ),
-                          targetShapeBorder: const RoundedRectangleBorder(
-                            borderRadius: BorderRadius.all(Radius.circular(10)),
-                          ),
-                          overlayColor: AimsColors.ink,
-                          overlayOpacity: 0.72,
-                          child: HomeLastTaskCard(
-                            snapshots: dashboard.value ?? const [],
-                            previousDay: previousDay,
+                        IconButton(
+                          tooltip: 'Muat ulang',
+                          onPressed: () =>
+                              ref.invalidate(homeDashboardProvider),
+                          icon: const Icon(
+                            Icons.refresh,
+                            size: 18,
+                            color: AimsColors.muted,
                           ),
                         ),
                       ],
                     ),
-            ),
-          ],
+                    Showcase.withWidget(
+                      key: keys.chart,
+                      container: TutorialCard(
+                        step: tutorialSteps[1],
+                        onNext: next,
+                        onSkip: skip,
+                      ),
+                      targetShapeBorder: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(10)),
+                      ),
+                      overlayColor: AimsColors.ink,
+                      overlayOpacity: 0.72,
+                      child: HomeStatusChart(
+                        snapshots: dashboard.value ?? const [],
+                        onRetry: () => ref.invalidate(homeDashboardProvider),
+                      ),
+                    ),
+                    const Divider(height: 24),
+                    Showcase.withWidget(
+                      key: keys.lastTask,
+                      container: TutorialCard(
+                        step: tutorialSteps[2],
+                        onNext: next,
+                        onSkip: skip,
+                      ),
+                      targetShapeBorder: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(10)),
+                      ),
+                      overlayColor: AimsColors.ink,
+                      overlayOpacity: 0.72,
+                      child: HomeLastTaskCard(
+                        snapshots: dashboard.value ?? const [],
+                        previousDay: previousDay,
+                      ),
+                    ),
+                  ],
+                ),
         ),
       ),
     );

@@ -55,7 +55,14 @@ class HomeScreen extends ConsumerWidget {
           : ListView(
               padding: EdgeInsets.zero,
               children: [
-                const HomeHeader(subtitle: 'Pilih modul kerja lapangan.'),
+                const HomeHeader(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Text(
+                    'Pilih modul kerja lapangan',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                   child: LayoutBuilder(
@@ -124,11 +131,7 @@ class _ModuleCard extends StatelessWidget {
                   children: [
                     Text(
                       index.toString().padLeft(2, '0'),
-                      style: const TextStyle(
-                        fontFamily: 'IBM Plex Mono',
-                        fontSize: 11,
-                        color: AimsColors.muted,
-                      ),
+                      style: textTheme.labelSmall,
                     ),
                     const Spacer(),
                     const Icon(

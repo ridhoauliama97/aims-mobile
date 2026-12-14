@@ -10,12 +10,11 @@ void main() {
     expect(shouldAutoStart(seen: false, moduleCount: 0), isFalse);
   });
 
-  test('seen flag is per user', () async {
+  test('seen flag is stored once for the app', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = TutorialPreferences();
-    expect(await prefs.isSeen('u1'), isFalse);
-    await prefs.markSeen('u1');
-    expect(await prefs.isSeen('u1'), isTrue);
-    expect(await prefs.isSeen('u2'), isFalse);
+    expect(await prefs.isSeen(), isFalse);
+    await prefs.markSeen();
+    expect(await prefs.isSeen(), isTrue);
   });
 }

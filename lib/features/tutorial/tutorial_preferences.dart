@@ -2,16 +2,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class TutorialPreferences {
-  static String _key(String userId) => 'tutorial.seen.$userId';
+  static const _key = 'tutorial.seen';
 
-  Future<bool> isSeen(String userId) async {
+  Future<bool> isSeen() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_key(userId)) ?? false;
+    if (prefs.getBool(_key) ?? false) {
+      return true;
+    }
+    final legacySeen = prefs
+        .getKeys()
+        .any((key) => key.startsWith('tutorial.seen.'));
+    if (legacySeen) {
+      await prefs.setBool(_key, true);
+    }
+    return legacySeen;
   }
 
-  Future<void> markSeen(String userId) async {
+  Future<void> markSeen() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_key(userId), true);
+    await prefs.setBool(_key, true);
   }
 }
 

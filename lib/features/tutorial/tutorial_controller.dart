@@ -44,7 +44,7 @@ class TutorialController extends Notifier<bool> {
     _replayRequested = false;
     try {
       if (!replaying) {
-        final seen = await ref.read(tutorialPreferencesProvider).isSeen(userId);
+        final seen = await ref.read(tutorialPreferencesProvider).isSeen();
         if (!shouldAutoStart(
           seen: seen,
           moduleCount: ref.read(accessibleModulesProvider).length,
@@ -83,9 +83,8 @@ class TutorialController extends Notifier<bool> {
     _timer?.cancel();
     _pending = false;
     state = false;
-    final userId = ref.read(currentUserIdProvider);
-    if (userId != null) {
-      await ref.read(tutorialPreferencesProvider).markSeen(userId);
+    if (ref.read(currentUserIdProvider) != null) {
+      await ref.read(tutorialPreferencesProvider).markSeen();
     }
   }
 }

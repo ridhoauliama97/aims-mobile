@@ -178,42 +178,26 @@ class _BrandHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final logoBytes = logo;
-    return Column(
-      children: [
-        if (logoBytes != null)
-          Image.memory(logoBytes, height: 64, fit: BoxFit.contain)
-        else
-          Container(
-            width: 64,
-            height: 64,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: AimsColors.navy,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              branding.appName.isEmpty ? 'A' : branding.appName.substring(0, 1),
-              style: const TextStyle(
-                fontFamily: 'Plus Jakarta Sans',
-                fontSize: 30,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        const SizedBox(height: 16),
-        Text(
-          branding.appName,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.displaySmall,
+    if (logoBytes != null) {
+      return Image.memory(logoBytes, height: 64, fit: BoxFit.contain);
+    }
+    return Container(
+      width: 64,
+      height: 64,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AimsColors.navy,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        branding.appName.isEmpty ? 'A' : branding.appName.substring(0, 1),
+        style: const TextStyle(
+          fontFamily: 'Plus Jakarta Sans',
+          fontSize: 30,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
         ),
-        const SizedBox(height: 4),
-        Text(
-          branding.appSubtitle,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      ],
+      ),
     );
   }
 }
