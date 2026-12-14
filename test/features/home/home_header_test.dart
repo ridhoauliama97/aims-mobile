@@ -3,6 +3,7 @@ import 'package:aims_mobile/data/models/home_dashboard.dart';
 import 'package:aims_mobile/features/home/home_providers.dart';
 import 'package:aims_mobile/features/home/module_access.dart';
 import 'package:aims_mobile/features/home/widgets/home_header.dart';
+import 'package:aims_mobile/features/home/widgets/home_status_chart.dart';
 import 'package:aims_mobile/features/session/session_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -76,6 +77,17 @@ void main() {
     expect(find.text('Menunggu'), findsOneWidget);
     expect(find.text('Audit Diajukan'), findsOneWidget);
     expect(find.textContaining('Jumat, 11 Des'), findsOneWidget);
+
+    final bars = tester.renderObjectList<RenderBox>(
+      find.descendant(
+        of: find.byType(HomeStatusChart),
+        matching: find.byType(ColoredBox),
+      ),
+    );
+    expect(bars, isNotEmpty);
+    for (final bar in bars) {
+      expect(bar.size.height, 8);
+    }
   });
 
   testWidgets('shows the no-task copy when nothing was updated', (

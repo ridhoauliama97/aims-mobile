@@ -92,7 +92,7 @@ class _ModuleBar extends StatelessWidget {
     return Row(
       children: [
         SizedBox(
-          width: 84,
+          width: 100,
           child: Text(
             snapshot.module.label,
             maxLines: 1,
@@ -155,6 +155,7 @@ class _Bar extends StatelessWidget {
       child: SizedBox(
         height: 8,
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (counts.done > 0)
               Expanded(
