@@ -11,10 +11,12 @@ class AuditCard extends StatelessWidget {
     required this.plan,
     required this.isLead,
     required this.onTap,
+    this.showMemberChip = true,
   });
 
   final AuditPlanSummary plan;
   final bool isLead;
+  final bool showMemberChip;
   final VoidCallback onTap;
 
   @override
@@ -71,11 +73,13 @@ class AuditCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        _RoleChip(
-                          label: isLead ? 'Lead' : 'Anggota',
-                          emphasized: isLead,
-                        ),
+                        if (isLead || showMemberChip) ...[
+                          const SizedBox(width: 8),
+                          _RoleChip(
+                            label: isLead ? 'Lead' : 'Anggota',
+                            emphasized: isLead,
+                          ),
+                        ],
                       ],
                     ),
                   ],

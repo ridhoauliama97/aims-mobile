@@ -154,6 +154,8 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
                               plans: state.plans,
                               hasMore: state.hasMore,
                               userId: userId,
+                              showMemberChip:
+                                  profile == null || !auditShowsAll(profile),
                               onRefresh: refresh,
                               onLoadMore: loadMore,
                             ),
@@ -161,6 +163,8 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
                               plans: filterUpcoming(state.plans),
                               hasMore: state.hasMore,
                               userId: userId,
+                              showMemberChip:
+                                  profile == null || !auditShowsAll(profile),
                               onRefresh: refresh,
                               onLoadMore: loadMore,
                             ),
@@ -168,6 +172,8 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
                               plans: filterRunning(state.plans),
                               hasMore: state.hasMore,
                               userId: userId,
+                              showMemberChip:
+                                  profile == null || !auditShowsAll(profile),
                               onRefresh: refresh,
                               onLoadMore: loadMore,
                             ),
@@ -175,6 +181,8 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
                               plans: filterDone(state.plans),
                               hasMore: state.hasMore,
                               userId: userId,
+                              showMemberChip:
+                                  profile == null || !auditShowsAll(profile),
                               onRefresh: refresh,
                               onLoadMore: loadMore,
                             ),
@@ -198,6 +206,7 @@ class _PlanList extends StatelessWidget {
     required this.plans,
     required this.hasMore,
     required this.userId,
+    required this.showMemberChip,
     required this.onRefresh,
     required this.onLoadMore,
   });
@@ -205,6 +214,7 @@ class _PlanList extends StatelessWidget {
   final List<AuditPlanSummary> plans;
   final bool hasMore;
   final String? userId;
+  final bool showMemberChip;
   final Future<void> Function() onRefresh;
   final VoidCallback onLoadMore;
 
@@ -272,6 +282,7 @@ class _PlanList extends StatelessWidget {
             child: AuditCard(
               plan: plan,
               isLead: userId != null && plan.leadAuditorUserId == userId,
+              showMemberChip: showMemberChip,
               onTap: () => context.push('/audits/${plan.id}'),
             ),
           );
