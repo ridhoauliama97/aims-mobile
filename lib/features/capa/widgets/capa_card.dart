@@ -52,6 +52,24 @@ class CapaCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (_sourceLabel(capa.sourceModule) case final source?) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Sumber: $source · Temuan: ${capa.findingStatus ?? '-'}',
+                        style: textTheme.bodySmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                    if (capa.auditPlanNo != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        '${capa.auditPlanNo} · ${capa.auditPlanStatus ?? '-'}',
+                        style: textTheme.bodySmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     Row(
                       children: [
@@ -81,3 +99,11 @@ class CapaCard extends StatelessWidget {
     );
   }
 }
+
+String? _sourceLabel(String? module) => switch (module) {
+  'audit' => 'Audit',
+  '5s' => '5S',
+  'p3' => 'P3',
+  'manual' => 'Manual',
+  _ => null,
+};

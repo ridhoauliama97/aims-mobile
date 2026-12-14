@@ -77,6 +77,34 @@ class _CapaTab extends ConsumerWidget {
               Tab(text: 'Selesai'),
             ],
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final (label, source) in const [
+                    ('Semua', null),
+                    ('Audit', 'audit'),
+                    ('5S', '5s'),
+                    ('P3', 'p3'),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(label),
+                        selected: value.value?.sourceModule == source,
+                        showCheckmark: false,
+                        visualDensity: VisualDensity.compact,
+                        onSelected: (_) => ref
+                            .read(capaListControllerProvider.notifier)
+                            .setSource(source),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
           Expanded(
             child: AsyncView<CapaListState>(
               value: value,

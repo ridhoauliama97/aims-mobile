@@ -116,4 +116,26 @@ void main() {
       hasLength(2),
     );
   });
+
+  test('selecting a source refetches with that source', () async {
+    final cache = CapaCache(LocalStore(dir));
+    final api = FakeCapaApi();
+    final container = ProviderContainer(
+      overrides: [
+        capaRepositoryProvider.overrideWithValue(CapaRepository(api, cache)),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(capaListControllerProvider.future);
+    await container
+        .read(capaListControllerProvider.notifier)
+        .setSource('audit');
+
+    expect(api.lastSourceModule, 'audit');
+    expect(
+      container.read(capaListControllerProvider).value!.sourceModule,
+      'audit',
+    );
+  });
 }

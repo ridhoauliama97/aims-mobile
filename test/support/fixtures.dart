@@ -490,6 +490,10 @@ CapaSummary capaSummaryFixture({
   String id = 'c1',
   String status = 'open',
   String title = 'Melengkapi log pembuangan limbah B3',
+  String? sourceModule,
+  String? findingStatus,
+  String? auditPlanNo,
+  String? auditPlanStatus,
 }) => CapaSummary(
   id: id,
   actionNo: 'CAPA-2026-0001',
@@ -502,6 +506,10 @@ CapaSummary capaSummaryFixture({
       dueDate: DateTime.utc(2026, 12, 20),
       completedAt: null,
       effectivenessReviewRequired: false,
+      sourceModule: sourceModule,
+      findingStatus: findingStatus,
+      auditPlanNo: auditPlanNo,
+      auditPlanStatus: auditPlanStatus,
     );
 
 CapaRootCause capaRootCauseFixture({bool isPrimary = true}) => CapaRootCause(

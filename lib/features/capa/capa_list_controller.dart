@@ -10,12 +10,14 @@ class CapaListState {
     required this.items,
     required this.total,
     required this.page,
+    this.sourceModule,
     this.refreshError,
   });
 
   final List<CapaSummary> items;
   final int total;
   final int page;
+  final String? sourceModule;
   final AppFailure? refreshError;
 
   bool get hasMore => items.length < total;
@@ -24,6 +26,8 @@ class CapaListState {
     List<CapaSummary>? items,
     int? total,
     int? page,
+    String? sourceModule,
+    bool clearSource = false,
     AppFailure? refreshError,
     bool clearError = false,
   }) {
@@ -31,6 +35,7 @@ class CapaListState {
       items: items ?? this.items,
       total: total ?? this.total,
       page: page ?? this.page,
+      sourceModule: clearSource ? null : (sourceModule ?? this.sourceModule),
       refreshError: clearError ? null : (refreshError ?? this.refreshError),
     );
   }
@@ -61,18 +66,42 @@ class CapaListController extends AsyncNotifier<CapaListState> {
     );
   }
 
+  Future<void> setSource(String? source) async {
+    final current = state.value;
+    if (current == null) {
+      ref.invalidateSelf();
+      return;
+    }
+    if (current.sourceModule == source) {
+      return;
+    }
+    state = AsyncData(
+      current.copyWith(
+        sourceModule: source,
+        clearSource: source == null,
+        clearError: true,
+      ),
+    );
+    await refresh();
+  }
+
   Future<void> refresh({bool silent = false}) async {
     final repository = ref.read(capaRepositoryProvider);
     if (repository == null) {
       return;
     }
+    final source = state.value?.sourceModule;
     try {
-      final page = await repository.fetchFirstPage();
+      final page = await repository.fetchFirstPage(
+        sourceModule: source,
+        cache: source == null,
+      );
       state = AsyncData(
         CapaListState(
           items: page.items,
           total: page.total,
           page: page.page,
+          sourceModule: source,
         ),
       );
     } on AppFailure catch (failure) {
@@ -99,8 +128,13 @@ class CapaListController extends AsyncNotifier<CapaListState> {
       return;
     }
     _loadingMore = true;
+    final source = current.sourceModule;
     try {
-      final page = await repository.fetchNextPage(current.page + 1);
+      final page = await repository.fetchNextPage(
+        current.page + 1,
+        sourceModule: source,
+        cache: source == null,
+      );
       final seen = <String>{};
       final items = [...current.items, ...page.items]
           .where((capa) => seen.add(capa.id))
@@ -110,6 +144,7 @@ class CapaListController extends AsyncNotifier<CapaListState> {
           items: items,
           total: page.total,
           page: page.page,
+          sourceModule: source,
         ),
       );
     } on AppFailure catch (failure) {
