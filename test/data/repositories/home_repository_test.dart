@@ -34,5 +34,20 @@ void main() {
     );
     expect(api.lastFiveSUserId, 'u9');
     expect(api.lastP3UserId, 'u9');
+    expect(api.lastAuditMine, isNull);
+  });
+
+  test('managers and coordinators fetch the whole module', () async {
+    final api = FakeHomeApi();
+    await HomeRepository(api).fetch(
+      [MobileModule.audit, MobileModule.fiveS, MobileModule.p3],
+      'u9',
+      allAudit: true,
+      allFiveS: true,
+      allP3: true,
+    );
+    expect(api.lastAuditMine, isFalse);
+    expect(api.lastFiveSUserId, isNull);
+    expect(api.lastP3UserId, isNull);
   });
 }

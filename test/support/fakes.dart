@@ -1095,6 +1095,7 @@ class FakeHomeApi implements HomeApi {
   Object? capaError;
   String? lastFiveSUserId;
   String? lastP3UserId;
+  bool? lastAuditMine;
 
   Future<List<Map<String, dynamic>>> _rows(
     List<Map<String, dynamic>> rows,
@@ -1105,17 +1106,19 @@ class FakeHomeApi implements HomeApi {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> auditPlans() =>
-      _rows(auditRows, auditError);
+  Future<List<Map<String, dynamic>>> auditPlans({required bool mine}) {
+    lastAuditMine = mine;
+    return _rows(auditRows, auditError);
+  }
 
   @override
-  Future<List<Map<String, dynamic>>> fiveSSchedules(String userId) {
+  Future<List<Map<String, dynamic>>> fiveSSchedules(String? userId) {
     lastFiveSUserId = userId;
     return _rows(fiveSRows, fiveSError);
   }
 
   @override
-  Future<List<Map<String, dynamic>>> p3Schedules(String userId) {
+  Future<List<Map<String, dynamic>>> p3Schedules(String? userId) {
     lastP3UserId = userId;
     return _rows(p3Rows, p3Error);
   }

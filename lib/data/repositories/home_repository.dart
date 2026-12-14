@@ -10,16 +10,19 @@ class HomeRepository {
 
   Future<List<HomeModuleSnapshot>> fetch(
     List<MobileModule> modules,
-    String userId,
-  ) async {
+    String userId, {
+    bool allAudit = false,
+    bool allFiveS = false,
+    bool allP3 = false,
+  }) async {
     final snapshots = <HomeModuleSnapshot>[];
     for (final module in modules) {
       try {
         final rows = await mapDioFailure(
           () => switch (module) {
-            MobileModule.audit => _api.auditPlans(),
-            MobileModule.fiveS => _api.fiveSSchedules(userId),
-            MobileModule.p3 => _api.p3Schedules(userId),
+            MobileModule.audit => _api.auditPlans(mine: !allAudit),
+            MobileModule.fiveS => _api.fiveSSchedules(allFiveS ? null : userId),
+            MobileModule.p3 => _api.p3Schedules(allP3 ? null : userId),
             MobileModule.capa => _api.correctiveActions(),
           },
         );

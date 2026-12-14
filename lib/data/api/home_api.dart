@@ -1,11 +1,11 @@
 import 'package:dio/dio.dart';
 
 abstract interface class HomeApi {
-  Future<List<Map<String, dynamic>>> auditPlans();
+  Future<List<Map<String, dynamic>>> auditPlans({required bool mine});
 
-  Future<List<Map<String, dynamic>>> fiveSSchedules(String userId);
+  Future<List<Map<String, dynamic>>> fiveSSchedules(String? userId);
 
-  Future<List<Map<String, dynamic>>> p3Schedules(String userId);
+  Future<List<Map<String, dynamic>>> p3Schedules(String? userId);
 
   Future<List<Map<String, dynamic>>> correctiveActions();
 }
@@ -30,22 +30,23 @@ class HttpHomeApi implements HomeApi {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> auditPlans() => _items('/audit-plans', {
-    'mine': 'true',
-    'page': 1,
-    'page_size': 500,
-  });
+  Future<List<Map<String, dynamic>>> auditPlans({required bool mine}) =>
+      _items('/audit-plans', {
+        'mine': mine.toString(),
+        'page': 1,
+        'page_size': 500,
+      });
 
   @override
-  Future<List<Map<String, dynamic>>> fiveSSchedules(String userId) => _items(
+  Future<List<Map<String, dynamic>>> fiveSSchedules(String? userId) => _items(
     '/five-s-schedules',
-    {'assessor_user_id': userId, 'page': 1, 'page_size': 500},
+    {'assessor_user_id': ?userId, 'page': 1, 'page_size': 500},
   );
 
   @override
-  Future<List<Map<String, dynamic>>> p3Schedules(String userId) => _items(
+  Future<List<Map<String, dynamic>>> p3Schedules(String? userId) => _items(
     '/p3-schedules',
-    {'assessor_user_id': userId, 'page': 1, 'page_size': 500},
+    {'assessor_user_id': ?userId, 'page': 1, 'page_size': 500},
   );
 
   @override

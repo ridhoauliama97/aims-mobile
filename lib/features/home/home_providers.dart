@@ -9,9 +9,20 @@ final homeDashboardProvider = FutureProvider<List<HomeModuleSnapshot>>((
   ref,
 ) async {
   final modules = ref.watch(accessibleModulesProvider);
-  final userId = ref.watch(currentUserIdProvider);
-  if (modules.isEmpty || userId == null) {
+  final profile = switch (ref.watch(sessionControllerProvider)) {
+    SessionAuthenticated(:final profile) => profile,
+    _ => null,
+  };
+  if (modules.isEmpty || profile == null) {
     return const [];
   }
-  return ref.watch(homeRepositoryProvider).fetch(modules, userId);
+  return ref
+      .watch(homeRepositoryProvider)
+      .fetch(
+        modules,
+        profile.id,
+        allAudit: auditShowsAll(profile),
+        allFiveS: fiveSShowsAll(profile),
+        allP3: p3ShowsAll(profile),
+      );
 });
