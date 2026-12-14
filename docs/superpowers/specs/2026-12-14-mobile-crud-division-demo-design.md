@@ -35,8 +35,9 @@ the web app.
   so all four workflows can actually run.
 - Seed one demo record per module in a state where the next step is obvious.
 - Keep all existing mobile behavior and tests working.
-- No backend code changes. Data prerequisites are added through the existing
-  admin API.
+- Add one backend endpoint to activate a QMS profile, because the current API
+  can create profiles only as drafts. Everything else is data added through the
+  existing admin API.
 
 ## Non-goals
 
@@ -62,6 +63,12 @@ the web app.
 - Demo seed runs against `iams_db` (`http://192.168.11.2:3200`). A database backup
   is taken before the first write. The shared demo password comes from
   `DEMO_PASSWORD`, never from committed code.
+- Backend addition: `POST /api/v1/qms-profiles/:id/activate` with permission
+  `qms_profiles:update`. It activates a draft profile, makes it the default, and
+  clears the previous default in one transaction. Idempotent when already
+  active.
+- The demo uses ISO 9001 for audit, 5S, and P3. Existing ISO 14001 rows stay
+  untouched.
 - Mobile release version becomes `1.0.0+6`.
 
 ## Approaches considered
@@ -133,22 +140,25 @@ ISO 14001, the audit lifecycle requires an active ISO 9001 QMS profile, the
 existing audit programme is incomplete, no retention class is active, and no
 ISO 9001 checklist exists. P3 also lacks a QMS operational control in its
 production unit. The seed adds these through the admin API before creating demo
-records.
+records. Because the public API can create a QMS profile only as a draft, the
+backend activation endpoint from the constraints is a prerequisite.
 
 | # | Data | Why it is needed |
 |---|---|---|
-| 1 | ISO 9001 standard + standard version | Audit lifecycle requires an active ISO 9001 QMS profile |
-| 2 | QMS profile `DEMO-QMS-ISO9001` (active, default) | Audit programme and P3 need an active QMS profile |
+| 1 | ISO 9001 standard `DEMO-ISO9001` + version `2026` | Company baseline; audit lifecycle requires ISO 9001 |
+| 2 | QMS profile `DEMO-QMS-ISO9001` created as draft, then activated/default via the new endpoint | Audit programme, 5S, and P3 need an active QMS profile |
 | 3 | QMS retention class `DEMO-AUDIT-7Y` (active) | Audit programme requires an active retention class |
-| 4 | Audit programme `DEMO-PRG-IA-2026` (active, owner = Audit Head, period 2026, objectives/methods/reporting) | Audit plans must belong to a complete, active programme |
-| 5 | Audit question bank + checklist template/version (`DEMO-CHK-ISO9001`, one section/one item, published) | Audit start requires a published checklist whose question-bank ISO version matches the programme profile |
-| 6 | QMS operational control `DEMO-OPC-P3` at Produksi Inject, owner = P3 Leader employee | P3 schedule transition requires an active control in the schedule unit |
-| 7 | P3 Leader Standard Work `DEMO-LSW-P3` at Produksi Inject with QMS context | Supplies leader, unit, QMS profile/control, objective, criteria, and evidence to the P3 form |
-| 8 | 5S area QMS defaults on `Area Produksi A` (existing profile/control/owner, objective, criteria, evidence) | Mobile 5S schedule creation inherits the context from the area |
-| 9 | Existing published 5S and P3 template versions | Reused; no new templates are created |
+| 4 | Audit question bank `DEMO-QB-ISO9001` with the ISO 9001 version | Audit start matches the checklist question-bank version to the programme profile |
+| 5 | Audit checklist template `DEMO-CHK-ISO9001` linked to the question bank, with a published version containing one section and one item | Audit start requires a published checklist version |
+| 6 | Audit programme `DEMO-PRG-IA-2026` (active, owner = Audit Head, period 2026, objectives/methods/reporting, QMS profile, retention) | Audit plans must belong to a complete, active programme |
+| 7 | QMS operational control `DEMO-OPC-P3` at Produksi Inject, owner = P3 Leader employee | P3 schedule transition requires an active control in the schedule unit |
+| 8 | P3 Leader Standard Work `DEMO-LSW-P3` at Produksi Inject with QMS context | Supplies leader, unit, QMS profile/control, objective, criteria, and evidence to the P3 form |
+| 9 | QMS operational control `DEMO-OPC-5S` at Area Produksi A and the area's QMS defaults (profile, control, owner, objective, criteria, evidence) | Mobile 5S schedule creation inherits the context from the area |
+| 10 | Existing published 5S and P3 template versions | Reused; no new 5S/P3 templates are created |
 
-The seed is idempotent by code/name. It does not modify existing programmes,
-templates, or areas except for filling the 5S area's empty QMS defaults.
+The seed is idempotent by code/name. It does not modify existing standards,
+programmes, templates, or areas except for filling the 5S area's empty QMS
+defaults. Existing ISO 14001 data stays.
 
 ## Demo records
 
@@ -239,8 +249,9 @@ feedback on the CRUD surfaces.
   - description in `bodyMedium` 14/20 muted, max two lines,
   - optional trailing action.
   - Padding 16–20, one hairline or 16px gap before content.
-- List screens use the header for context above the list; do not duplicate the
-  app-bar title text. Form screens use it with a step eyebrow (`01 / 03`).
+- New CRUD surfaces use the header: the 5S/P3/audit forms and the finding/CAPA
+  tabs. Existing Audit/5S/P3 list app bars and tabs stay as they are; no
+  duplicated title. Form screens use a step eyebrow (`01 / 03`).
 - Section headers use a small kicker, title, and hairline; long copy is trimmed
   in the source, not with ellipsis.
 - A 120ms fade/slide enters the header once; skipped when
@@ -366,9 +377,11 @@ Environment:
 Steps:
 
 1. Login as admin and read roles, units, and templates.
-2. Ensure the master data prerequisites: ISO 9001 version, QMS profile,
-   retention class, audit programme, checklist template/version, P3 operational
-   control, P3 Leader Standard Work, and the 5S area QMS defaults.
+2. Ensure the master data prerequisites: ISO 9001 standard/version, QMS profile
+   (create draft, then `POST /qms-profiles/:id/activate`), retention class,
+   question bank, checklist template/version (publish it), audit programme, P3
+   operational control, P3 Leader Standard Work, and the 5S area QMS defaults.
+   The seed stops if the backend does not expose the activation endpoint.
 3. Ensure the five access scopes.
 4. Ensure employees by `employee_number`.
 5. Ensure users by username with `employee_id`, create roles and user-scope
@@ -406,6 +419,8 @@ written to `tool/.seed-demo-last-run.json` (gitignored) for manual cleanup.
 | Demo accounts in a shared DB | Module roles only, shared password from env, backup before seed, run report for cleanup |
 | Audit plan form has many required fields | Mirror the API schema; show a completeness summary; test with the seeded programme and checklist |
 | Adding ISO 9001/QMS master data | Create only the minimal demo baseline with `DEMO-` codes; do not modify existing standards, profiles, or templates; dry-run first |
+| QMS profile activation endpoint | Small backend addition with a unit test; rebuild/reload the API before the seed; seed refuses to proceed when the endpoint is absent |
+| ISO 9001 checklist mismatch | Create the question bank and checklist together from the same ISO version; the seed verifies the published version's question bank before creating the audit plan |
 | API-driven seed partially fails | Idempotent steps, run report, no deletes; rerun safely |
 | Scope mismatch hides demo data | Scopes explicitly include both home and audited/verification units; E2E checks each user |
 | No backend changes | All actions use existing endpoints; if a required lookup is missing, stop and report instead of adding backend code |
@@ -419,6 +434,9 @@ written to `tool/.seed-demo-last-run.json` (gitignored) for manual cleanup.
 - Seed lives in the mobile repo because it is API-only and supports mobile demos.
 - Mobile version: `1.0.0+6`.
 - Audit create uses the B2 three-step wizard (plan, team/scope, schedule).
+- The company standard is ISO 9001; the seed creates the ISO 9001 baseline and
+  activates `DEMO-QMS-ISO9001` through the new backend endpoint. Existing
+  ISO 14001 data is left intact.
 - Visual direction stays on the current warm editorial theme; OpenCode is not
   used. Header/title polish, scroll affordance, and interaction feedback are in
   scope for the CRUD surfaces.
