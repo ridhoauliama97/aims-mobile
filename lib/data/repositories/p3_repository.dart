@@ -36,6 +36,15 @@ class P3Repository {
     return result;
   }
 
+  Future<P3ScheduleSummary> createSchedule(P3ScheduleDraft draft) async {
+    final summary = await mapDioFailure(() => _api.createSchedule(draft));
+    await mapDioFailure(() => _api.schedule(summary.id));
+    return summary;
+  }
+
+  Future<LeaderStandardWorkRef> leaderStandardWork(String id) =>
+      mapDioFailure(() => _api.leaderStandardWork(id));
+
   Future<P3ScheduleDetail?> cachedSchedule(String id) =>
       _cache.loadSchedule(id);
 

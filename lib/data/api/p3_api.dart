@@ -17,7 +17,13 @@ abstract interface class P3Api {
     String? status,
   });
 
+  Future<P3ScheduleSummary> createSchedule(P3ScheduleDraft draft);
+
   Future<P3ScheduleDetail> detail(String scheduleId);
+
+  Future<LeaderStandardWorkRef> leaderStandardWork(String id);
+
+  Future<void> schedule(String scheduleId);
 
   Future<void> start(String scheduleId);
 
@@ -68,12 +74,33 @@ class HttpP3Api implements P3Api {
   }
 
   @override
+  Future<P3ScheduleSummary> createSchedule(P3ScheduleDraft draft) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/p3-schedules',
+      data: draft.toJson(),
+    );
+    return P3ScheduleSummary.fromJson(response.data!);
+  }
+
+  @override
   Future<P3ScheduleDetail> detail(String scheduleId) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/p3-schedules/$scheduleId',
     );
     return P3ScheduleDetail.fromJson(response.data!);
   }
+
+  @override
+  Future<LeaderStandardWorkRef> leaderStandardWork(String id) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/leader-standard-work/$id',
+    );
+    return LeaderStandardWorkRef.fromJson(response.data!);
+  }
+
+  @override
+  Future<void> schedule(String scheduleId) =>
+      _transition(scheduleId, 'schedule');
 
   @override
   Future<void> start(String scheduleId) => _transition(scheduleId, 'start');

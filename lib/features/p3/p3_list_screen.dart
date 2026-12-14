@@ -6,6 +6,7 @@ import '../../app/data_providers.dart';
 import '../../app/theme.dart';
 import '../../core/widgets/async_view.dart';
 import '../../data/models/p3_schedule.dart';
+import '../auth/permissions.dart';
 import '../home/module_access.dart';
 import '../home/widgets/home_header.dart';
 import '../session/session_controller.dart';
@@ -52,6 +53,21 @@ class _P3ListScreenState extends ConsumerState<P3ListScreen> {
             ],
           ),
         ),
+        floatingActionButton: profile != null &&
+                can(profile, 'p3_schedules:create')
+            ? FloatingActionButton.extended(
+                onPressed: () async {
+                  final created = await context.push<bool>('/p3/new');
+                  if (created == true) {
+                    await ref
+                        .read(p3ListControllerProvider.notifier)
+                        .refresh();
+                  }
+                },
+                icon: const Icon(Icons.add),
+                label: const Text('Jadwal baru'),
+              )
+            : null,
         body: Column(
           children: [
             if (showHeader) const HomeHeader(),

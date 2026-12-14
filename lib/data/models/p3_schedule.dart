@@ -1,5 +1,99 @@
 import 'workflow_action.dart';
 
+class LeaderStandardWorkRef {
+  const LeaderStandardWorkRef({
+    required this.id,
+    required this.code,
+    required this.name,
+    this.employeeId,
+    this.organizationUnitId,
+    this.qmsProfileId,
+    this.qmsOperationalControlId,
+    this.teachingObjective,
+    this.successCriteria,
+    this.evidenceExpectation,
+  });
+
+  factory LeaderStandardWorkRef.fromJson(Map<String, dynamic> json) {
+    return LeaderStandardWorkRef(
+      id: json['id'] as String,
+      code: json['code'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      employeeId: json['employee_id'] as String?,
+      organizationUnitId: json['organization_unit_id'] as String?,
+      qmsProfileId: json['qms_profile_id'] as String?,
+      qmsOperationalControlId: json['qms_operational_control_id'] as String?,
+      teachingObjective: json['teaching_objective'] as String?,
+      successCriteria: json['success_criteria'] as String?,
+      evidenceExpectation: json['evidence_expectation'] as String?,
+    );
+  }
+
+  final String id;
+  final String code;
+  final String name;
+  final String? employeeId;
+  final String? organizationUnitId;
+  final String? qmsProfileId;
+  final String? qmsOperationalControlId;
+  final String? teachingObjective;
+  final String? successCriteria;
+  final String? evidenceExpectation;
+}
+
+class P3ScheduleDraft {
+  const P3ScheduleDraft({
+    required this.leaderEmployeeId,
+    required this.leaderStandardWorkId,
+    required this.templateVersionId,
+    this.title,
+    this.scheduledStart,
+    this.assessorUserId,
+    this.organizationUnitId,
+    this.qmsProfileId,
+    this.qmsOperationalControlId,
+    this.assessmentObjective,
+    this.successCriteria,
+    this.evidenceExpectation,
+  });
+
+  final String leaderEmployeeId;
+  final String leaderStandardWorkId;
+  final String templateVersionId;
+  final String? title;
+  final DateTime? scheduledStart;
+  final String? assessorUserId;
+  final String? organizationUnitId;
+  final String? qmsProfileId;
+  final String? qmsOperationalControlId;
+  final String? assessmentObjective;
+  final String? successCriteria;
+  final String? evidenceExpectation;
+
+  Map<String, dynamic> toJson() {
+    final cleanTitle = title?.trim();
+    return {
+      'leader_employee_id': leaderEmployeeId,
+      'leader_standard_work_id': leaderStandardWorkId,
+      'p3_template_version_id': templateVersionId,
+      if (cleanTitle != null && cleanTitle.isNotEmpty) 'title': cleanTitle,
+      if (scheduledStart != null)
+        'scheduled_start': scheduledStart!.toUtc().toIso8601String(),
+      if (assessorUserId != null) 'assessor_user_id': assessorUserId,
+      if (organizationUnitId != null)
+        'organization_unit_id': organizationUnitId,
+      if (qmsProfileId != null) 'qms_profile_id': qmsProfileId,
+      if (qmsOperationalControlId != null)
+        'qms_operational_control_id': qmsOperationalControlId,
+      if (assessmentObjective != null)
+        'assessment_objective': assessmentObjective,
+      if (successCriteria != null) 'success_criteria': successCriteria,
+      if (evidenceExpectation != null)
+        'evidence_expectation': evidenceExpectation,
+    };
+  }
+}
+
 class P3ScheduleSummary {
   const P3ScheduleSummary({
     required this.id,

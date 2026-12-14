@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:aims_mobile/data/api/p3_api.dart';
+import 'package:aims_mobile/data/models/p3_schedule.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,6 +27,75 @@ void main() {
     expect(page.items.single.leaderEmployeeId, 'emp');
     expect(adapter.lastRequest!.queryParameters['assessor_user_id'], 'u1');
     expect(adapter.lastRequest!.path, '/p3-schedules');
+  });
+
+  test('creates a schedule with the derived QMS payload and schedules it', () async {
+    final adapter = FakeAdapter()
+      ..respondFactory = () => ResponseBody.fromString(
+        '{"id":"s9","title":"P3","status":"planned","leader_employee_id":"emp-1"}',
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    final api = HttpP3Api(
+      Dio(BaseOptions(baseUrl: 'http://x/api/v1'))
+        ..httpClientAdapter = adapter,
+    );
+
+    final summary = await api.createSchedule(
+      P3ScheduleDraft(
+        leaderEmployeeId: 'emp-1',
+        leaderStandardWorkId: 'lsw-1',
+        templateVersionId: 'ver-1',
+        title: 'P3',
+        scheduledStart: DateTime.utc(2026, 12, 15, 1),
+        assessorUserId: 'u1',
+        organizationUnitId: 'unit-1',
+        qmsProfileId: 'qms-1',
+        qmsOperationalControlId: 'ctl-1',
+        assessmentObjective: 'Tujuan',
+        successCriteria: 'Kriteria',
+        evidenceExpectation: 'Bukti',
+      ),
+    );
+
+    expect(summary.id, 's9');
+    expect(adapter.lastRequest!.path, '/p3-schedules');
+    final data = adapter.lastRequest!.data as Map<String, dynamic>;
+    expect(data['leader_employee_id'], 'emp-1');
+    expect(data['leader_standard_work_id'], 'lsw-1');
+    expect(data['p3_template_version_id'], 'ver-1');
+    expect(data['scheduled_start'], '2026-12-15T01:00:00.000Z');
+    expect(data['qms_profile_id'], 'qms-1');
+    expect(data['qms_operational_control_id'], 'ctl-1');
+
+    await api.schedule('s9');
+    expect(adapter.lastRequest!.path, '/p3-schedules/s9/transitions/schedule');
+  });
+
+  test('maps the Leader Standard Work QMS fields', () async {
+    final adapter = FakeAdapter()
+      ..respond = ResponseBody.fromString(
+        '{"id":"lsw-1","code":"DEMO-LSW-P3","name":"Pemimpin Shift","employee_id":"emp-1","organization_unit_id":"unit-1","qms_profile_id":"qms-1","qms_operational_control_id":"ctl-1","teaching_objective":"Tujuan","success_criteria":"Kriteria","evidence_expectation":"Bukti"}',
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    final api = HttpP3Api(
+      Dio(BaseOptions(baseUrl: 'http://x/api/v1'))
+        ..httpClientAdapter = adapter,
+    );
+
+    final lsw = await api.leaderStandardWork('lsw-1');
+
+    expect(adapter.lastRequest!.path, '/leader-standard-work/lsw-1');
+    expect(lsw.code, 'DEMO-LSW-P3');
+    expect(lsw.employeeId, 'emp-1');
+    expect(lsw.qmsProfileId, 'qms-1');
+    expect(lsw.qmsOperationalControlId, 'ctl-1');
+    expect(lsw.teachingObjective, 'Tujuan');
   });
 
   test('posts start and submit transitions', () async {

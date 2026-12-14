@@ -497,8 +497,17 @@ class FakeP3Api implements P3Api {
   int submitCalls = 0;
   int assessmentCalls = 0;
   int updateCalls = 0;
+  int createCalls = 0;
+  int scheduleCalls = 0;
+  int lswCalls = 0;
   Map<String, dynamic>? lastUpdate;
   String? lastAssessorUserId;
+  P3ScheduleDraft? lastDraft;
+  P3ScheduleSummary? createResult;
+  LeaderStandardWorkRef? lswResult;
+  Object? createError;
+  Object? scheduleError;
+  Object? lswError;
 
   @override
   Future<PageResult<P3ScheduleSummary>> listSchedules({
@@ -519,11 +528,38 @@ class FakeP3Api implements P3Api {
   }
 
   @override
+  Future<P3ScheduleSummary> createSchedule(P3ScheduleDraft draft) async {
+    createCalls += 1;
+    lastDraft = draft;
+    if (createError != null) {
+      throw createError!;
+    }
+    return createResult ?? p3ScheduleSummaryFixture();
+  }
+
+  @override
   Future<P3ScheduleDetail> detail(String scheduleId) async {
     if (error != null) {
       throw error!;
     }
     return detailResult!;
+  }
+
+  @override
+  Future<LeaderStandardWorkRef> leaderStandardWork(String id) async {
+    lswCalls += 1;
+    if (lswError != null) {
+      throw lswError!;
+    }
+    return lswResult!;
+  }
+
+  @override
+  Future<void> schedule(String scheduleId) async {
+    scheduleCalls += 1;
+    if (scheduleError != null) {
+      throw scheduleError!;
+    }
   }
 
   @override

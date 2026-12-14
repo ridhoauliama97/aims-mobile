@@ -17,6 +17,7 @@ import '../features/home/home_screen.dart';
 import '../features/home/module_access.dart';
 import '../features/p3/p3_assessment_screen.dart';
 import '../features/p3/p3_list_screen.dart';
+import '../features/p3/p3_schedule_form_screen.dart';
 import '../features/p3/p3_schedule_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/reports/report_screen.dart';
@@ -147,6 +148,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => FiveSAssessmentScreen(
           assessmentId: state.pathParameters['id']!,
         ),
+      ),
+      GoRoute(
+        path: '/p3/new',
+        builder: (context, state) => const P3ScheduleFormScreen(),
       ),
       GoRoute(
         path: '/p3/schedules/:id',
