@@ -47,7 +47,7 @@ class HomeHeader extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Halo, $name', style: textTheme.headlineSmall),
+            Text('Welcome back!, $name', style: textTheme.headlineSmall),
             const SizedBox(height: 2),
             Text(subtitle, style: textTheme.bodySmall),
             const SizedBox(height: 16),
