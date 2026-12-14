@@ -49,3 +49,6 @@ app.*.map.json
 
 # Demo seed last-run output
 tool/.seed-demo-last-run.json
+
+# Local demo notes
+catatan.txt

@@ -179,21 +179,21 @@ class _BrandHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final logoBytes = logo;
     if (logoBytes != null) {
-      return Image.memory(logoBytes, height: 256, fit: BoxFit.contain);
+      return Image.memory(logoBytes, height: 128, fit: BoxFit.contain);
     }
     return Container(
-      width: 256,
-      height: 256,
+      width: 128,
+      height: 128,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: AimsColors.navy,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
         branding.appName.isEmpty ? 'A' : branding.appName.substring(0, 1),
         style: const TextStyle(
           fontFamily: 'Plus Jakarta Sans',
-          fontSize: 120,
+          fontSize: 60,
           fontWeight: FontWeight.w700,
           color: Colors.white,
         ),
