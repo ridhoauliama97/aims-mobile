@@ -11,6 +11,7 @@ import '../../core/widgets/mobile_page_header.dart';
 import '../../core/widgets/scrollable_page.dart';
 import '../../core/widgets/sticky_action_bar.dart';
 import '../../data/models/audit_plan_draft.dart';
+import '../../data/models/finding.dart';
 import '../../data/models/lookup_option.dart';
 
 const _independenceStatement =
@@ -38,6 +39,9 @@ class _AuditPlanWizardScreenState
   final _changesAffectingQms = TextEditingController();
   final _auditCriteria = TextEditingController();
   final _location = TextEditingController();
+  final _findingTitle = TextEditingController();
+  final _findingDescription = TextEditingController();
+  DateTime? _findingDueDate;
 
   int _step = 1;
   LookupOption? _programme;
@@ -77,6 +81,8 @@ class _AuditPlanWizardScreenState
       _changesAffectingQms,
       _auditCriteria,
       _location,
+      _findingTitle,
+      _findingDescription,
     ]) {
       controller.dispose();
     }
@@ -201,22 +207,35 @@ class _AuditPlanWizardScreenState
     return null;
   }
 
-  AuditPlanDraft _planDraft() => AuditPlanDraft(
-    auditProgramId: _programme!.id,
-    title: _title.text.trim(),
-    objective: _objective.text.trim(),
-    auditType: _auditType.text.trim(),
-    organizationUnitId: _unit!.id,
-    plannedStart: _plannedStart,
-    plannedEnd: _plannedEnd,
-    leadAuditorUserId: _lead!.id,
-    riskBasis: _riskBasis.text.trim(),
-    processImportance: _processImportance.text.trim(),
-    previousResultsSummary: _previousResults.text.trim(),
-    scopeBasis: _scopeBasis.text.trim(),
-    changesAffectingQms: _changesAffectingQms.text.trim(),
-    auditCriteria: _auditCriteria.text.trim(),
-  );
+  AuditPlanDraft _planDraft() {
+    final findingTitle = _findingTitle.text.trim();
+    final findingDescription = _findingDescription.text.trim();
+    return AuditPlanDraft(
+      auditProgramId: _programme!.id,
+      title: _title.text.trim(),
+      objective: _objective.text.trim(),
+      auditType: _auditType.text.trim(),
+      organizationUnitId: _unit!.id,
+      plannedStart: _plannedStart,
+      plannedEnd: _plannedEnd,
+      leadAuditorUserId: _lead!.id,
+      riskBasis: _riskBasis.text.trim(),
+      processImportance: _processImportance.text.trim(),
+      previousResultsSummary: _previousResults.text.trim(),
+      scopeBasis: _scopeBasis.text.trim(),
+      changesAffectingQms: _changesAffectingQms.text.trim(),
+      auditCriteria: _auditCriteria.text.trim(),
+      finding: findingTitle.isEmpty || findingDescription.isEmpty
+          ? null
+          : FindingDraft(
+              title: findingTitle,
+              description: findingDescription,
+              dueDate: _findingDueDate == null
+                  ? null
+                  : _dateOnly(_findingDueDate!),
+            ),
+    );
+  }
 
   List<AuditAuditorDraft> _auditorDrafts() => [
     for (final entry in _auditors)
@@ -400,6 +419,18 @@ class _AuditPlanWizardScreenState
         _scheduleEnd = value;
       }
     });
+  }
+
+  Future<void> _pickFindingDueDate() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _findingDueDate ?? DateTime.now().add(const Duration(days: 7)),
+      firstDate: DateTime.now().subtract(const Duration(days: 365)),
+      lastDate: DateTime.now().add(const Duration(days: 730)),
+    );
+    if (date != null && mounted) {
+      setState(() => _findingDueDate = date);
+    }
   }
 
   Future<void> _addAuditor() async {
@@ -815,6 +846,47 @@ class _AuditPlanWizardScreenState
           key: 'schedule-location',
           hint: 'Mis. Ruang rapat produksi',
         ),
+        const SizedBox(height: 18),
+        _EntryCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Temuan (opsional)',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Tautkan satu temuan awal ke rencana ini. Kosongkan jika belum ada.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 10),
+              _textField(
+                _findingTitle,
+                'Judul temuan',
+                key: 'finding-title',
+                hint: 'Mis. Kebocoran line 2',
+              ),
+              const SizedBox(height: 10),
+              _textField(
+                _findingDescription,
+                'Deskripsi temuan',
+                key: 'finding-description',
+                maxLines: 3,
+                hint: 'Kondisi yang ditemukan di lapangan',
+              ),
+              const SizedBox(height: 10),
+              _PickerField(
+                label: 'Jatuh tempo temuan',
+                hint: 'Pilih tanggal',
+                value: _findingDueDate == null
+                    ? null
+                    : formatDate(_findingDueDate!),
+                onTap: _pickFindingDueDate,
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 12),
         Text(
           'Simpan untuk membuat rencana, menetapkan tim dan scope, lalu menjadwalkannya.',
@@ -842,9 +914,15 @@ class _AuditPlanWizardScreenState
   }
 }
 
+String _dateOnly(DateTime value) {
+  final year = value.year.toString().padLeft(4, '0');
+  final month = value.month.toString().padLeft(2, '0');
+  final day = value.day.toString().padLeft(2, '0');
+  return '$year-$month-$day';
+}
+
 class _AuditorEntry {
-  const _AuditorEntry({
-    required this.draft,
+  const _AuditorEntry({    required this.draft,
     required this.userLabel,
     required this.employeeLabel,
   });

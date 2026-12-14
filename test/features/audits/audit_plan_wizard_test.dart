@@ -258,4 +258,20 @@ void main() {
     expect(api.schedules, 1);
     expect(api.transitions, ['plan', 'schedule']);
   });
+
+  testWidgets('attaches an optional finding to the plan draft', (tester) async {
+    final api = await pumpWizard(tester);
+    await reachStepThree(tester);
+    await fill(tester, 'finding-title', 'Kebocoran line 2');
+    await fill(
+      tester,
+      'finding-description',
+      'Kebocoran berulang pada shift malam.',
+    );
+
+    await tapAndSettle(tester, 'Simpan');
+
+    expect(api.lastPlanDraft?.finding?.title, 'Kebocoran line 2');
+    expect(api.lastPlanDraft?.finding?.description, contains('berulang'));
+  });
 }
