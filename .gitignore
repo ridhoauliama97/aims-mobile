@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Demo seed last-run output
+tool/.seed-demo-last-run.json
