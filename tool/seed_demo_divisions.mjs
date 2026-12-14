@@ -121,29 +121,33 @@ export function masterDataPlan() {
 export function demoRecordPlan() {
   return [
     {
-      kind: 'audit',
-      title: 'DEMO - Audit Produksi Inject 2026',
-      detail: 'Plan, team, scope, schedule, start execution',
+      module: 'audit',
+      title: 'DEMO - Audit Internal Produksi Q4 2026',
+      detail: 'Plan + scope + two auditors + schedule + start',
+      transitions: ['plan', 'schedule', 'start'],
+      evidence: false,
     },
     {
-      kind: 'five-s',
-      title: 'DEMO - Patroli Area Produksi A',
+      module: 'five-s',
+      title: 'DEMO - Patroli 5S Produksi A',
       detail: 'Schedule on Area Produksi A',
+      transitions: ['schedule'],
+      evidence: false,
     },
     {
-      kind: 'p3',
+      module: 'p3',
       title: 'DEMO - P3 Pemimpin Shift Produksi',
       detail: 'Schedule from DEMO-LSW-P3',
+      transitions: ['schedule'],
+      evidence: false,
     },
     {
-      kind: 'finding',
-      title: 'DEMO - Log shift belum lengkap',
-      detail: 'Finding assigned to the CAPA owner',
-    },
-    {
-      kind: 'capa',
-      title: 'DEMO - Perbaiki log shift',
-      detail: 'CAPA submitted for verification',
+      module: 'capa',
+      title: 'DEMO - CAPA Produksi',
+      findingTitle: 'DEMO - Temuan CAPA Produksi',
+      detail: 'Finding assigned to the CAPA owner, then a CAPA with a PDF evidence',
+      transitions: ['analyze', 'plan', 'implement', 'submit'],
+      evidence: true,
     },
   ];
 }
@@ -706,6 +710,375 @@ async function ensureMasterData({ units, employees }) {
   log('= master data ready');
 }
 
+const demoPdf = Buffer.from(
+  '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n',
+);
+
+async function loginCookie(username, password) {
+  const response = await fetch(`${baseUrl}/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Login ${username} -> ${response.status}: ${text}`);
+  }
+  const setCookie = response.headers.get('set-cookie');
+  if (!setCookie) {
+    throw new Error(`Login ${username} did not return an aims_session cookie`);
+  }
+  return setCookie.split(';')[0];
+}
+
+async function asUser(username, action) {
+  const previous = cookie;
+  cookie = await loginCookie(username, demoPassword);
+  try {
+    return await action();
+  } finally {
+    cookie = previous;
+  }
+}
+
+async function findByTitle(path, title) {
+  const rows = await list(path, { page_size: '500' });
+  return rows.find((row) => row.title === title);
+}
+
+async function upload(path, bytes, options) {
+  const params = options.role
+    ? `?${new URLSearchParams({ evidence_role: options.role }).toString()}`
+    : '';
+  const response = await fetch(`${baseUrl}${path}${params}`, {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      cookie,
+      'content-type': options.contentType,
+      'content-length': String(bytes.length),
+      'x-file-name': options.fileName,
+      'idempotency-key': options.idempotencyKey,
+    },
+    body: bytes,
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`POST ${path} evidence -> ${response.status}: ${text}`);
+  }
+  return response.json();
+}
+
+async function ensureDemoAudit({ units }) {
+  const title = 'DEMO - Audit Internal Produksi Q4 2026';
+  let plan = await findByTitle('/audit-plans', title);
+  if (!plan) {
+    plan = await asUser('demo.audit.head', () =>
+      api('POST', '/audit-plans', {
+        audit_program_id: resolved.master['DEMO-PRG-IA-2026'],
+        title,
+        objective: 'Memastikan proses produksi memenuhi persyaratan ISO 9001.',
+        audit_type: 'internal',
+        organization_unit_id: units['Produksi Inject'].id,
+        planned_start: '2026-10-01',
+        planned_end: '2026-10-31',
+        lead_auditor_user_id: resolved.users['demo.audit.head'].userId,
+        risk_basis: 'Risiko proses produksi dan dokumentasi shift.',
+        process_importance: 'Proses inti produksi inject.',
+        previous_results_summary: 'Belum ada audit internal pada periode ini.',
+        scope_basis: 'Seluruh lini produksi inject dan dokumentasinya.',
+        changes_affecting_qms: 'Perubahan standar kerja shift produksi.',
+        audit_criteria: 'ISO 9001:2015 klausul 8 dan standar internal.',
+      }),
+    );
+    log('+ demo audit plan');
+  }
+
+  let detail = await api('GET', `/audit-plans/${plan.id}`);
+  if (['draft', 'planned', 'rescheduled'].includes(detail.status)) {
+    const scopes = detail.scopes ?? [];
+    if (!scopes.some((row) => row.organization_unit_id === units['Produksi Inject'].id)) {
+      await asUser('demo.audit.head', () =>
+        api('POST', '/audit-scopes', {
+          audit_plan_id: plan.id,
+          organization_unit_id: units['Produksi Inject'].id,
+          iso_standard_version_id: resolved.master['DEMO-ISO9001-VERSION'],
+          description: 'Audit lini produksi inject dan dokumentasi standarnya.',
+        }),
+      );
+      log('+ demo audit scope');
+    }
+    const auditors = detail.auditors ?? [];
+    const auditorTeam = [
+      {
+        username: 'demo.audit.head',
+        role: 'Lead Auditor',
+        isLead: true,
+      },
+      {
+        username: 'demo.audit.member',
+        role: 'Auditor',
+        isLead: false,
+      },
+    ];
+    for (const member of auditorTeam) {
+      const userId = resolved.users[member.username].userId;
+      if (auditors.some((row) => row.user_id === userId)) {
+        continue;
+      }
+      await asUser('demo.audit.head', () =>
+        api('POST', '/audit-auditors', {
+          audit_plan_id: plan.id,
+          user_id: userId,
+          employee_id: resolved.users[member.username].employeeId,
+          auditor_role: member.role,
+          is_lead: member.isLead,
+          independence_confirmed: true,
+          independence_statement:
+            'Tidak memiliki konflik kepentingan dengan auditee.',
+          competence_basis:
+            'Training auditor internal dan pengalaman audit sebelumnya.',
+        }),
+      );
+      log(`+ demo audit auditor ${member.username}`);
+    }
+    const schedules = detail.schedules ?? [];
+    if (schedules.length === 0) {
+      await asUser('demo.audit.head', () =>
+        api('POST', '/audit-schedules', {
+          audit_plan_id: plan.id,
+          scheduled_start: '2026-10-05T08:00:00+07:00',
+          scheduled_end: '2026-10-05T12:00:00+07:00',
+          location: 'Ruang rapat Produksi Inject',
+        }),
+      );
+      log('+ demo audit schedule');
+    }
+  }
+
+  detail = await api('GET', `/audit-plans/${plan.id}`);
+  if (detail.status === 'draft') {
+    await asUser('demo.audit.head', () =>
+      api('POST', `/audit-plans/${plan.id}/transitions/plan`, {}),
+    );
+    detail = await api('GET', `/audit-plans/${plan.id}`);
+  }
+  if (['planned', 'rescheduled'].includes(detail.status)) {
+    await asUser('demo.audit.head', () =>
+      api('POST', `/audit-plans/${plan.id}/transitions/schedule`, {}),
+    );
+    detail = await api('GET', `/audit-plans/${plan.id}`);
+  }
+  if (detail.status === 'scheduled') {
+    await asUser('demo.audit.member', () =>
+      api('POST', `/audit-plans/${plan.id}/transitions/start`, {
+        audit_checklist_template_version_id:
+          resolved.master['DEMO-CHK-ISO9001-VERSION'],
+        auditee_organization_unit_id: units['Produksi Inject'].id,
+      }),
+    );
+    log('+ start demo audit');
+  }
+  return plan;
+}
+
+async function ensureDemoFiveS({ units }) {
+  const title = 'DEMO - Patroli 5S Produksi A';
+  let schedule = await findByTitle('/five-s-schedules', title);
+  if (!schedule) {
+    schedule = await asUser('demo.5s.coordinator', () =>
+      api('POST', '/five-s-schedules', {
+        five_s_area_id: resolved.master['AREA-5S-UJI'],
+        title,
+        scheduled_start: '2026-12-20T08:00:00+07:00',
+        assessor_user_id: resolved.users['demo.5s.assessor'].userId,
+      }),
+    );
+    log('+ demo 5S schedule');
+  }
+  if (schedule.status === 'planned') {
+    await asUser('demo.5s.coordinator', () =>
+      api('POST', `/five-s-schedules/${schedule.id}/transitions/schedule`, {}),
+    );
+    log('+ schedule demo 5S');
+  }
+  return schedule;
+}
+
+async function findP3TemplateVersion() {
+  const templates = await list('/p3-templates', { page_size: '100' });
+  for (const template of templates) {
+    const detail = await api('GET', `/p3-templates/${template.id}`);
+    const versions = detail.versions ?? [];
+    const published =
+      versions.find(
+        (row) =>
+          row.status === 'published' && row.id === template.current_version_id,
+      ) ?? versions.find((row) => row.status === 'published');
+    if (!published) {
+      continue;
+    }
+    const withCriteria = await api(
+      'GET',
+      `/p3-templates/${template.id}?version_id=${published.id}`,
+    );
+    const criteria = withCriteria.selected_version?.criteria ?? [];
+    if (criteria.length === 0) {
+      continue;
+    }
+    const incomplete = criteria.some(
+      (criterion) =>
+        !criterion.acceptance_criteria ||
+        (criterion.evidence_required && !criterion.evidence_guidance),
+    );
+    if (!incomplete) {
+      return published.id;
+    }
+  }
+  throw new Error('No published P3 template version with complete criteria was found');
+}
+
+async function ensureDemoP3({ units }) {
+  const title = 'DEMO - P3 Pemimpin Shift Produksi';
+  let schedule = await findByTitle('/p3-schedules', title);
+  if (!schedule) {
+    const lsw = await api(
+      'GET',
+      `/leader-standard-work/${resolved.master['DEMO-LSW-P3']}`,
+    );
+    const templateVersionId = await findP3TemplateVersion();
+    schedule = await asUser('demo.p3.coordinator', () =>
+      api('POST', '/p3-schedules', {
+        leader_employee_id: lsw.employee_id,
+        leader_standard_work_id: lsw.id,
+        title,
+        scheduled_start: '2026-12-21T08:00:00+07:00',
+        assessor_user_id: resolved.users['demo.p3.assessor'].userId,
+        p3_template_version_id: templateVersionId,
+        organization_unit_id: lsw.organization_unit_id,
+        qms_profile_id: lsw.qms_profile_id,
+        qms_operational_control_id: lsw.qms_operational_control_id,
+        assessment_objective: lsw.teaching_objective,
+        success_criteria: lsw.success_criteria,
+        evidence_expectation: lsw.evidence_expectation,
+      }),
+    );
+    log('+ demo P3 schedule');
+  }
+  if (schedule.status === 'planned') {
+    await asUser('demo.p3.coordinator', () =>
+      api('POST', `/p3-schedules/${schedule.id}/transitions/schedule`, {}),
+    );
+    log('+ schedule demo P3');
+  }
+  return schedule;
+}
+
+async function ensureDemoCapa({ units }) {
+  const findingTitle = 'DEMO - Temuan CAPA Produksi';
+  let finding = await findByTitle('/findings', findingTitle);
+  if (!finding) {
+    finding = await asUser('demo.audit.head', () =>
+      api('POST', '/findings', {
+        title: findingTitle,
+        organization_unit_id: units['Produksi Inject'].id,
+        description:
+          'Log shift produksi belum lengkap dan tidak dapat ditelusuri.',
+        due_date: '2026-12-31',
+      }),
+    );
+    log('+ demo finding');
+  }
+  let findingDetail = await api('GET', `/findings/${finding.id}`);
+  if (findingDetail.status === 'open') {
+    await asUser('demo.audit.head', () =>
+      api('POST', `/findings/${finding.id}/transitions/assign`, {
+        assignee_user_id: resolved.users['demo.capa.owner'].userId,
+        assignee_employee_id: resolved.users['demo.capa.owner'].employeeId,
+        assignee_organization_unit_id: units['Produksi Inject'].id,
+      }),
+    );
+    findingDetail = await api('GET', `/findings/${finding.id}`);
+    log('+ assign demo finding');
+  } else if (
+    findingDetail.assignment?.assignee_user_id !==
+    resolved.users['demo.capa.owner'].userId
+  ) {
+    log('! demo finding is already handled by another owner');
+  }
+
+  const capaTitle = 'DEMO - CAPA Produksi';
+  let capa = await findByTitle('/corrective-actions', capaTitle);
+  if (!capa) {
+    capa = await asUser('demo.capa.owner', () =>
+      api('POST', `/findings/${finding.id}/corrective-actions`, {
+        title: capaTitle,
+        description: 'Perbaiki dan lengkapi log shift produksi.',
+        action_type: 'Corrective',
+        planned_start: '2026-12-21',
+        due_date: '2026-12-31',
+      }),
+    );
+    log('+ demo CAPA');
+  }
+  let capaDetail = await api('GET', `/corrective-actions/${capa.id}`);
+  if (!(capaDetail.root_causes ?? []).some((row) => row.is_primary)) {
+    await asUser('demo.capa.owner', () =>
+      api('POST', `/corrective-actions/${capa.id}/root-causes`, {
+        method: '5 Why',
+        cause_description:
+          'Standar shift belum diperbarui setelah perubahan proses.',
+        is_primary: true,
+      }),
+    );
+    log('+ demo CAPA root cause');
+  }
+  for (const [from, action] of [
+    ['open', 'analyze'],
+    ['root_cause_analysis', 'plan'],
+    ['action_planned', 'implement'],
+  ]) {
+    if (capaDetail.status !== from) {
+      continue;
+    }
+    await asUser('demo.capa.owner', () =>
+      api('POST', `/corrective-actions/${capa.id}/transitions/${action}`, {}),
+    );
+    capaDetail = await api('GET', `/corrective-actions/${capa.id}`);
+    log(`+ demo CAPA ${action}`);
+  }
+  if (capaDetail.status === 'implementation') {
+    const evidence = await api(
+      'GET',
+      `/corrective-actions/${capa.id}/evidence`,
+    );
+    if (!Array.isArray(evidence) || evidence.length === 0) {
+      await asUser('demo.capa.owner', () =>
+        upload(`/corrective-actions/${capa.id}/evidence`, demoPdf, {
+          fileName: 'demo-capa.pdf',
+          contentType: 'application/pdf',
+          idempotencyKey: `demo-capa-evidence-${capa.id}`,
+          role: 'after',
+        }),
+      );
+      log('+ demo CAPA evidence');
+    }
+    await asUser('demo.capa.owner', () =>
+      api('POST', `/corrective-actions/${capa.id}/transitions/submit`, {}),
+    );
+    log('+ submit demo CAPA');
+  }
+  return { finding, capa };
+}
+
+export async function ensureDemoRecords({ units }) {
+  await ensureDemoAudit({ units });
+  await ensureDemoFiveS({ units });
+  await ensureDemoP3({ units });
+  await ensureDemoCapa({ units });
+  log('= demo records ready');
+}
+
 function printDryRun() {
   log(
     `Demo seed plan: ${demoUsers.length} users, ${demoScopes.length} scopes, ${masterDataPlan().length} master-data steps`,
@@ -726,7 +1099,7 @@ function printDryRun() {
   }
   log('\nRecords (created after master data)');
   for (const entry of demoRecordPlan()) {
-    log(`- ${entry.kind}: ${entry.title} (${entry.detail})`);
+    log(`- ${entry.module}: ${entry.title} (${entry.detail})`);
   }
   log('\nNo writes performed (--dry-run).');
 }
@@ -809,6 +1182,7 @@ async function main() {
   }
 
   await ensureMasterData({ units, employees });
+  await ensureDemoRecords({ units });
 
   const output = {
     runAt: new Date().toISOString(),
@@ -822,7 +1196,6 @@ async function main() {
     `${JSON.stringify(output, null, 2)}\n`,
   );
   log('= wrote tool/.seed-demo-last-run.json');
-  log('= Task 11 records are not created by this command yet');
 }
 
 if (

@@ -56,8 +56,20 @@ test('the master plan prepares ISO 9001 and the audit programme', () => {
   assert.ok(plan.some((entry) => entry.code === 'DEMO-PRG-IA-2026'));
 });
 
-test('the record plan covers the four modules', () => {
-  const kinds = demoRecordPlan().map((entry) => entry.kind);
-  assert.deepEqual(kinds, ['audit', 'five-s', 'p3', 'finding', 'capa']);
+test('the demo record plan covers all four modules with startable states', () => {
+  const plan = demoRecordPlan();
+  assert.deepEqual(
+    plan.map((entry) => entry.module),
+    ['audit', 'five-s', 'p3', 'capa'],
+  );
+  assert.equal(
+    plan.find((entry) => entry.module === 'audit').transitions.at(-1),
+    'start',
+  );
+  assert.equal(plan.find((entry) => entry.module === 'capa').evidence, true);
+  assert.equal(
+    plan.find((entry) => entry.module === 'capa').findingTitle,
+    'DEMO - Temuan CAPA Produksi',
+  );
   assert.equal(labelFor({ code: 'A', name: 'B' }), 'A — B');
 });
