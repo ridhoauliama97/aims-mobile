@@ -8,6 +8,7 @@ import 'package:aims_mobile/data/api/home_api.dart';
 import 'package:aims_mobile/data/api/lookup_api.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
 import 'package:aims_mobile/data/api/audit_api.dart';
+import 'package:aims_mobile/data/api/finding_api.dart';
 import 'package:aims_mobile/data/api/five_s_api.dart';
 import 'package:aims_mobile/data/api/capa_api.dart';
 import 'package:aims_mobile/data/api/p3_api.dart';
@@ -27,6 +28,7 @@ import 'package:aims_mobile/data/models/audit_plan.dart';
 import 'package:aims_mobile/data/models/audit_plan_draft.dart';
 import 'package:aims_mobile/data/models/checklist_template.dart';
 import 'package:aims_mobile/data/models/finding.dart';
+import 'package:aims_mobile/data/models/finding_detail.dart';
 import 'package:aims_mobile/data/models/lookup_option.dart';
 import 'package:aims_mobile/data/models/page_result.dart';
 import 'package:aims_mobile/data/outbox/sync_engine.dart';
@@ -763,8 +765,28 @@ class FakeCapaApi implements CapaApi {
   int deleteRootCauseCalls = 0;
   int dueDateCalls = 0;
   int transitionCalls = 0;
+  int createCapaCalls = 0;
   Map<String, dynamic>? lastUpdate;
+  Map<String, dynamic>? lastRootCause;
   String? lastTransition;
+  String? createCapaFindingId;
+  Map<String, dynamic>? lastCreateCapaPayload;
+  CapaSummary? createCapaResult;
+  Object? createCapaError;
+
+  @override
+  Future<CapaSummary> createCapa(
+    String findingId,
+    Map<String, dynamic> payload,
+  ) async {
+    createCapaCalls += 1;
+    createCapaFindingId = findingId;
+    lastCreateCapaPayload = payload;
+    if (createCapaError != null) {
+      throw createCapaError!;
+    }
+    return createCapaResult ?? capaSummaryFixture();
+  }
 
   @override
   Future<PageResult<CapaSummary>> list({
@@ -810,6 +832,7 @@ class FakeCapaApi implements CapaApi {
     Map<String, dynamic> payload,
   ) async {
     rootCauseCalls += 1;
+    lastRootCause = payload;
     if (rootCauseError != null) {
       throw rootCauseError!;
     }
@@ -953,6 +976,53 @@ class FakeReportCenterApi implements ReportCenterApi {
     downloadCalls += 1;
     if (downloadError != null) throw downloadError!;
     return downloadResult;
+  }
+}
+
+class FakeFindingApi implements FindingApi {
+  PageResult<Finding> listResult = const PageResult(
+    items: [],
+    page: 1,
+    pageSize: 50,
+    total: 0,
+  );
+  List<Finding> myFindingsResult = const [];
+  FindingDetail? detailResult;
+  Object? error;
+  Object? detailError;
+  int listCalls = 0;
+  int myFindingsCalls = 0;
+  int detailCalls = 0;
+
+  @override
+  Future<PageResult<Finding>> list({
+    int page = 1,
+    int pageSize = 50,
+    String? status,
+  }) async {
+    listCalls += 1;
+    if (error != null) {
+      throw error!;
+    }
+    return listResult;
+  }
+
+  @override
+  Future<List<Finding>> myFindings() async {
+    myFindingsCalls += 1;
+    if (error != null) {
+      throw error!;
+    }
+    return myFindingsResult;
+  }
+
+  @override
+  Future<FindingDetail> detail(String id) async {
+    detailCalls += 1;
+    if (detailError != null) {
+      throw detailError!;
+    }
+    return detailResult!;
   }
 }
 

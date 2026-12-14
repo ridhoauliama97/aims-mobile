@@ -1,0 +1,25 @@
+import '../../core/http/app_failure.dart';
+import '../api/finding_api.dart';
+import '../models/finding.dart';
+import '../models/finding_detail.dart';
+import '../models/page_result.dart';
+
+class FindingRepository {
+  FindingRepository(this._api);
+
+  final FindingApi _api;
+
+  Future<PageResult<Finding>> list({
+    int page = 1,
+    int pageSize = 50,
+    String? status,
+  }) => mapDioFailure(
+    () => _api.list(page: page, pageSize: pageSize, status: status),
+  );
+
+  Future<List<Finding>> myFindings() =>
+      mapDioFailure(() => _api.myFindings());
+
+  Future<FindingDetail> detail(String id) =>
+      mapDioFailure(() => _api.detail(id));
+}

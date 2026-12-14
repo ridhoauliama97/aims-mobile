@@ -4,14 +4,18 @@ class Finding {
     required this.findingNo,
     required this.status,
     required this.title,
+    this.dueDate,
+    this.sourceModule,
   });
 
   factory Finding.fromJson(Map<String, dynamic> json) {
     return Finding(
       id: json['id'] as String,
-      findingNo: json['finding_no'] as String?,
+      findingNo: json['finding_no'] as String? ?? json['code'] as String?,
       status: json['status'] as String? ?? '',
       title: json['title'] as String? ?? '',
+      dueDate: _date(json['due_date']),
+      sourceModule: json['source_module'] as String?,
     );
   }
 
@@ -19,13 +23,24 @@ class Finding {
   final String? findingNo;
   final String status;
   final String title;
+  final DateTime? dueDate;
+  final String? sourceModule;
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'finding_no': findingNo,
     'status': status,
     'title': title,
+    'due_date': dueDate?.toIso8601String(),
+    'source_module': sourceModule,
   };
+}
+
+DateTime? _date(Object? value) {
+  if (value is String) {
+    return DateTime.tryParse(value);
+  }
+  return null;
 }
 
 class FindingDraft {

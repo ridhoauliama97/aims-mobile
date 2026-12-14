@@ -27,6 +27,11 @@ class CapaRepository {
     return result;
   }
 
+  Future<CapaSummary> createCapa(
+    String findingId,
+    Map<String, dynamic> payload,
+  ) => mapDioFailure(() => _api.createCapa(findingId, payload));
+
   Future<CapaDetail?> cachedDetail(String id) => _cache.loadDetail(id);
 
   Future<CapaDetail> refreshDetail(String id) async {

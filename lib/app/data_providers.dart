@@ -17,8 +17,10 @@ import '../data/repositories/p3_evidence_repository.dart';
 import '../data/repositories/p3_repository.dart';
 import '../data/repositories/home_repository.dart';
 import '../data/repositories/report_center_repository.dart';
+import '../data/api/finding_api.dart';
 import '../data/api/lookup_api.dart';
 import '../data/cache/audit_cache.dart';
+import '../data/repositories/finding_repository.dart';
 import '../data/cache/five_s_cache.dart';
 import '../data/outbox/outbox_queue.dart';
 import '../data/outbox/outbox_store.dart';
@@ -83,6 +85,15 @@ final reportCenterRepositoryProvider = Provider<ReportCenterRepository>(
 final lookupRepositoryProvider = Provider<LookupRepository>((ref) {
   ref.watch(currentUserIdProvider);
   return LookupRepository(ref.watch(lookupApiProvider));
+});
+
+final findingApiProvider = Provider<FindingApi>(
+  (ref) => HttpFindingApi(ref.watch(apiClientProvider).dio),
+);
+
+final findingRepositoryProvider = Provider<FindingRepository>((ref) {
+  ref.watch(currentUserIdProvider);
+  return FindingRepository(ref.watch(findingApiProvider));
 });
 
 final organizationUnitsProvider = FutureProvider<Map<String, String>>(

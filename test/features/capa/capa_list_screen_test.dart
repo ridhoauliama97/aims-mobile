@@ -1,5 +1,6 @@
 import 'package:aims_mobile/features/capa/capa_list_controller.dart';
 import 'package:aims_mobile/features/capa/capa_list_screen.dart';
+import 'package:aims_mobile/features/capa/finding_list_view.dart';
 import 'package:aims_mobile/features/home/module_access.dart';
 import 'package:aims_mobile/features/session/session_controller.dart';
 import 'package:aims_mobile/features/sync/sync_controller.dart';
@@ -59,12 +60,19 @@ void main() {
           ]),
           syncControllerProvider.overrideWith(FakeSyncController.new),
           capaListControllerProvider.overrideWith(_FakeCapaListController.new),
+          findingListProvider.overrideWith((ref) async => const []),
         ],
         child: MaterialApp.router(routerConfig: router),
       ),
     );
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('Temuan'), findsOneWidget);
+    expect(find.text('CAPA'), findsOneWidget);
+
+    await tester.tap(find.text('CAPA'));
+    await tester.pumpAndSettle();
 
     expect(find.text('Aktif'), findsOneWidget);
     expect(find.text('Verifikasi'), findsOneWidget);
@@ -92,6 +100,7 @@ void main() {
           ]),
           syncControllerProvider.overrideWith(FakeSyncController.new),
           capaListControllerProvider.overrideWith(() => controller),
+          findingListProvider.overrideWith((ref) async => const []),
         ],
         child: MaterialApp.router(routerConfig: router),
       ),
@@ -99,6 +108,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
+    await tester.tap(find.text('CAPA'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Muat lebih banyak').first);
     await tester.pump();
 

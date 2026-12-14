@@ -8,8 +8,10 @@ import '../features/audits/audit_plan_wizard_screen.dart';
 import '../features/audits/checklist_screen.dart';
 import '../features/audits/item_screen.dart';
 import '../features/auth/login_screen.dart';
+import '../features/capa/capa_create_screen.dart';
 import '../features/capa/capa_detail_screen.dart';
 import '../features/capa/capa_list_screen.dart';
+import '../features/capa/finding_detail_screen.dart';
 import '../features/five_s/five_s_assessment_screen.dart';
 import '../features/five_s/five_s_list_screen.dart';
 import '../features/five_s/five_s_schedule_form_screen.dart';
@@ -168,6 +170,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/p3/assessments/:id',
         builder: (context, state) => P3AssessmentScreen(
           assessmentId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/capa/findings/:findingId',
+        builder: (context, state) => FindingDetailScreen(
+          findingId: state.pathParameters['findingId']!,
+        ),
+      ),
+      GoRoute(
+        path: '/capa/findings/:findingId/capa/new',
+        builder: (context, state) => CapaCreateScreen(
+          findingId: state.pathParameters['findingId']!,
         ),
       ),
       GoRoute(

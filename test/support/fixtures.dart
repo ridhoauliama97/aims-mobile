@@ -5,6 +5,8 @@ import 'package:aims_mobile/data/models/capa_summary.dart';
 import 'package:aims_mobile/data/models/checklist_template.dart';
 import 'package:aims_mobile/data/models/five_s_assessment.dart';
 import 'package:aims_mobile/data/models/five_s_item.dart';
+import 'package:aims_mobile/data/models/finding.dart';
+import 'package:aims_mobile/data/models/finding_detail.dart';
 import 'package:aims_mobile/data/models/five_s_schedule.dart';
 import 'package:aims_mobile/data/models/p3_assessment.dart';
 import 'package:aims_mobile/data/models/p3_item.dart';
@@ -453,6 +455,35 @@ P3Assessment p3AssessmentFixture({
       evidenceSummary: complete ? 'Bukti' : null,
     ),
   ),
+);
+
+Finding findingFixture({
+  String id = 'f1',
+  String status = 'assigned',
+  String findingNo = 'FND-2026-0001',
+  String title = 'Log shift belum lengkap',
+}) => Finding(
+  id: id,
+  findingNo: findingNo,
+  status: status,
+  title: title,
+  dueDate: DateTime.utc(2026, 12, 20),
+  sourceModule: 'audit',
+);
+
+FindingDetail findingDetailFixture({
+  Finding? summary,
+  String description = 'Catatan shift belum diisi lengkap.',
+  String status = 'assigned',
+}) => FindingDetail(
+  summary: summary ?? findingFixture(status: status),
+  actions: const [],
+  description: description,
+  conditionFound: 'Log shift kosong.',
+  criteria: 'Standar shift 8.1',
+  causeSummary: 'Petugas belum mengisi log.',
+  impact: 'Jejak proses tidak lengkap.',
+  recommendation: 'Isi log sebelum akhir shift.',
 );
 
 CapaSummary capaSummaryFixture({

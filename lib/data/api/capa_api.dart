@@ -15,6 +15,8 @@ abstract interface class CapaApi {
     String? status,
   });
 
+  Future<CapaSummary> createCapa(String findingId, Map<String, dynamic> payload);
+
   Future<CapaDetail> detail(String id);
 
   Future<CapaSummary> updateFields(String id, Map<String, dynamic> payload);
@@ -61,6 +63,18 @@ class HttpCapaApi implements CapaApi {
       pageSize: data['page_size'] as int? ?? pageSize,
       total: data['total'] as int? ?? items.length,
     );
+  }
+
+  @override
+  Future<CapaSummary> createCapa(
+    String findingId,
+    Map<String, dynamic> payload,
+  ) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/findings/$findingId/corrective-actions',
+      data: payload,
+    );
+    return CapaSummary.fromJson(response.data!);
   }
 
   @override
