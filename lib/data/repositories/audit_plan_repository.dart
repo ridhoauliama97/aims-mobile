@@ -74,27 +74,62 @@ class AuditPlanRepository {
     required AuditScheduleDraft schedule,
   }) async {
     final created = await createPlan(plan);
-    final planId = created.id;
-    var step = 'scope';
+    return _runStartable(
+      created.id,
+      scopes: scopes,
+      auditors: auditors,
+      schedule: schedule,
+      from: 0,
+    );
+  }
+
+  Future<AuditPlanDetail> resumeStartable(
+    AuditPlanCreateFailure failure, {
+    required List<AuditScopeDraft> scopes,
+    required List<AuditAuditorDraft> auditors,
+    required AuditScheduleDraft schedule,
+  }) => _runStartable(
+    failure.planId,
+    scopes: scopes,
+    auditors: auditors,
+    schedule: schedule,
+    from: failure.completed,
+  );
+
+  Future<AuditPlanDetail> _runStartable(
+    String planId, {
+    required List<AuditScopeDraft> scopes,
+    required List<AuditAuditorDraft> auditors,
+    required AuditScheduleDraft schedule,
+    required int from,
+  }) async {
+    final steps = <(String, Future<void> Function())>[
+      for (final scope in scopes) ('scope', () => addScope(planId, scope)),
+      for (final auditor in auditors) ('auditor', () => addAuditor(planId, auditor)),
+      ('schedule', () => addSchedule(planId, schedule)),
+      ('plan', () => transitionPlan(planId, 'plan')),
+      ('schedule-transition', () => transitionPlan(planId, 'schedule')),
+    ];
+    for (var index = from; index < steps.length; index++) {
+      final (step, run) = steps[index];
+      try {
+        await run();
+      } catch (error) {
+        throw AuditPlanCreateFailure(
+          planId: planId,
+          step: step,
+          completed: index,
+          cause: error,
+        );
+      }
+    }
     try {
-      for (final scope in scopes) {
-        await addScope(planId, scope);
-      }
-      step = 'auditor';
-      for (final auditor in auditors) {
-        await addAuditor(planId, auditor);
-      }
-      step = 'schedule';
-      await addSchedule(planId, schedule);
-      step = 'plan';
-      await transitionPlan(planId, 'plan');
-      step = 'schedule-transition';
-      await transitionPlan(planId, 'schedule');
       return await detail(planId);
     } catch (error) {
       throw AuditPlanCreateFailure(
         planId: planId,
-        step: step,
+        step: 'detail',
+        completed: steps.length,
         cause: error,
       );
     }

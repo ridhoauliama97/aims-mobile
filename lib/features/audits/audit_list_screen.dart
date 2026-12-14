@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../core/widgets/async_view.dart';
 import '../../data/models/audit_plan.dart';
+import '../auth/permissions.dart';
 import '../home/module_access.dart';
 import '../home/widgets/home_header.dart';
 import '../session/session_controller.dart';
@@ -54,6 +55,21 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
             ],
           ),
         ),
+        floatingActionButton: profile != null &&
+                can(profile, 'audit_plans:create')
+            ? FloatingActionButton.extended(
+                onPressed: () async {
+                  final created = await context.push<String>('/audits/new');
+                  if (created != null) {
+                    await ref
+                        .read(auditListControllerProvider.notifier)
+                        .refresh();
+                  }
+                },
+                icon: const Icon(Icons.add),
+                label: const Text('Rencana baru'),
+              )
+            : null,
         body: Column(
           children: [
             if (showHeader) const HomeHeader(),

@@ -119,11 +119,13 @@ class AuditPlanCreateFailure implements Exception {
   const AuditPlanCreateFailure({
     required this.planId,
     required this.step,
+    required this.completed,
     required this.cause,
   });
 
   final String planId;
   final String step;
+  final int completed;
   final Object cause;
 
   @override

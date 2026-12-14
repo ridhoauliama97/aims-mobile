@@ -1,0 +1,248 @@
+import 'dart:io';
+
+import 'package:aims_mobile/app/data_providers.dart';
+import 'package:aims_mobile/core/storage/local_store.dart';
+import 'package:aims_mobile/data/cache/audit_cache.dart';
+import 'package:aims_mobile/data/models/lookup_option.dart';
+import 'package:aims_mobile/data/repositories/audit_plan_repository.dart';
+import 'package:aims_mobile/data/repositories/lookup_repository.dart';
+import 'package:aims_mobile/features/audits/audit_plan_wizard_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/fakes.dart';
+import '../../support/fixtures.dart';
+
+Future<FakeAuditPlanApi> pumpWizard(WidgetTester tester) async {
+  final dir = Directory.systemTemp.createTempSync('aims-audit-wizard');
+  addTearDown(() => dir.delete(recursive: true));
+  final api = FakeAuditPlanApi()..detailResult = detailFixture();
+  final lookups = FakeLookupApi()
+    ..optionsResult['/audit-programs'] = const [
+      LookupOption(
+        id: 'prg-1',
+        label: 'DEMO-PRG-IA-2026 — Program Audit Internal 2026',
+        raw: {'qms_profile_id': 'qms-1'},
+      ),
+    ]
+    ..optionsResult['/organization-units'] = const [
+      LookupOption(id: 'unit-1', label: 'Produksi Inject', raw: {}),
+    ]
+    ..optionsResult['/users'] = const [
+      LookupOption(
+        id: 'user-head',
+        label: 'demo.audit.head — Demo User - Kepala Audit',
+        raw: {},
+      ),
+      LookupOption(
+        id: 'user-member',
+        label: 'demo.audit.member — Demo User - Anggota Audit Internal',
+        raw: {},
+      ),
+    ]
+    ..optionsResult['/employees'] = const [
+      LookupOption(
+        id: 'emp-head',
+        label: 'NIP-1 — Demo Auditor Kepala',
+        raw: {},
+      ),
+      LookupOption(
+        id: 'emp-member',
+        label: 'NIP-2 — Demo Auditor Anggota',
+        raw: {},
+      ),
+    ]
+    ..rawResult['qms-1'] = const {'iso_standard_version_id': 'iso-ver-1'};
+
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        auditPlanRepositoryProvider.overrideWithValue(
+          AuditPlanRepository(api, AuditCache(LocalStore(dir))),
+        ),
+        lookupRepositoryProvider.overrideWithValue(LookupRepository(lookups)),
+      ],
+      child: MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AuditPlanWizardScreen(),
+                  ),
+                ),
+                child: const Text('Buka wizard'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Buka wizard'));
+  await tester.pumpAndSettle();
+  return api;
+}
+
+Future<void> pick(WidgetTester tester, String hint, String option) async {
+  final target = find.text(hint);
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(option));
+  await tester.pumpAndSettle();
+}
+
+Future<void> fill(WidgetTester tester, String key, String value) async {
+  final target = find.byKey(Key(key));
+  await tester.ensureVisible(target);
+  await tester.enterText(target, value);
+}
+
+Future<void> fillStepOne(WidgetTester tester) async {
+  await pick(
+    tester,
+    'Pilih programme',
+    'DEMO-PRG-IA-2026 — Program Audit Internal 2026',
+  );
+  await fill(tester, 'audit-title', 'DEMO - Audit Produksi Inject');
+  await fill(
+    tester,
+    'audit-objective',
+    'Memastikan proses produksi sesuai ISO 9001.',
+  );
+  await pick(tester, 'Pilih unit organisasi', 'Produksi Inject');
+  await pick(
+    tester,
+    'Pilih lead auditor',
+    'demo.audit.head — Demo User - Kepala Audit',
+  );
+  await fill(tester, 'audit-risk-basis', 'Risiko proses produksi tinggi.');
+  await fill(tester, 'audit-process-importance', 'Proses inti produksi.');
+  await fill(
+    tester,
+    'audit-previous-results',
+    'Temuan sebelumnya sudah ditutup.',
+  );
+  await fill(
+    tester,
+    'audit-scope-basis',
+    'Seluruh lini produksi inject.',
+  );
+  await fill(tester, 'audit-changes', 'Perubahan jadwal shift.');
+  await fill(tester, 'audit-criteria', 'ISO 9001:2015 klausul 8.');
+}
+
+Future<void> addAuditor(
+  WidgetTester tester,
+  String user,
+  String employee,
+) async {
+  await tester.ensureVisible(find.text('Tambah auditor'));
+  await tester.tap(find.text('Tambah auditor'));
+  await tester.pumpAndSettle();
+  await pick(tester, 'Pilih pengguna', user);
+  await pick(tester, 'Pilih employee', employee);
+  await tester.tap(find.text('Tambah'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> addScope(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('Tambah scope'));
+  await tester.tap(find.text('Tambah scope'));
+  await tester.pumpAndSettle();
+  await pick(tester, 'Pilih unit scope', 'Produksi Inject');
+  await tester.enterText(
+    find.byKey(const Key('scope-description')),
+    'Lini produksi inject dan dokumentasinya.',
+  );
+  await tester.tap(find.text('Tambah'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> tapAndSettle(WidgetTester tester, String label) async {
+  await tester.runAsync(() async {
+    await tester.tap(find.text(label));
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+  });
+  await tester.pumpAndSettle();
+}
+
+Future<void> reachStepThree(WidgetTester tester) async {
+  await fillStepOne(tester);
+  await tester.tap(find.text('Lanjut'));
+  await tester.pumpAndSettle();
+
+  await addAuditor(
+    tester,
+    'demo.audit.head — Demo User - Kepala Audit',
+    'NIP-1 — Demo Auditor Kepala',
+  );
+  await addAuditor(
+    tester,
+    'demo.audit.member — Demo User - Anggota Audit Internal',
+    'NIP-2 — Demo Auditor Anggota',
+  );
+  await addScope(tester);
+
+  await tester.tap(find.text('Lanjut'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('requires the three steps and creates a startable plan', (
+    tester,
+  ) async {
+    final api = await pumpWizard(tester);
+
+    expect(find.text('01 / 03'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Lanjut'));
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Lengkapi:'), findsOneWidget);
+
+    await reachStepThree(tester);
+    expect(find.text('03 / 03'), findsOneWidget);
+
+    await tapAndSettle(tester, 'Simpan');
+
+    expect(api.createdPlans, 1);
+    expect(api.scopes, hasLength(1));
+    expect(api.auditors, hasLength(2));
+    expect(api.transitions, ['plan', 'schedule']);
+    expect((api.auditors.firstWhere((a) => a.isLead)).userId, 'user-head');
+    expect(api.calls, [
+      'create',
+      'scope',
+      'auditor',
+      'auditor',
+      'schedule',
+      'plan',
+      'schedule',
+      'detail',
+    ]);
+  });
+
+  testWidgets('a failed schedule step retries without a second plan', (
+    tester,
+  ) async {
+    final api = await pumpWizard(tester);
+    await reachStepThree(tester);
+    api.failScheduleOnce = true;
+
+    await tapAndSettle(tester, 'Simpan');
+
+    expect(find.text('Jadwal gagal disimpan. Coba lagi.'), findsOneWidget);
+    expect(api.createdPlans, 1);
+
+    await tapAndSettle(tester, 'Coba lagi');
+
+    expect(api.createdPlans, 1);
+    expect(api.schedules, 1);
+    expect(api.transitions, ['plan', 'schedule']);
+  });
+}

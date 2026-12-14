@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/audits/audit_detail_screen.dart';
 import '../features/audits/audit_list_screen.dart';
+import '../features/audits/audit_plan_wizard_screen.dart';
 import '../features/audits/checklist_screen.dart';
 import '../features/audits/item_screen.dart';
 import '../features/auth/login_screen.dart';
@@ -113,6 +114,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: '/audits/new',
+        builder: (context, state) => const AuditPlanWizardScreen(),
       ),
       GoRoute(
         path: '/audits/:planId',

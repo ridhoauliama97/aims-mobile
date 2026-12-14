@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/core/session/session_store.dart';
 import 'package:aims_mobile/data/api/auth_api.dart';
 import 'package:aims_mobile/data/api/home_api.dart';
@@ -148,7 +149,12 @@ class FakeAuditPlanApi implements AuditPlanApi {
   AuditScopeDraft? lastScope;
   AuditAuditorDraft? lastAuditor;
   AuditScheduleDraft? lastSchedule;
+  final List<AuditScopeDraft> scopes = [];
+  final List<AuditAuditorDraft> auditors = [];
   final List<String> transitions = [];
+  int createdPlans = 0;
+  int schedules = 0;
+  bool failScheduleOnce = false;
   AuditPlanDetail? createResult;
   Object? createError;
   Object? addScopeError;
@@ -185,6 +191,7 @@ class FakeAuditPlanApi implements AuditPlanApi {
   @override
   Future<AuditPlanDetail> createPlan(AuditPlanDraft draft) async {
     calls.add('create');
+    createdPlans += 1;
     lastPlanDraft = draft;
     if (createError != null) {
       throw createError!;
@@ -199,6 +206,7 @@ class FakeAuditPlanApi implements AuditPlanApi {
     if (addScopeError != null) {
       throw addScopeError!;
     }
+    scopes.add(draft);
   }
 
   @override
@@ -208,15 +216,21 @@ class FakeAuditPlanApi implements AuditPlanApi {
     if (addAuditorError != null) {
       throw addAuditorError!;
     }
+    auditors.add(draft);
   }
 
   @override
   Future<void> addSchedule(String planId, AuditScheduleDraft draft) async {
     calls.add('schedule');
     lastSchedule = draft;
+    if (failScheduleOnce) {
+      failScheduleOnce = false;
+      throw const AppFailure(message: 'offline', isNetwork: true);
+    }
     if (addScheduleError != null) {
       throw addScheduleError!;
     }
+    schedules += 1;
   }
 
   @override
