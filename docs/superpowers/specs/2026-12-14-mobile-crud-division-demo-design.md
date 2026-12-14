@@ -167,10 +167,10 @@ existing record before creating. Existing demo content is untouched.
 
 | Module | Record | State after seed | Who continues it |
 |---|---|---|---|
-| Audit | Plan under Produksi Inject, programme `DEMO-PRG-IA-2026`, lead = Audit Head, auditor = Audit Member, audit scope Produksi Inject, schedule; execution started with the demo checklist | plan `in_progress`, execution `in_progress` | Auditor fills responses/evidence and submits; Verifier verifies; Manager closes |
+| Audit | Plan under Produksi Inject, programme `DEMO-PRG-IA-2026`, lead = Audit Head, auditor = Audit Member, audit scope Produksi Inject, schedule; execution started with the demo checklist | plan `in_progress`, execution `in_progress` | Auditor fills responses/evidence and submits; Manager verifies and closes |
 | 5S | Schedule on Area Produksi A, assessor = 5S Assessor, current template version, QMS inherited from the area | `scheduled` (seed performs `schedule`) | Coordinator starts; Assessor fills; Coordinator calculates/closes |
 | P3 | Schedule on Produksi Inject, leader/unit/QMS from `DEMO-LSW-P3`, assessor = P3 Assessor, published template version | `scheduled` (seed performs `schedule`) | Coordinator starts; Assessor submits; Verifier verifies |
-| CAPA | Finding under Produksi Inject, assigned to CAPA Owner, plus one CAPA submitted for verification with a placeholder evidence file | finding `assigned`; CAPA `submitted_for_verification` | Owner updates CAPA; Verifier reviews |
+| CAPA | Finding under Produksi Inject, assigned to CAPA Owner, plus one CAPA submitted for verification with a placeholder evidence file. Also an audit-linked finding `DEMO - Temuan Audit Produksi` under `AP-2026-0003`, assigned to the owner, with an open `DEMO - CAPA Audit Produksi` | manual finding `assigned`; manual CAPA `submitted_for_verification`; audit finding `assigned`; audit CAPA `open` | Owner updates CAPA; Verifier reviews; the audit CAPA shows under the Audit source filter |
 
 If a required prerequisite cannot be created because the API rejects it, the
 seed stops with the exact payload and error; it does not write a half-valid

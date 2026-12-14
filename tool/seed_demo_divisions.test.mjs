@@ -71,5 +71,9 @@ test('the demo record plan covers all four modules with startable states', () =>
     plan.find((entry) => entry.module === 'capa').findingTitle,
     'DEMO - Temuan CAPA Produksi',
   );
+  assert.equal(
+    plan.find((entry) => entry.module === 'capa').auditFindingTitle,
+    'DEMO - Temuan Audit Produksi',
+  );
   assert.equal(labelFor({ code: 'A', name: 'B' }), 'A — B');
 });

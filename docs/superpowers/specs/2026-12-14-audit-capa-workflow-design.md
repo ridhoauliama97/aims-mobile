@@ -82,6 +82,14 @@ Validation:
 - a finding without a title or description is rejected with 400;
 - a plan unit outside the caller's scope is rejected with 404.
 
+### `POST /findings`
+
+Add an optional `audit_plan_id`. When present, the finding validates the plan exists and is in the
+caller's scope, requires the finding unit to match the plan unit, and links the finding with
+`source_type = 'audit_plan'`, `source_module = 'audit'`, and `source_id = plan.id`. Without it, the
+finding keeps the existing manual source. This path lets the demo add a finding to an existing plan;
+the plan-creation path above remains atomic.
+
 ### `GET /audit-plans/:id`
 
 `findings[]` includes the plan-linked findings, each with:

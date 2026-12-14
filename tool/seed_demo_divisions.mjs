@@ -145,7 +145,9 @@ export function demoRecordPlan() {
       module: 'capa',
       title: 'DEMO - CAPA Produksi',
       findingTitle: 'DEMO - Temuan CAPA Produksi',
-      detail: 'Finding assigned to the CAPA owner, then a CAPA with a PDF evidence',
+      auditFindingTitle: 'DEMO - Temuan Audit Produksi',
+      detail:
+        'Manual finding/CAPA plus an audit-linked finding and open CAPA',
       transitions: ['analyze', 'plan', 'implement', 'submit'],
       evidence: true,
     },
@@ -1152,11 +1154,57 @@ async function ensureDemoCapa({ units }) {
   return { finding, capa };
 }
 
+async function ensureDemoAuditCapa({ units, auditPlan }) {
+  const findingTitle = 'DEMO - Temuan Audit Produksi';
+  let finding = await findByTitle('/findings', findingTitle);
+  if (!finding) {
+    finding = await asUser('demo.audit.manager', () =>
+      api('POST', '/findings', {
+        audit_plan_id: auditPlan.id,
+        title: findingTitle,
+        organization_unit_id: units['Produksi Inject'].id,
+        description:
+          'Kebocoran berulang pada line produksi ditemukan saat perencanaan audit.',
+        due_date: '2026-12-31',
+      }),
+    );
+    log('+ demo audit finding');
+  }
+  let findingDetail = await api('GET', `/findings/${finding.id}`);
+  if (findingDetail.status === 'open') {
+    await asUser('demo.audit.manager', () =>
+      api('POST', `/findings/${finding.id}/transitions/assign`, {
+        assignee_user_id: resolved.users['demo.capa.owner'].userId,
+        assignee_employee_id: resolved.users['demo.capa.owner'].employeeId,
+        assignee_organization_unit_id: units['Produksi Inject'].id,
+      }),
+    );
+    log('+ assign demo audit finding');
+  }
+
+  const capaTitle = 'DEMO - CAPA Audit Produksi';
+  let capa = await findByTitle('/corrective-actions', capaTitle);
+  if (!capa) {
+    capa = await asUser('demo.capa.owner', () =>
+      api('POST', `/findings/${finding.id}/corrective-actions`, {
+        title: capaTitle,
+        description: 'Tindak lanjut temuan yang tertaut ke rencana audit.',
+        action_type: 'Corrective',
+        planned_start: '2026-12-21',
+        due_date: '2026-12-31',
+      }),
+    );
+    log('+ demo audit CAPA');
+  }
+  return { finding, capa };
+}
+
 export async function ensureDemoRecords({ units }) {
-  await ensureDemoAudit({ units });
+  const auditPlan = await ensureDemoAudit({ units });
   await ensureDemoFiveS({ units });
   await ensureDemoP3({ units });
   await ensureDemoCapa({ units });
+  await ensureDemoAuditCapa({ units, auditPlan });
   log('= demo records ready');
 }
 
