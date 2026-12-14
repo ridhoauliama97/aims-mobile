@@ -68,6 +68,95 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
     }
   }
 
+  Future<void> _beginVerification() => _transition(
+    'begin_verification',
+    title: 'Mulai verifikasi?',
+    message: 'Audit akan masuk ke tahap verifikasi.',
+  );
+
+  Future<void> _verify() => _transition(
+    'verify',
+    title: 'Setujui audit?',
+    message: 'Status audit akan berubah menjadi Selesai.',
+  );
+
+  Future<void> _reject() => _transition(
+    'reject',
+    title: 'Tolak audit',
+    message: 'Audit akan kembali ke status Berjalan.',
+    requiresComment: true,
+  );
+
+  Future<void> _close() => _transition(
+    'close',
+    title: 'Tutup audit?',
+    message: 'Status audit akan berubah menjadi Ditutup.',
+  );
+
+  Future<void> _transition(
+    String action, {
+    String? title,
+    String? message,
+    bool requiresComment = false,
+  }) async {
+    final controller = ref.read(
+      auditDetailControllerProvider(widget.planId).notifier,
+    );
+    String? comment;
+    if (requiresComment) {
+      comment = await showDialog<String>(
+        context: context,
+        builder: (context) => _CommentDialog(
+          title: title ?? 'Tolak audit',
+          message: message ?? '',
+        ),
+      );
+      if (comment == null) {
+        return;
+      }
+    } else if (title != null) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: message == null ? null : Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Lanjutkan'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) {
+        return;
+      }
+    }
+    final ok = await controller.transition(action, comment: comment);
+    if (!mounted) {
+      return;
+    }
+    if (ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Status audit diperbarui.')),
+      );
+    } else {
+      final failure = ref
+          .read(auditDetailControllerProvider(widget.planId))
+          .value
+          ?.transitionError;
+      if (failure != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(failure.message)));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(auditDetailControllerProvider(widget.planId));
@@ -194,6 +283,10 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
               onStart: _startAudit,
               onOpen: () => context.push('/executions/${value.value!.plan.execution!.id}'),
               onSubmit: _submitAudit,
+              onBeginVerification: _beginVerification,
+              onVerify: _verify,
+              onReject: _reject,
+              onClose: _close,
             ),
     );
   }
@@ -227,24 +320,131 @@ class _InfoBlock extends StatelessWidget {
   }
 }
 
+class _CommentDialog extends StatefulWidget {
+  const _CommentDialog({required this.title, required this.message});
+
+  final String title;
+  final String message;
+
+  @override
+  State<_CommentDialog> createState() => _CommentDialogState();
+}
+
+class _CommentDialogState extends State<_CommentDialog> {
+  final _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = _controller.text.trim();
+    if (value.isEmpty) {
+      setState(() => _error = 'Komentar wajib diisi.');
+      return;
+    }
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(widget.message),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            maxLines: 3,
+            decoration: InputDecoration(
+              labelText: 'Komentar',
+              errorText: _error,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Tolak')),
+      ],
+    );
+  }
+}
+
 class _ActionBar extends StatelessWidget {
   const _ActionBar({
     required this.state,
     required this.onStart,
     required this.onOpen,
     required this.onSubmit,
+    required this.onBeginVerification,
+    required this.onVerify,
+    required this.onReject,
+    required this.onClose,
   });
 
   final AuditDetailState state;
   final Future<void> Function() onStart;
   final VoidCallback onOpen;
   final VoidCallback onSubmit;
+  final Future<void> Function() onBeginVerification;
+  final Future<void> Function() onVerify;
+  final Future<void> Function() onReject;
+  final Future<void> Function() onClose;
 
   @override
   Widget build(BuildContext context) {
     final plan = state.plan;
     Widget? action;
-    if (state.canStart) {
+    if (state.transitioning) {
+      action = const Center(
+        child: SizedBox(
+          width: 22,
+          height: 22,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    } else if (state.canBeginVerification) {
+      action = FilledButton(
+        onPressed: onBeginVerification,
+        child: const Text('Mulai Verifikasi'),
+      );
+    } else if (state.canVerify || state.canReject) {
+      action = Row(
+        children: [
+          if (state.canReject)
+            Expanded(
+              child: OutlinedButton(
+                onPressed: onReject,
+                child: const Text('Tolak'),
+              ),
+            ),
+          if (state.canReject && state.canVerify) const SizedBox(width: 8),
+          if (state.canVerify)
+            Expanded(
+              child: FilledButton(
+                onPressed: onVerify,
+                child: const Text('Setujui'),
+              ),
+            ),
+        ],
+      );
+    } else if (state.canClose) {
+      action = FilledButton(
+        onPressed: onClose,
+        child: const Text('Tutup Audit'),
+      );
+    } else if (state.canStart) {
       action = FilledButton(
         onPressed: state.starting ? null : onStart,
         child: state.starting

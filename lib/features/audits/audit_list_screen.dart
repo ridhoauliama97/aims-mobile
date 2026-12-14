@@ -40,6 +40,12 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
     final profile = ref.watch(currentUserProfileProvider);
     final session = ref.watch(sessionControllerProvider);
     final showHeader = ref.watch(accessibleModulesProvider).length == 1;
+    final canVerify =
+        profile != null &&
+        (profile.roles.contains('SYSTEM_ADMIN') ||
+            profile.roles.any(
+              (role) => role == 'AUDIT_MANAGER' || role == 'AUDIT_VERIFIER',
+            ));
 
     return DefaultTabController(
       length: 4,
@@ -156,6 +162,7 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
                               userId: userId,
                               showMemberChip:
                                   profile == null || !auditShowsAll(profile),
+                              canVerify: canVerify,
                               onRefresh: refresh,
                               onLoadMore: loadMore,
                             ),
@@ -165,6 +172,7 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
                               userId: userId,
                               showMemberChip:
                                   profile == null || !auditShowsAll(profile),
+                              canVerify: canVerify,
                               onRefresh: refresh,
                               onLoadMore: loadMore,
                             ),
@@ -174,6 +182,7 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
                               userId: userId,
                               showMemberChip:
                                   profile == null || !auditShowsAll(profile),
+                              canVerify: canVerify,
                               onRefresh: refresh,
                               onLoadMore: loadMore,
                             ),
@@ -183,6 +192,7 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
                               userId: userId,
                               showMemberChip:
                                   profile == null || !auditShowsAll(profile),
+                              canVerify: canVerify,
                               onRefresh: refresh,
                               onLoadMore: loadMore,
                             ),
@@ -207,6 +217,7 @@ class _PlanList extends StatelessWidget {
     required this.hasMore,
     required this.userId,
     required this.showMemberChip,
+    required this.canVerify,
     required this.onRefresh,
     required this.onLoadMore,
   });
@@ -215,6 +226,7 @@ class _PlanList extends StatelessWidget {
   final bool hasMore;
   final String? userId;
   final bool showMemberChip;
+  final bool canVerify;
   final Future<void> Function() onRefresh;
   final VoidCallback onLoadMore;
 
@@ -283,6 +295,8 @@ class _PlanList extends StatelessWidget {
               plan: plan,
               isLead: userId != null && plan.leadAuditorUserId == userId,
               showMemberChip: showMemberChip,
+              needsVerification:
+                  canVerify && plan.status == 'submitted',
               onTap: () => context.push('/audits/${plan.id}'),
             ),
           );

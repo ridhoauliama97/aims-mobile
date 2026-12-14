@@ -105,7 +105,7 @@ user is linked through `employee_id`.
 |---|---|---|---|---|---|---|
 | 1 | Demo User - Kepala Departemen Audit Internal | demo.audit.head | DEMO-AUD-HEAD | Internal Audit | AUDIT_MANAGER | Internal Audit + Produksi Inject |
 | 2 | Demo User - Anggota Audit Internal | demo.audit.member | DEMO-AUD-MEMBER | Internal Audit | AUDITOR | Internal Audit + Produksi Inject |
-| 3 | Demo User - Verifikator Audit Internal | demo.audit.verifier | DEMO-AUD-VERIFIER | Internal Audit | AUDIT_VERIFIER | Internal Audit + Produksi Inject |
+| 3 | Demo User - Manager Audit Internal | demo.audit.manager | DEMO-AUD-MANAGER | Internal Audit | AUDIT_MANAGER | Internal Audit + Produksi Inject |
 | 4 | Demo User - Koordinator 5S | demo.5s.coordinator | DEMO-5S-COORD | Area Produksi A | FIVE_S_COORDINATOR | Area Produksi A |
 | 5 | Demo User - Assessor 5S | demo.5s.assessor | DEMO-5S-ASSESSOR | Area Produksi A | FIVE_S_ASSESSOR | Area Produksi A |
 | 6 | Demo User - Koordinator P3 | demo.p3.coordinator | DEMO-P3-COORD | Produksi Inject | P3_COORDINATOR | Produksi Inject |

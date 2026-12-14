@@ -78,6 +78,21 @@ final auditAndFiveSProfile = UserProfile(
   scopeKind: 'division',
 );
 
+final auditManagerProfile = UserProfile(
+  id: 'manager-1',
+  username: 'manager',
+  fullname: 'Audit Manager',
+  email: null,
+  phone: null,
+  division: null,
+  company: null,
+  avatarUrl: null,
+  signatureUrl: null,
+  roles: const ['AUDIT_MANAGER'],
+  permissions: const ['audit_plans:read'],
+  scopeKind: 'all',
+);
+
 void main() {
   testWidgets('admin sees the header and four modules, and opens 5S', (
     tester,
@@ -150,5 +165,53 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('manager sees the pending verification badge', (tester) async {
+    await pumpHome(
+      tester,
+      session: SessionAuthenticated(profile: auditManagerProfile),
+      snapshots: [
+        homeSnapshotFixture(
+          module: MobileModule.audit,
+          tasks: [
+            homeTaskFixture(module: MobileModule.audit, status: 'submitted'),
+            homeTaskFixture(
+              module: MobileModule.audit,
+              id: 't2',
+              code: 'T-2',
+              status: 'completed',
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final badge = find.byKey(const ValueKey('module-badge-Audit Internal'));
+    expect(badge, findsOneWidget);
+    expect(
+      find.descendant(of: badge, matching: find.text('1')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('an auditor does not see the manager badge', (tester) async {
+    await pumpHome(
+      tester,
+      session: SessionAuthenticated(profile: auditAndFiveSProfile),
+      snapshots: [
+        homeSnapshotFixture(
+          module: MobileModule.audit,
+          tasks: [
+            homeTaskFixture(module: MobileModule.audit, status: 'submitted'),
+          ],
+        ),
+      ],
+    );
+
+    expect(
+      find.byKey(const ValueKey('module-badge-Audit Internal')),
+      findsNothing,
+    );
   });
 }

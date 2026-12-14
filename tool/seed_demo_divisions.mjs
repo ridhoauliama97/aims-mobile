@@ -27,11 +27,11 @@ export const demoUsers = [
     scopeCodes: ['DEMO-AUDIT-IA', 'DEMO-AUDIT-PROD'],
   },
   {
-    displayName: 'Demo User - Verifikator Audit Internal',
-    username: 'demo.audit.verifier',
-    employeeNumber: 'DEMO-AUD-VERIFIER',
+    displayName: 'Demo User - Manager Audit Internal',
+    username: 'demo.audit.manager',
+    employeeNumber: 'DEMO-AUD-MANAGER',
     unitName: 'Internal Audit',
-    roleCode: 'AUDIT_VERIFIER',
+    roleCode: 'AUDIT_MANAGER',
     scopeCodes: ['DEMO-AUDIT-IA', 'DEMO-AUDIT-PROD'],
   },
   {

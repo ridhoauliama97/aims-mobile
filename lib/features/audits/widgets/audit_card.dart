@@ -12,11 +12,13 @@ class AuditCard extends StatelessWidget {
     required this.isLead,
     required this.onTap,
     this.showMemberChip = true,
+    this.needsVerification = false,
   });
 
   final AuditPlanSummary plan;
   final bool isLead;
   final bool showMemberChip;
+  final bool needsVerification;
   final VoidCallback onTap;
 
   @override
@@ -35,6 +37,27 @@ class AuditCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (needsVerification) ...[
+                      Container(
+                        padding: const EdgeInsets.only(left: 8),
+                        decoration: const BoxDecoration(
+                          border: Border(
+                            left: BorderSide(
+                              color: AimsColors.pending,
+                              width: 3,
+                            ),
+                          ),
+                        ),
+                        child: Text(
+                          'Perlu verifikasi',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: AimsColors.pending,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     Row(
                       children: [
                         Expanded(

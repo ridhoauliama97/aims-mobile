@@ -87,4 +87,76 @@ void main() {
     expect(autoSelectedVersion([templateFixture('a'), templateFixture('b')]), isNull);
     expect(autoSelectedVersion([templateFixture('a', versionId: null)]), isNull);
   });
+
+  test('a submitted audit offers only begin verification', () async {
+    api.detailResult = detailFixture(
+      status: 'submitted',
+      actions: ['begin_verification'],
+    );
+    final submitted = await container.read(
+      auditDetailControllerProvider('p1').future,
+    );
+
+    expect(submitted.canBeginVerification, isTrue);
+    expect(submitted.canVerify, isFalse);
+    expect(submitted.canReject, isFalse);
+  });
+
+  test('a verifying audit offers approve and reject', () async {
+    api.detailResult = detailFixture(
+      status: 'verification',
+      actions: ['verify', 'reject'],
+    );
+    final verifying = await container.read(
+      auditDetailControllerProvider('p1').future,
+    );
+
+    expect(verifying.canBeginVerification, isFalse);
+    expect(verifying.canVerify, isTrue);
+    expect(verifying.canReject, isTrue);
+    expect(verifying.canClose, isFalse);
+  });
+
+  test('transition calls the API and refetches the detail', () async {
+    api.detailResult = detailFixture(
+      status: 'submitted',
+      actions: ['begin_verification'],
+    );
+    await container.read(auditDetailControllerProvider('p1').future);
+    api.detailResult = detailFixture(
+      status: 'verification',
+      actions: ['verify', 'reject'],
+    );
+
+    final ok = await container
+        .read(auditDetailControllerProvider('p1').notifier)
+        .transition('begin_verification');
+
+    expect(ok, isTrue);
+    expect(api.transitions, ['begin_verification']);
+    final state = container.read(auditDetailControllerProvider('p1')).value!;
+    expect(state.canVerify, isTrue);
+    expect(state.transitioning, isFalse);
+  });
+
+  test('a failed transition keeps the plan and exposes the server message', () async {
+    api.detailResult = detailFixture(
+      status: 'submitted',
+      actions: ['begin_verification'],
+    );
+    await container.read(auditDetailControllerProvider('p1').future);
+    api.transitionError = const AppFailure(
+      message: 'Transisi tidak diizinkan.',
+      statusCode: 403,
+    );
+
+    final ok = await container
+        .read(auditDetailControllerProvider('p1').notifier)
+        .transition('begin_verification');
+
+    expect(ok, isFalse);
+    final state = container.read(auditDetailControllerProvider('p1')).value!;
+    expect(state.plan.summary.status, 'submitted');
+    expect(state.transitionError?.message, 'Transisi tidak diizinkan.');
+  });
 }

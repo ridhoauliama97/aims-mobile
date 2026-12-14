@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../session/session_controller.dart';
+import 'home_providers.dart';
 import 'module_access.dart';
 import 'widgets/home_header.dart';
 
@@ -39,6 +41,40 @@ class HomeScreen extends ConsumerWidget {
       for (final entry in _modules)
         if (modules.contains(entry.module)) entry,
     ];
+    final dashboard = ref.watch(homeDashboardProvider).value ?? const [];
+    final profile = switch (ref.watch(sessionControllerProvider)) {
+      SessionAuthenticated(:final profile) => profile,
+      _ => null,
+    };
+
+    bool canAct(MobileModule module) {
+      final roles = profile?.roles ?? const <String>{};
+      if (roles.contains('SYSTEM_ADMIN')) {
+        return true;
+      }
+      return switch (module) {
+        MobileModule.audit =>
+          roles.contains('AUDIT_MANAGER') || roles.contains('AUDIT_VERIFIER'),
+        MobileModule.fiveS => roles.contains('FIVE_S_COORDINATOR'),
+        MobileModule.p3 =>
+          roles.contains('P3_COORDINATOR') || roles.contains('P3_VERIFIER'),
+        MobileModule.capa => roles.contains('CAPA_VERIFIER'),
+      };
+    }
+
+    int pendingCount(MobileModule module) {
+      final pending = switch (module) {
+        MobileModule.audit => const {'submitted'},
+        MobileModule.fiveS => const {'score_calculation'},
+        MobileModule.p3 => const {'submitted'},
+        MobileModule.capa => const {'submitted_for_verification'},
+      };
+      return dashboard
+          .where((snapshot) => snapshot.module == module)
+          .expand((snapshot) => snapshot.tasks)
+          .where((task) => pending.contains(task.status))
+          .length;
+    }
 
     return Scaffold(
       appBar: AppBar(title: const Text('AIMS')),
@@ -79,6 +115,9 @@ class HomeScreen extends ConsumerWidget {
                                 index: index + 1,
                                 title: visible[index].title,
                                 description: visible[index].description,
+                                badgeCount: canAct(visible[index].module)
+                                    ? pendingCount(visible[index].module)
+                                    : 0,
                                 onTap: () =>
                                     context.push(visible[index].module.route),
                               ),
@@ -100,11 +139,13 @@ class _ModuleCard extends StatelessWidget {
     required this.title,
     required this.description,
     required this.onTap,
+    this.badgeCount = 0,
   });
 
   final int index;
   final String title;
   final String description;
+  final int badgeCount;
   final VoidCallback onTap;
 
   @override
@@ -134,6 +175,29 @@ class _ModuleCard extends StatelessWidget {
                       style: textTheme.labelSmall,
                     ),
                     const Spacer(),
+                    if (badgeCount > 0) ...[
+                      Container(
+                        key: ValueKey('module-badge-$title'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AimsColors.pending,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '$badgeCount',
+                          style: const TextStyle(
+                            fontFamily: 'Plus Jakarta Sans',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                     const Icon(
                       Icons.arrow_forward_ios,
                       size: 14,

@@ -49,4 +49,27 @@ void main() {
     await pump(showMemberChip: false);
     expect(find.text('Anggota'), findsNothing);
   });
+
+  testWidgets('shows the verification notch only when requested', (
+    tester,
+  ) async {
+    Future<void> pump({required bool needsVerification}) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AuditCard(
+            plan: planFixture('2026-0001', status: 'submitted'),
+            isLead: false,
+            needsVerification: needsVerification,
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+
+    await pump(needsVerification: true);
+    expect(find.text('Perlu verifikasi'), findsOneWidget);
+
+    await pump(needsVerification: false);
+    expect(find.text('Perlu verifikasi'), findsNothing);
+  });
 }

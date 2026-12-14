@@ -15,7 +15,7 @@ test('the demo matrix covers every mobile role and division', () => {
     [
       'demo.audit.head',
       'demo.audit.member',
-      'demo.audit.verifier',
+      'demo.audit.manager',
       'demo.5s.coordinator',
       'demo.5s.assessor',
       'demo.p3.coordinator',

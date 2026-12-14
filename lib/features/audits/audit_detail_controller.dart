@@ -14,6 +14,8 @@ class AuditDetailState {
     this.refreshError,
     this.submitting = false,
     this.submitError,
+    this.transitioning = false,
+    this.transitionError,
   });
 
   final AuditPlanDetail plan;
@@ -22,12 +24,26 @@ class AuditDetailState {
   final AppFailure? refreshError;
   final bool submitting;
   final AppFailure? submitError;
+  final bool transitioning;
+  final AppFailure? transitionError;
 
   bool get canStart =>
       plan.execution == null && plan.actions.any((action) => action.actionCode == 'start');
 
   bool get canSubmit =>
       plan.execution != null && plan.actions.any((action) => action.actionCode == 'submit');
+
+  bool get canBeginVerification =>
+      plan.actions.any((action) => action.actionCode == 'begin_verification');
+
+  bool get canVerify =>
+      plan.actions.any((action) => action.actionCode == 'verify');
+
+  bool get canReject =>
+      plan.actions.any((action) => action.actionCode == 'reject');
+
+  bool get canClose =>
+      plan.actions.any((action) => action.actionCode == 'close');
 
   AuditDetailState copyWith({
     AuditPlanDetail? plan,
@@ -39,6 +55,9 @@ class AuditDetailState {
     bool? submitting,
     AppFailure? submitError,
     bool clearSubmitError = false,
+    bool? transitioning,
+    AppFailure? transitionError,
+    bool clearTransitionError = false,
   }) {
     return AuditDetailState(
       plan: plan ?? this.plan,
@@ -47,6 +66,10 @@ class AuditDetailState {
       refreshError: clearRefreshError ? null : (refreshError ?? this.refreshError),
       submitting: submitting ?? this.submitting,
       submitError: clearSubmitError ? null : (submitError ?? this.submitError),
+      transitioning: transitioning ?? this.transitioning,
+      transitionError: clearTransitionError
+          ? null
+          : (transitionError ?? this.transitionError),
     );
   }
 }
@@ -128,6 +151,39 @@ class AuditDetailController extends AsyncNotifier<AuditDetailState> {
       return true;
     } on AppFailure catch (failure) {
       state = AsyncData(current.copyWith(submitting: false, submitError: failure));
+      return false;
+    }
+  }
+
+  Future<bool> transition(String action, {String? comment}) async {
+    final current = state.value;
+    final repository = ref.read(auditPlanRepositoryProvider);
+    if (current == null || repository == null) {
+      return false;
+    }
+    state = AsyncData(
+      current.copyWith(transitioning: true, clearTransitionError: true),
+    );
+    try {
+      await repository.transitionPlan(planId, action, comment: comment);
+      final plan = await repository.detail(planId);
+      state = AsyncData(AuditDetailState(plan: plan));
+      ref.invalidate(auditListControllerProvider);
+      return true;
+    } on AppFailure catch (failure) {
+      state = AsyncData(
+        current.copyWith(transitioning: false, transitionError: failure),
+      );
+      return false;
+    } catch (_) {
+      state = AsyncData(
+        current.copyWith(
+          transitioning: false,
+          transitionError: const AppFailure(
+            message: 'Tidak dapat memperbarui status audit.',
+          ),
+        ),
+      );
       return false;
     }
   }
