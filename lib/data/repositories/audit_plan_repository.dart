@@ -2,6 +2,7 @@ import '../../core/http/app_failure.dart';
 import '../api/audit_api.dart';
 import '../cache/audit_cache.dart';
 import '../models/audit_plan.dart';
+import '../models/audit_plan_draft.dart';
 import '../models/checklist_template.dart';
 import '../models/page_result.dart';
 
@@ -45,6 +46,59 @@ class AuditPlanRepository {
   }
 
   Future<AuditPlanDetail?> cachedDetail(String planId) => _cache.loadPlan(planId);
+
+  Future<AuditPlanDetail> createPlan(AuditPlanDraft draft) =>
+      mapDioFailure(() => _api.createPlan(draft));
+
+  Future<void> addScope(String planId, AuditScopeDraft draft) =>
+      mapDioFailure(() => _api.addScope(planId, draft));
+
+  Future<void> addAuditor(String planId, AuditAuditorDraft draft) =>
+      mapDioFailure(() => _api.addAuditor(planId, draft));
+
+  Future<void> addSchedule(String planId, AuditScheduleDraft draft) =>
+      mapDioFailure(() => _api.addSchedule(planId, draft));
+
+  Future<void> transitionPlan(
+    String planId,
+    String action, {
+    String? comment,
+  }) => mapDioFailure(
+    () => _api.transitionPlan(planId, action, comment: comment),
+  );
+
+  Future<AuditPlanDetail> createStartable(
+    AuditPlanDraft plan, {
+    required List<AuditScopeDraft> scopes,
+    required List<AuditAuditorDraft> auditors,
+    required AuditScheduleDraft schedule,
+  }) async {
+    final created = await createPlan(plan);
+    final planId = created.id;
+    var step = 'scope';
+    try {
+      for (final scope in scopes) {
+        await addScope(planId, scope);
+      }
+      step = 'auditor';
+      for (final auditor in auditors) {
+        await addAuditor(planId, auditor);
+      }
+      step = 'schedule';
+      await addSchedule(planId, schedule);
+      step = 'plan';
+      await transitionPlan(planId, 'plan');
+      step = 'schedule-transition';
+      await transitionPlan(planId, 'schedule');
+      return await detail(planId);
+    } catch (error) {
+      throw AuditPlanCreateFailure(
+        planId: planId,
+        step: step,
+        cause: error,
+      );
+    }
+  }
 
   Future<List<ChecklistTemplate>> checklistTemplates() =>
       mapDioFailure(() => _api.checklistTemplates());

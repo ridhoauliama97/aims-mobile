@@ -7,6 +7,9 @@ class LookupRepository {
 
   final LookupApi _api;
   final Map<String, List<LookupOption>> _options = {};
+  Future<Map<String, dynamic>> raw(String path, String id) =>
+      mapDioFailure(() => _api.raw(path, id));
+
   Map<String, String>? _organizationUnits;
   Map<String, String>? _users;
   Map<String, String>? _auditPrograms;

@@ -23,6 +23,7 @@ import 'package:aims_mobile/data/models/p3_schedule.dart';
 import 'package:aims_mobile/data/models/report_center.dart';
 import 'package:aims_mobile/data/models/audit_execution.dart';
 import 'package:aims_mobile/data/models/audit_plan.dart';
+import 'package:aims_mobile/data/models/audit_plan_draft.dart';
 import 'package:aims_mobile/data/models/checklist_template.dart';
 import 'package:aims_mobile/data/models/finding.dart';
 import 'package:aims_mobile/data/models/lookup_option.dart';
@@ -138,10 +139,22 @@ class FakeAuditPlanApi implements AuditPlanApi {
   Object? startError;
   AuditPlanDetail? submitResult;
   Object? submitError;
-  int calls = 0;
+  int listCalls = 0;
   int startCalls = 0;
   int submitCalls = 0;
   bool? lastMine;
+  final List<String> calls = [];
+  AuditPlanDraft? lastPlanDraft;
+  AuditScopeDraft? lastScope;
+  AuditAuditorDraft? lastAuditor;
+  AuditScheduleDraft? lastSchedule;
+  final List<String> transitions = [];
+  AuditPlanDetail? createResult;
+  Object? createError;
+  Object? addScopeError;
+  Object? addAuditorError;
+  Object? addScheduleError;
+  Object? transitionError;
 
   @override
   Future<PageResult<AuditPlanSummary>> listPlans({
@@ -149,7 +162,7 @@ class FakeAuditPlanApi implements AuditPlanApi {
     int page = 1,
     int pageSize = 50,
   }) async {
-    calls += 1;
+    listCalls += 1;
     lastMine = mine;
     if (error != null) {
       throw error!;
@@ -162,10 +175,61 @@ class FakeAuditPlanApi implements AuditPlanApi {
 
   @override
   Future<AuditPlanDetail> detail(String planId) async {
+    calls.add('detail');
     if (detailResult == null) {
       throw UnimplementedError();
     }
     return detailResult!;
+  }
+
+  @override
+  Future<AuditPlanDetail> createPlan(AuditPlanDraft draft) async {
+    calls.add('create');
+    lastPlanDraft = draft;
+    if (createError != null) {
+      throw createError!;
+    }
+    return createResult ?? detailFixture();
+  }
+
+  @override
+  Future<void> addScope(String planId, AuditScopeDraft draft) async {
+    calls.add('scope');
+    lastScope = draft;
+    if (addScopeError != null) {
+      throw addScopeError!;
+    }
+  }
+
+  @override
+  Future<void> addAuditor(String planId, AuditAuditorDraft draft) async {
+    calls.add('auditor');
+    lastAuditor = draft;
+    if (addAuditorError != null) {
+      throw addAuditorError!;
+    }
+  }
+
+  @override
+  Future<void> addSchedule(String planId, AuditScheduleDraft draft) async {
+    calls.add('schedule');
+    lastSchedule = draft;
+    if (addScheduleError != null) {
+      throw addScheduleError!;
+    }
+  }
+
+  @override
+  Future<void> transitionPlan(
+    String planId,
+    String action, {
+    String? comment,
+  }) async {
+    calls.add(action);
+    transitions.add(action);
+    if (transitionError != null) {
+      throw transitionError!;
+    }
   }
 
   @override
@@ -883,11 +947,23 @@ class FakeLookupApi implements LookupApi {
   Map<String, String> usersResult = {};
   Map<String, String> auditProgramsResult = {};
   Map<String, List<LookupOption>> optionsResult = {};
+  Map<String, Map<String, dynamic>> rawResult = {};
   int organizationUnitCalls = 0;
   int auditProgramCalls = 0;
   int optionCalls = 0;
+  int rawCalls = 0;
   String? lastOptionPath;
   String? lastOptionQuery;
+  String? lastRawPath;
+  String? lastRawId;
+
+  @override
+  Future<Map<String, dynamic>> raw(String path, String id) async {
+    rawCalls += 1;
+    lastRawPath = path;
+    lastRawId = id;
+    return rawResult[id] ?? const {};
+  }
 
   @override
   Future<List<LookupOption>> options(

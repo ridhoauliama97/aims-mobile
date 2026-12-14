@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import '../models/attachment.dart';
 import '../models/audit_execution.dart';
 import '../models/audit_plan.dart';
+import '../models/audit_plan_draft.dart';
 import '../models/checklist_template.dart';
 import '../models/finding.dart';
 import '../models/page_result.dart';
@@ -18,6 +19,16 @@ abstract interface class AuditPlanApi {
   });
 
   Future<AuditPlanDetail> detail(String planId);
+
+  Future<AuditPlanDetail> createPlan(AuditPlanDraft draft);
+
+  Future<void> addScope(String planId, AuditScopeDraft draft);
+
+  Future<void> addAuditor(String planId, AuditAuditorDraft draft);
+
+  Future<void> addSchedule(String planId, AuditScheduleDraft draft);
+
+  Future<void> transitionPlan(String planId, String action, {String? comment});
 
   Future<List<ChecklistTemplate>> checklistTemplates();
 
@@ -67,6 +78,49 @@ class HttpAuditPlanApi implements AuditPlanApi {
   Future<AuditPlanDetail> detail(String planId) async {
     final response = await _dio.get<Map<String, dynamic>>('/audit-plans/$planId');
     return AuditPlanDetail.fromJson(response.data!);
+  }
+
+  @override
+  Future<AuditPlanDetail> createPlan(AuditPlanDraft draft) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/audit-plans',
+      data: draft.toJson(),
+    );
+    return AuditPlanDetail.fromJson(response.data!);
+  }
+
+  @override
+  Future<void> addScope(String planId, AuditScopeDraft draft) async {
+    await _dio.post<void>(
+      '/audit-scopes',
+      data: {'audit_plan_id': planId, ...draft.toJson()},
+    );
+  }
+
+  @override
+  Future<void> addAuditor(String planId, AuditAuditorDraft draft) async {
+    await _dio.post<void>(
+      '/audit-auditors',
+      data: {'audit_plan_id': planId, ...draft.toJson()},
+    );
+  }
+
+  @override
+  Future<void> addSchedule(String planId, AuditScheduleDraft draft) async {
+    await _dio.post<void>(
+      '/audit-schedules',
+      data: {'audit_plan_id': planId, ...draft.toJson()},
+    );
+  }
+
+  @override
+  Future<void> transitionPlan(String planId, String action, {String? comment}) async {
+    await _dio.post<void>(
+      '/audit-plans/$planId/transitions/$action',
+      data: {
+        if (comment != null && comment.trim().isNotEmpty) 'comment': comment.trim(),
+      },
+    );
   }
 
   @override

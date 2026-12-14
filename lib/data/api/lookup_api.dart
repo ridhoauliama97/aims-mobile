@@ -9,6 +9,8 @@ abstract interface class LookupApi {
     int pageSize = 50,
   });
 
+  Future<Map<String, dynamic>> raw(String path, String id);
+
   Future<Map<String, String>> organizationUnits();
 
   Future<Map<String, String>> users();
@@ -40,6 +42,13 @@ class HttpLookupApi implements LookupApi {
         .whereType<Map>()
         .map((row) => LookupOption.fromRow(path, Map<String, dynamic>.from(row)))
         .toList(growable: false);
+  }
+
+  @override
+  Future<Map<String, dynamic>> raw(String path, String id) async {
+    final normalized = path.startsWith('/') ? path : '/$path';
+    final response = await _dio.get<Map<String, dynamic>>('$normalized/$id');
+    return response.data!;
   }
 
   @override

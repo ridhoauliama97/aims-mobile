@@ -48,7 +48,7 @@ void main() {
     final state = await container.read(auditListControllerProvider.future);
 
     expect(state.plans.single.id, 'p1');
-    expect(api.calls, 0);
+    expect(api.listCalls, 0);
   });
 
   test('refreshes and replaces the cache', () async {
