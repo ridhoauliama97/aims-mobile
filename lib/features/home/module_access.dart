@@ -48,6 +48,32 @@ const _moduleReadPermissions = <MobileModule, Set<String>>{
   MobileModule.capa: {'corrective_actions:read'},
 };
 
+const _auditAllRoles = {'AUDIT_MANAGER', 'AUDIT_VERIFIER'};
+const _fiveSAllRoles = {'FIVE_S_COORDINATOR'};
+const _p3AllRoles = {'P3_COORDINATOR', 'P3_VERIFIER', 'P3_LEADER'};
+
+bool _hasAnyRole(UserProfile profile, Set<String> roles) =>
+    profile.roles.contains('SYSTEM_ADMIN') ||
+    profile.roles.any(roles.contains);
+
+bool auditShowsAll(UserProfile profile) =>
+    _hasAnyRole(profile, _auditAllRoles);
+
+bool fiveSShowsAll(UserProfile profile) =>
+    _hasAnyRole(profile, _fiveSAllRoles);
+
+bool p3ShowsAll(UserProfile profile) =>
+    _hasAnyRole(profile, _p3AllRoles);
+
+String auditListTitle(UserProfile profile) =>
+    auditShowsAll(profile) ? 'Audit Internal' : 'Audit Saya';
+
+String fiveSListTitle(UserProfile profile) =>
+    fiveSShowsAll(profile) ? '5S' : '5S Saya';
+
+String p3ListTitle(UserProfile profile) =>
+    p3ShowsAll(profile) ? 'P3' : 'P3 Saya';
+
 List<MobileModule> mobileModulesFor(UserProfile profile) {
   if (profile.roles.contains('SYSTEM_ADMIN')) {
     return MobileModule.values;

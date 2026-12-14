@@ -140,10 +140,16 @@ class FakeAuditPlanApi implements AuditPlanApi {
   int calls = 0;
   int startCalls = 0;
   int submitCalls = 0;
+  bool? lastMine;
 
   @override
-  Future<PageResult<AuditPlanSummary>> listMyPlans({int page = 1, int pageSize = 50}) async {
+  Future<PageResult<AuditPlanSummary>> listPlans({
+    bool mine = true,
+    int page = 1,
+    int pageSize = 50,
+  }) async {
     calls += 1;
+    lastMine = mine;
     if (error != null) {
       throw error!;
     }
@@ -322,15 +328,17 @@ class FakeFiveSApi implements FiveSApi {
   int calculateCalls = 0;
   int updateCalls = 0;
   Map<String, dynamic>? lastUpdate;
+  String? lastAssessorUserId;
 
   @override
   Future<PageResult<FiveSScheduleSummary>> listSchedules({
-    required String assessorUserId,
+    String? assessorUserId,
     int page = 1,
     int pageSize = 50,
     String? status,
   }) async {
     listCalls += 1;
+    lastAssessorUserId = assessorUserId;
     if (error != null) {
       throw error!;
     }
@@ -465,15 +473,17 @@ class FakeP3Api implements P3Api {
   int assessmentCalls = 0;
   int updateCalls = 0;
   Map<String, dynamic>? lastUpdate;
+  String? lastAssessorUserId;
 
   @override
   Future<PageResult<P3ScheduleSummary>> listSchedules({
-    required String assessorUserId,
+    String? assessorUserId,
     int page = 1,
     int pageSize = 50,
     String? status,
   }) async {
     listCalls += 1;
+    lastAssessorUserId = assessorUserId;
     if (error != null) {
       throw error!;
     }

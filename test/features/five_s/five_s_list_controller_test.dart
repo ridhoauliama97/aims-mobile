@@ -37,7 +37,7 @@ void main() {
         fiveSRepositoryProvider.overrideWithValue(repository),
         outboxQueueProvider.overrideWithValue(queue),
         syncControllerProvider.overrideWith(FakeSyncController.new),
-        currentUserIdProvider.overrideWithValue('user-1'),
+        currentUserProfileProvider.overrideWithValue(profileWith()),
       ],
     );
   });
@@ -121,6 +121,29 @@ void main() {
 
     expect(state.schedules.map((schedule) => schedule.id), ['s1', 's2']);
     expect(state.hasMore, isFalse);
+  });
+
+  test('an assessor lists only their schedules', () async {
+    await container.read(fiveSListControllerProvider.future);
+
+    expect(api.lastAssessorUserId, 'user-1');
+  });
+
+  test('a coordinator lists all schedules in scope', () async {
+    final coordinator = ProviderContainer(
+      overrides: [
+        fiveSRepositoryProvider.overrideWithValue(repository),
+        currentUserProfileProvider.overrideWithValue(
+          profileWith(roles: ['FIVE_S_COORDINATOR']),
+        ),
+      ],
+    );
+    addTearDown(coordinator.dispose);
+
+    await coordinator.read(fiveSListControllerProvider.future);
+
+    expect(api.listCalls, 1);
+    expect(api.lastAssessorUserId, isNull);
   });
 
   test('filters tabs locally', () {

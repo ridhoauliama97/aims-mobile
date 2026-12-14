@@ -16,7 +16,7 @@ class FiveSRepository {
       _cache.loadSchedules();
 
   Future<PageResult<FiveSScheduleSummary>> fetchFirstPage(
-    String assessorUserId,
+    String? assessorUserId,
   ) async {
     final page = await mapDioFailure(
       () => _api.listSchedules(assessorUserId: assessorUserId),
@@ -26,7 +26,7 @@ class FiveSRepository {
   }
 
   Future<PageResult<FiveSScheduleSummary>> fetchNextPage(
-    String assessorUserId,
+    String? assessorUserId,
     int page,
   ) async {
     final result = await mapDioFailure(

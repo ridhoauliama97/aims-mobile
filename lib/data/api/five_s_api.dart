@@ -11,7 +11,7 @@ import '../models/page_result.dart';
 
 abstract interface class FiveSApi {
   Future<PageResult<FiveSScheduleSummary>> listSchedules({
-    required String assessorUserId,
+    String? assessorUserId,
     int page = 1,
     int pageSize = 50,
     String? status,
@@ -39,13 +39,13 @@ class HttpFiveSApi implements FiveSApi {
 
   @override
   Future<PageResult<FiveSScheduleSummary>> listSchedules({
-    required String assessorUserId,
+    String? assessorUserId,
     int page = 1,
     int pageSize = 50,
     String? status,
   }) async {
     final query = <String, dynamic>{
-      'assessor_user_id': assessorUserId,
+      'assessor_user_id': ?assessorUserId,
       'page': page,
       'page_size': pageSize,
     };

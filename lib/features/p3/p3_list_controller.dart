@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/data_providers.dart';
 import '../../core/http/app_failure.dart';
 import '../../data/models/p3_schedule.dart';
+import '../home/module_access.dart';
 import '../session/session_controller.dart';
 
 class P3ListState {
@@ -42,10 +43,11 @@ class P3ListController extends AsyncNotifier<P3ListState> {
   @override
   Future<P3ListState> build() async {
     final repository = ref.watch(p3RepositoryProvider);
-    final userId = ref.watch(currentUserIdProvider);
-    if (repository == null || userId == null) {
+    final profile = ref.watch(currentUserProfileProvider);
+    if (repository == null || profile == null) {
       return const P3ListState(schedules: [], total: 0, page: 1);
     }
+    final assessorUserId = p3ShowsAll(profile) ? null : profile.id;
     final cached = await repository.cachedSchedules();
     if (cached != null) {
       return P3ListState(
@@ -54,7 +56,7 @@ class P3ListController extends AsyncNotifier<P3ListState> {
         page: cached.page,
       );
     }
-    final page = await repository.fetchFirstPage(userId);
+    final page = await repository.fetchFirstPage(assessorUserId);
     return P3ListState(
       schedules: page.items,
       total: page.total,
@@ -64,12 +66,13 @@ class P3ListController extends AsyncNotifier<P3ListState> {
 
   Future<void> refresh({bool silent = false}) async {
     final repository = ref.read(p3RepositoryProvider);
-    final userId = ref.read(currentUserIdProvider);
-    if (repository == null || userId == null) {
+    final profile = ref.read(currentUserProfileProvider);
+    if (repository == null || profile == null) {
       return;
     }
+    final assessorUserId = p3ShowsAll(profile) ? null : profile.id;
     try {
-      final page = await repository.fetchFirstPage(userId);
+      final page = await repository.fetchFirstPage(assessorUserId);
       state = AsyncData(
         P3ListState(
           schedules: page.items,
@@ -97,16 +100,17 @@ class P3ListController extends AsyncNotifier<P3ListState> {
     }
     final current = state.value;
     final repository = ref.read(p3RepositoryProvider);
-    final userId = ref.read(currentUserIdProvider);
+    final profile = ref.read(currentUserProfileProvider);
     if (current == null ||
         repository == null ||
-        userId == null ||
+        profile == null ||
         !current.hasMore) {
       return;
     }
+    final assessorUserId = p3ShowsAll(profile) ? null : profile.id;
     _loadingMore = true;
     try {
-      final page = await repository.fetchNextPage(userId, current.page + 1);
+      final page = await repository.fetchNextPage(assessorUserId, current.page + 1);
       final seen = <String>{};
       final schedules = [...current.schedules, ...page.items]
           .where((schedule) => seen.add(schedule.id))

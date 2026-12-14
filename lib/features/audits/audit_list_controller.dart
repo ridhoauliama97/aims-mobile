@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/data_providers.dart';
 import '../../core/http/app_failure.dart';
 import '../../data/models/audit_plan.dart';
+import '../home/module_access.dart';
+import '../session/session_controller.dart';
 
 class AuditListState {
   const AuditListState({
@@ -41,14 +43,16 @@ class AuditListController extends AsyncNotifier<AuditListState> {
   @override
   Future<AuditListState> build() async {
     final repository = ref.watch(auditPlanRepositoryProvider);
+    final profile = ref.watch(currentUserProfileProvider);
     if (repository == null) {
       return const AuditListState(plans: [], total: 0, page: 1);
     }
+    final mine = profile == null || !auditShowsAll(profile);
     final cached = await repository.cachedPlans();
     if (cached != null) {
       return AuditListState(plans: cached.items, total: cached.total, page: cached.page);
     }
-    final page = await repository.fetchFirstPage();
+    final page = await repository.fetchFirstPage(mine: mine);
     return AuditListState(plans: page.items, total: page.total, page: page.page);
   }
 
@@ -58,7 +62,9 @@ class AuditListController extends AsyncNotifier<AuditListState> {
       return;
     }
     try {
-      final page = await repository.fetchFirstPage();
+      final profile = ref.read(currentUserProfileProvider);
+      final mine = profile == null || !auditShowsAll(profile);
+      final page = await repository.fetchFirstPage(mine: mine);
       state = AsyncData(
         AuditListState(plans: page.items, total: page.total, page: page.page),
       );
@@ -87,7 +93,9 @@ class AuditListController extends AsyncNotifier<AuditListState> {
     }
     _loadingMore = true;
     try {
-      final page = await repository.fetchNextPage(current.page + 1);
+      final profile = ref.read(currentUserProfileProvider);
+      final mine = profile == null || !auditShowsAll(profile);
+      final page = await repository.fetchNextPage(current.page + 1, mine: mine);
       final seen = <String>{};
       final plans = [...current.plans, ...page.items]
           .where((plan) => seen.add(plan.id))

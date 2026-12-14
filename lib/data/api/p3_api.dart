@@ -11,7 +11,7 @@ import '../models/page_result.dart';
 
 abstract interface class P3Api {
   Future<PageResult<P3ScheduleSummary>> listSchedules({
-    required String assessorUserId,
+    String? assessorUserId,
     int page = 1,
     int pageSize = 50,
     String? status,
@@ -37,13 +37,13 @@ class HttpP3Api implements P3Api {
 
   @override
   Future<PageResult<P3ScheduleSummary>> listSchedules({
-    required String assessorUserId,
+    String? assessorUserId,
     int page = 1,
     int pageSize = 50,
     String? status,
   }) async {
     final query = <String, dynamic>{
-      'assessor_user_id': assessorUserId,
+      'assessor_user_id': ?assessorUserId,
       'page': page,
       'page_size': pageSize,
     };

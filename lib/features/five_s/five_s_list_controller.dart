@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/data_providers.dart';
 import '../../core/http/app_failure.dart';
 import '../../data/models/five_s_schedule.dart';
+import '../home/module_access.dart';
 import '../session/session_controller.dart';
 
 class FiveSListState {
@@ -42,10 +43,11 @@ class FiveSListController extends AsyncNotifier<FiveSListState> {
   @override
   Future<FiveSListState> build() async {
     final repository = ref.watch(fiveSRepositoryProvider);
-    final userId = ref.watch(currentUserIdProvider);
-    if (repository == null || userId == null) {
+    final profile = ref.watch(currentUserProfileProvider);
+    if (repository == null || profile == null) {
       return const FiveSListState(schedules: [], total: 0, page: 1);
     }
+    final assessorUserId = fiveSShowsAll(profile) ? null : profile.id;
     final cached = await repository.cachedSchedules();
     if (cached != null) {
       return FiveSListState(
@@ -54,7 +56,7 @@ class FiveSListController extends AsyncNotifier<FiveSListState> {
         page: cached.page,
       );
     }
-    final page = await repository.fetchFirstPage(userId);
+    final page = await repository.fetchFirstPage(assessorUserId);
     return FiveSListState(
       schedules: page.items,
       total: page.total,
@@ -64,12 +66,13 @@ class FiveSListController extends AsyncNotifier<FiveSListState> {
 
   Future<void> refresh({bool silent = false}) async {
     final repository = ref.read(fiveSRepositoryProvider);
-    final userId = ref.read(currentUserIdProvider);
-    if (repository == null || userId == null) {
+    final profile = ref.read(currentUserProfileProvider);
+    if (repository == null || profile == null) {
       return;
     }
+    final assessorUserId = fiveSShowsAll(profile) ? null : profile.id;
     try {
-      final page = await repository.fetchFirstPage(userId);
+      final page = await repository.fetchFirstPage(assessorUserId);
       state = AsyncData(
         FiveSListState(
           schedules: page.items,
@@ -97,13 +100,14 @@ class FiveSListController extends AsyncNotifier<FiveSListState> {
     }
     final current = state.value;
     final repository = ref.read(fiveSRepositoryProvider);
-    final userId = ref.read(currentUserIdProvider);
-    if (current == null || repository == null || userId == null || !current.hasMore) {
+    final profile = ref.read(currentUserProfileProvider);
+    if (current == null || repository == null || profile == null || !current.hasMore) {
       return;
     }
+    final assessorUserId = fiveSShowsAll(profile) ? null : profile.id;
     _loadingMore = true;
     try {
-      final page = await repository.fetchNextPage(userId, current.page + 1);
+      final page = await repository.fetchNextPage(assessorUserId, current.page + 1);
       final seen = <String>{};
       final schedules = [...current.schedules, ...page.items]
           .where((schedule) => seen.add(schedule.id))

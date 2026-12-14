@@ -34,6 +34,7 @@ class _P3ListScreenState extends ConsumerState<P3ListScreen> {
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(p3ListControllerProvider);
+    final profile = ref.watch(currentUserProfileProvider);
     final session = ref.watch(sessionControllerProvider);
     final showHeader = ref.watch(accessibleModulesProvider).length == 1;
     final employees = ref.watch(p3EmployeesProvider).value ?? const {};
@@ -42,7 +43,7 @@ class _P3ListScreenState extends ConsumerState<P3ListScreen> {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('P3 Saya'),
+          title: Text(profile == null ? 'P3 Saya' : p3ListTitle(profile)),
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Akan datang'),

@@ -11,7 +11,11 @@ import '../models/finding.dart';
 import '../models/page_result.dart';
 
 abstract interface class AuditPlanApi {
-  Future<PageResult<AuditPlanSummary>> listMyPlans({int page = 1, int pageSize = 50});
+  Future<PageResult<AuditPlanSummary>> listPlans({
+    bool mine = true,
+    int page = 1,
+    int pageSize = 50,
+  });
 
   Future<AuditPlanDetail> detail(String planId);
 
@@ -33,10 +37,18 @@ class HttpAuditPlanApi implements AuditPlanApi {
   final Dio _dio;
 
   @override
-  Future<PageResult<AuditPlanSummary>> listMyPlans({int page = 1, int pageSize = 50}) async {
+  Future<PageResult<AuditPlanSummary>> listPlans({
+    bool mine = true,
+    int page = 1,
+    int pageSize = 50,
+  }) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/audit-plans',
-      queryParameters: {'mine': 'true', 'page': page, 'page_size': pageSize},
+      queryParameters: {
+        if (mine) 'mine': 'true',
+        'page': page,
+        'page_size': pageSize,
+      },
     );
     final data = response.data!;
     final items = (data['items'] as List? ?? const [])

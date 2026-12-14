@@ -77,7 +77,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         p3RepositoryProvider.overrideWithValue(repository),
-        currentUserIdProvider.overrideWithValue('user-1'),
+        currentUserProfileProvider.overrideWithValue(profileWith()),
       ],
     );
     addTearDown(container.dispose);
@@ -90,6 +90,27 @@ void main() {
       container.read(p3ListControllerProvider).value!.schedules.single.status,
       'completed',
     );
+    expect(api.lastAssessorUserId, 'user-1');
+  });
+
+  test('a coordinator lists all schedules in scope', () async {
+    final cache = P3Cache(LocalStore(dir));
+    final api = FakeP3Api();
+    final repository = P3Repository(api, cache);
+    final container = ProviderContainer(
+      overrides: [
+        p3RepositoryProvider.overrideWithValue(repository),
+        currentUserProfileProvider.overrideWithValue(
+          profileWith(roles: ['P3_COORDINATOR']),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(p3ListControllerProvider.future);
+
+    expect(api.listCalls, 1);
+    expect(api.lastAssessorUserId, isNull);
   });
 
   test('loads the next page without duplicates', () async {
@@ -111,7 +132,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         p3RepositoryProvider.overrideWithValue(repository),
-        currentUserIdProvider.overrideWithValue('user-1'),
+        currentUserProfileProvider.overrideWithValue(profileWith()),
       ],
     );
     addTearDown(container.dispose);

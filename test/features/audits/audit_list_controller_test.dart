@@ -7,6 +7,7 @@ import 'package:aims_mobile/data/cache/audit_cache.dart';
 import 'package:aims_mobile/data/models/page_result.dart';
 import 'package:aims_mobile/data/repositories/audit_plan_repository.dart';
 import 'package:aims_mobile/features/audits/audit_list_controller.dart';
+import 'package:aims_mobile/features/session/session_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,7 +27,10 @@ void main() {
     api = FakeAuditPlanApi();
     repository = AuditPlanRepository(api, cache);
     container = ProviderContainer(
-      overrides: [auditPlanRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        auditPlanRepositoryProvider.overrideWithValue(repository),
+        currentUserProfileProvider.overrideWithValue(profileWith()),
+      ],
     );
   });
 
@@ -99,6 +103,30 @@ void main() {
 
     expect(state.plans.map((plan) => plan.id), ['p1', 'p2']);
     expect(state.hasMore, isFalse);
+  });
+
+  test('an auditor lists only their plans', () async {
+    await container.read(auditListControllerProvider.future);
+
+    expect(api.lastMine, isTrue);
+  });
+
+  test('an audit manager lists all plans in scope', () async {
+    final manager = ProviderContainer(
+      overrides: [
+        auditPlanRepositoryProvider.overrideWithValue(repository),
+        currentUserProfileProvider.overrideWithValue(
+          profileWith(roles: ['AUDIT_MANAGER']),
+        ),
+      ],
+    );
+    addTearDown(manager.dispose);
+
+    await manager.read(auditListControllerProvider.future);
+    expect(api.lastMine, isFalse);
+
+    await manager.read(auditListControllerProvider.notifier).refresh();
+    expect(api.lastMine, isFalse);
   });
 
   test('filters tabs locally', () {

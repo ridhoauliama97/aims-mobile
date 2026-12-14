@@ -94,7 +94,7 @@ void main() {
     expect(find.text('AIMS'), findsNothing);
   });
 
-  testWidgets('a multi-module user opens Audit Saya without the header', (
+  testWidgets('a multi-module admin opens the full audit list', (
     tester,
   ) async {
     final container = _container(
@@ -107,7 +107,7 @@ void main() {
     container.read(routerProvider).go('/audits');
     await tester.pumpAndSettle();
 
-    expect(find.text('Audit Saya'), findsOneWidget);
+    expect(find.text('Audit Internal'), findsOneWidget);
     expect(find.text('Server sibuk.'), findsNothing);
   });
 

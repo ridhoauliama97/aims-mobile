@@ -16,7 +16,7 @@ class P3Repository {
       _cache.loadSchedules();
 
   Future<PageResult<P3ScheduleSummary>> fetchFirstPage(
-    String assessorUserId,
+    String? assessorUserId,
   ) async {
     final page = await mapDioFailure(
       () => _api.listSchedules(assessorUserId: assessorUserId),
@@ -26,7 +26,7 @@ class P3Repository {
   }
 
   Future<PageResult<P3ScheduleSummary>> fetchNextPage(
-    String assessorUserId,
+    String? assessorUserId,
     int page,
   ) async {
     final result = await mapDioFailure(

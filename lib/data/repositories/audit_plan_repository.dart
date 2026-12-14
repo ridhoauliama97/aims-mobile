@@ -13,14 +13,17 @@ class AuditPlanRepository {
 
   Future<PageResult<AuditPlanSummary>?> cachedPlans() => _cache.loadPlans();
 
-  Future<PageResult<AuditPlanSummary>> fetchFirstPage() async {
-    final page = await mapDioFailure(() => _api.listMyPlans());
+  Future<PageResult<AuditPlanSummary>> fetchFirstPage({bool mine = true}) async {
+    final page = await mapDioFailure(() => _api.listPlans(mine: mine));
     await _cache.savePlans(page, append: false);
     return page;
   }
 
-  Future<PageResult<AuditPlanSummary>> fetchNextPage(int page) async {
-    final result = await mapDioFailure(() => _api.listMyPlans(page: page));
+  Future<PageResult<AuditPlanSummary>> fetchNextPage(
+    int page, {
+    bool mine = true,
+  }) async {
+    final result = await mapDioFailure(() => _api.listPlans(page: page, mine: mine));
     await _cache.savePlans(result, append: true);
     return result;
   }

@@ -36,6 +36,7 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
   Widget build(BuildContext context) {
     final value = ref.watch(auditListControllerProvider);
     final userId = ref.watch(currentUserIdProvider);
+    final profile = ref.watch(currentUserProfileProvider);
     final session = ref.watch(sessionControllerProvider);
     final showHeader = ref.watch(accessibleModulesProvider).length == 1;
 
@@ -43,7 +44,7 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
       length: 4,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Audit Saya'),
+          title: Text(profile == null ? 'Audit Saya' : auditListTitle(profile)),
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Semua'),

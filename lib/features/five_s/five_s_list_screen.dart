@@ -36,6 +36,7 @@ class _FiveSListScreenState extends ConsumerState<FiveSListScreen> {
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(fiveSListControllerProvider);
+    final profile = ref.watch(currentUserProfileProvider);
     final session = ref.watch(sessionControllerProvider);
     final showHeader = ref.watch(accessibleModulesProvider).length == 1;
     final areas = ref.watch(fiveSAreasProvider).value ?? const [];
@@ -45,7 +46,7 @@ class _FiveSListScreenState extends ConsumerState<FiveSListScreen> {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('5S Saya'),
+          title: Text(profile == null ? '5S Saya' : fiveSListTitle(profile)),
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Akan datang'),

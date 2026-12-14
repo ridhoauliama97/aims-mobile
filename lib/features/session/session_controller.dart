@@ -111,7 +111,11 @@ final sessionControllerProvider = NotifierProvider<SessionController, SessionSta
   SessionController.new,
 );
 
-final currentUserIdProvider = Provider<String?>((ref) {
+final currentUserProfileProvider = Provider<UserProfile?>((ref) {
   final session = ref.watch(sessionControllerProvider);
-  return session is SessionAuthenticated ? session.profile.id : null;
+  return session is SessionAuthenticated ? session.profile : null;
 });
+
+final currentUserIdProvider = Provider<String?>(
+  (ref) => ref.watch(currentUserProfileProvider)?.id,
+);

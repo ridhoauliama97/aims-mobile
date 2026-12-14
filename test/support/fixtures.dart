@@ -32,6 +32,25 @@ final profileFixture = UserProfile(
   scopeKind: 'organization',
 );
 
+UserProfile profileWith({
+  String id = 'user-1',
+  List<String> roles = const ['AUDITOR'],
+  List<String> permissions = const ['audit_plans:read'],
+}) => UserProfile(
+  id: id,
+  username: '1234',
+  fullname: 'Demo User',
+  email: null,
+  phone: null,
+  division: null,
+  company: null,
+  avatarUrl: null,
+  signatureUrl: null,
+  roles: roles,
+  permissions: permissions,
+  scopeKind: 'organization',
+);
+
 final secondProfileFixture = UserProfile(
   id: 'user-2',
   username: '5678',
