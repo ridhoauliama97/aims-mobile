@@ -11,6 +11,10 @@ class CapaSummary {
     required this.dueDate,
     required this.completedAt,
     required this.effectivenessReviewRequired,
+    this.sourceModule,
+    this.findingStatus,
+    this.auditPlanNo,
+    this.auditPlanStatus,
   });
 
   factory CapaSummary.fromJson(Map<String, dynamic> json) {
@@ -27,6 +31,10 @@ class CapaSummary {
       completedAt: _date(json['completed_at']),
       effectivenessReviewRequired:
           json['effectiveness_review_required'] as bool? ?? false,
+      sourceModule: json['source_module'] as String?,
+      findingStatus: json['finding_status'] as String?,
+      auditPlanNo: json['audit_plan_no'] as String?,
+      auditPlanStatus: json['audit_plan_status'] as String?,
     );
   }
 
@@ -41,6 +49,10 @@ class CapaSummary {
   final DateTime? dueDate;
   final DateTime? completedAt;
   final bool effectivenessReviewRequired;
+  final String? sourceModule;
+  final String? findingStatus;
+  final String? auditPlanNo;
+  final String? auditPlanStatus;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -54,6 +66,10 @@ class CapaSummary {
     'due_date': dueDate?.toIso8601String(),
     'completed_at': completedAt?.toIso8601String(),
     'effectiveness_review_required': effectivenessReviewRequired,
+    'source_module': sourceModule,
+    'finding_status': findingStatus,
+    'audit_plan_no': auditPlanNo,
+    'audit_plan_status': auditPlanStatus,
   };
 }
 

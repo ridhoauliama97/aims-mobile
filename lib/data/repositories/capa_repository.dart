@@ -15,14 +15,19 @@ class CapaRepository {
 
   Future<PageResult<CapaSummary>?> cachedList() => _cache.loadList();
 
-  Future<PageResult<CapaSummary>> fetchFirstPage() async {
-    final page = await mapDioFailure(() => _api.list());
+  Future<PageResult<CapaSummary>> fetchFirstPage({String? sourceModule}) async {
+    final page = await mapDioFailure(() => _api.list(sourceModule: sourceModule));
     await _cache.saveList(page, append: false);
     return page;
   }
 
-  Future<PageResult<CapaSummary>> fetchNextPage(int page) async {
-    final result = await mapDioFailure(() => _api.list(page: page));
+  Future<PageResult<CapaSummary>> fetchNextPage(
+    int page, {
+    String? sourceModule,
+  }) async {
+    final result = await mapDioFailure(
+      () => _api.list(page: page, sourceModule: sourceModule),
+    );
     await _cache.saveList(result, append: true);
     return result;
   }

@@ -766,6 +766,7 @@ class FakeCapaApi implements CapaApi {
   int dueDateCalls = 0;
   int transitionCalls = 0;
   int createCapaCalls = 0;
+  String? lastSourceModule;
   Map<String, dynamic>? lastUpdate;
   Map<String, dynamic>? lastRootCause;
   String? lastTransition;
@@ -793,8 +794,10 @@ class FakeCapaApi implements CapaApi {
     int page = 1,
     int pageSize = 50,
     String? status,
+    String? sourceModule,
   }) async {
     listCalls += 1;
+    lastSourceModule = sourceModule;
     if (error != null) {
       throw error!;
     }
@@ -988,11 +991,14 @@ class FakeFindingApi implements FindingApi {
   );
   List<Finding> myFindingsResult = const [];
   FindingDetail? detailResult;
+  Finding? createResult;
   Object? error;
   Object? detailError;
   int listCalls = 0;
   int myFindingsCalls = 0;
   int detailCalls = 0;
+  int createCalls = 0;
+  FindingDraft? lastCreate;
 
   @override
   Future<PageResult<Finding>> list({
@@ -1014,6 +1020,16 @@ class FakeFindingApi implements FindingApi {
       throw error!;
     }
     return myFindingsResult;
+  }
+
+  @override
+  Future<Finding> create(FindingDraft draft) async {
+    createCalls += 1;
+    lastCreate = draft;
+    if (error != null) {
+      throw error!;
+    }
+    return createResult ?? findingFixture(id: 'created');
   }
 
   @override

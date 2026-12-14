@@ -1,3 +1,5 @@
+import 'finding.dart';
+
 class AuditPlanDraft {
   const AuditPlanDraft({
     required this.auditProgramId,
@@ -14,6 +16,7 @@ class AuditPlanDraft {
     required this.scopeBasis,
     required this.changesAffectingQms,
     required this.auditCriteria,
+    this.finding,
   });
 
   final String auditProgramId;
@@ -30,8 +33,14 @@ class AuditPlanDraft {
   final String scopeBasis;
   final String changesAffectingQms;
   final String auditCriteria;
+  final FindingDraft? finding;
 
   Map<String, dynamic> toJson() => {
+    ..._planFields,
+    if (finding != null) 'finding': finding!.toJson(),
+  };
+
+  Map<String, dynamic> get _planFields => {
     'audit_program_id': auditProgramId,
     'title': title,
     'objective': objective,

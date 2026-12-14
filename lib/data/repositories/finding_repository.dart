@@ -20,6 +20,9 @@ class FindingRepository {
   Future<List<Finding>> myFindings() =>
       mapDioFailure(() => _api.myFindings());
 
+  Future<Finding> create(FindingDraft draft) =>
+      mapDioFailure(() => _api.create(draft));
+
   Future<FindingDetail> detail(String id) =>
       mapDioFailure(() => _api.detail(id));
 }

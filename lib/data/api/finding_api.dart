@@ -13,6 +13,8 @@ abstract interface class FindingApi {
 
   Future<List<Finding>> myFindings();
 
+  Future<Finding> create(FindingDraft draft);
+
   Future<FindingDetail> detail(String id);
 }
 
@@ -56,6 +58,15 @@ class HttpFindingApi implements FindingApi {
         .where((row) => row['type'] == 'finding')
         .map((row) => Finding.fromJson(Map<String, dynamic>.from(row)))
         .toList(growable: false);
+  }
+
+  @override
+  Future<Finding> create(FindingDraft draft) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/findings',
+      data: draft.toJson(),
+    );
+    return Finding.fromJson(response.data!);
   }
 
   @override

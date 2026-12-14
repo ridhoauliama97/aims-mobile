@@ -47,6 +47,8 @@ class FindingDraft {
   const FindingDraft({
     this.title,
     this.description,
+    this.organizationUnitId,
+    this.auditPlanId,
     this.findingTypeId,
     this.findingClassificationId,
     this.conditionFound,
@@ -61,6 +63,8 @@ class FindingDraft {
     return FindingDraft(
       title: json['title'] as String?,
       description: json['description'] as String?,
+      organizationUnitId: json['organization_unit_id'] as String?,
+      auditPlanId: json['audit_plan_id'] as String?,
       findingTypeId: json['finding_type_id'] as String?,
       findingClassificationId: json['finding_classification_id'] as String?,
       conditionFound: json['condition_found'] as String?,
@@ -74,6 +78,8 @@ class FindingDraft {
 
   final String? title;
   final String? description;
+  final String? organizationUnitId;
+  final String? auditPlanId;
   final String? findingTypeId;
   final String? findingClassificationId;
   final String? conditionFound;
@@ -93,6 +99,8 @@ class FindingDraft {
 
     add('title', title);
     add('description', description);
+    add('organization_unit_id', organizationUnitId);
+    add('audit_plan_id', auditPlanId);
     add('finding_type_id', findingTypeId);
     add('finding_classification_id', findingClassificationId);
     add('condition_found', conditionFound);

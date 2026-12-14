@@ -13,6 +13,7 @@ abstract interface class CapaApi {
     int page = 1,
     int pageSize = 50,
     String? status,
+    String? sourceModule,
   });
 
   Future<CapaSummary> createCapa(String findingId, Map<String, dynamic> payload);
@@ -40,6 +41,7 @@ class HttpCapaApi implements CapaApi {
     int page = 1,
     int pageSize = 50,
     String? status,
+    String? sourceModule,
   }) async {
     final query = <String, dynamic>{
       'page': page,
@@ -47,6 +49,9 @@ class HttpCapaApi implements CapaApi {
     };
     if (status != null) {
       query['status'] = status;
+    }
+    if (sourceModule != null) {
+      query['source_module'] = sourceModule;
     }
     final response = await _dio.get<Map<String, dynamic>>(
       '/corrective-actions',
