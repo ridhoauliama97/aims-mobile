@@ -430,7 +430,6 @@ class _PickerField extends StatelessWidget {
             color: AimsColors.muted,
           ),
         ),
-        isEmpty: !hasValue,
         child: Text(
           hasValue ? value! : hint,
           maxLines: 2,

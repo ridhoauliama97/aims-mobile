@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:aims_mobile/app/data_providers.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/audit_cache.dart';
+import 'package:aims_mobile/data/models/audit_plan.dart';
 import 'package:aims_mobile/data/models/lookup_option.dart';
 import 'package:aims_mobile/data/repositories/audit_plan_repository.dart';
 import 'package:aims_mobile/data/repositories/lookup_repository.dart';
@@ -13,6 +14,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fakes.dart';
 import '../../support/fixtures.dart';
+
+class _MemoryAuditCache extends AuditCache {
+  _MemoryAuditCache(super.store);
+
+  AuditPlanDetail? _saved;
+
+  @override
+  Future<void> savePlan(AuditPlanDetail plan) async {
+    _saved = plan;
+  }
+
+  @override
+  Future<AuditPlanDetail?> loadPlan(String planId) async =>
+      _saved?.id == planId ? _saved : null;
+}
 
 Future<FakeAuditPlanApi> pumpWizard(WidgetTester tester) async {
   final dir = Directory.systemTemp.createTempSync('aims-audit-wizard');
@@ -59,7 +75,7 @@ Future<FakeAuditPlanApi> pumpWizard(WidgetTester tester) async {
     ProviderScope(
       overrides: [
         auditPlanRepositoryProvider.overrideWithValue(
-          AuditPlanRepository(api, AuditCache(LocalStore(dir))),
+          AuditPlanRepository(api, _MemoryAuditCache(LocalStore(dir))),
         ),
         lookupRepositoryProvider.overrideWithValue(LookupRepository(lookups)),
       ],
@@ -164,10 +180,7 @@ Future<void> addScope(WidgetTester tester) async {
 }
 
 Future<void> tapAndSettle(WidgetTester tester, String label) async {
-  await tester.runAsync(() async {
-    await tester.tap(find.text(label));
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-  });
+  await tester.tap(find.text(label));
   await tester.pumpAndSettle();
 }
 

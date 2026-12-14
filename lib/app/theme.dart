@@ -91,7 +91,7 @@ abstract final class AppTheme {
             fontWeight: FontWeight.w600,
           ),
           labelSmall: const TextStyle(
-            fontFamily: 'IBM Plex Mono',
+            fontFamily: 'Plus Jakarta Sans',
             fontSize: 11,
             height: 1.27,
             fontWeight: FontWeight.w500,
