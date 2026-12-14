@@ -882,8 +882,78 @@ async function ensureDemoAudit({ units }) {
   return plan;
 }
 
+async function ensure5STemplateVersion(templateId) {
+  let detail = await api('GET', `/five-s-templates/${templateId}`);
+  const incomplete = (criteria) =>
+    criteria.some(
+      (criterion) =>
+        !criterion.acceptance_criteria?.trim() ||
+        (criterion.evidence_required && !criterion.evidence_guidance?.trim()),
+    );
+  const current = (detail.versions ?? []).find(
+    (version) => version.id === detail.current_version_id,
+  );
+  if (current) {
+    const currentDetail = await api(
+      'GET',
+      `/five-s-templates/${templateId}?version_id=${current.id}`,
+    );
+    if (!incomplete(currentDetail.selected_version?.criteria ?? [])) {
+      return current.id;
+    }
+  }
+  let draft = (detail.versions ?? []).find(
+    (version) => version.status === 'draft',
+  );
+  if (!draft) {
+    draft = await api('POST', `/five-s-templates/${templateId}/versions`, {});
+    log('+ 5S draft template version');
+  }
+  const draftDetail = await api(
+    'GET',
+    `/five-s-templates/${templateId}?version_id=${draft.id}`,
+  );
+  const criteria = draftDetail.selected_version?.criteria ?? [];
+  let repaired = 0;
+  for (const criterion of criteria) {
+    if (!criterion.acceptance_criteria?.trim()) {
+      await api('PATCH', `/five-s-criteria/${criterion.id}`, {
+        acceptance_criteria: `Kriteria ${criterion.criterion_no} terpenuhi sesuai standar 5S.`,
+        evidence_guidance:
+          criterion.evidence_guidance?.trim() ||
+          `Foto area dan checklist patroli untuk kriteria ${criterion.criterion_no}.`,
+      });
+      repaired += 1;
+    } else if (
+      criterion.evidence_required &&
+      !criterion.evidence_guidance?.trim()
+    ) {
+      await api('PATCH', `/five-s-criteria/${criterion.id}`, {
+        evidence_guidance: `Foto area dan checklist patroli untuk kriteria ${criterion.criterion_no}.`,
+      });
+      repaired += 1;
+    }
+  }
+  if (repaired > 0) {
+    log(`+ completed ${repaired} 5S criteria`);
+  }
+  await api('POST', `/five-s-template-versions/${draft.id}/publish`, {});
+  log('+ published 5S template version');
+  return draft.id;
+}
+
 async function ensureDemoFiveS({ units }) {
   const title = 'DEMO - Patroli 5S Produksi A';
+  const area = await api(
+    'GET',
+    `/five-s-areas/${resolved.master['AREA-5S-UJI']}`,
+  );
+  if (!area.five_s_template_id) {
+    throw new Error('5S area has no template to schedule against');
+  }
+  const templateVersionId = await ensure5STemplateVersion(
+    area.five_s_template_id,
+  );
   let schedule = await findByTitle('/five-s-schedules', title);
   if (!schedule) {
     schedule = await asUser('demo.5s.coordinator', () =>
@@ -895,6 +965,17 @@ async function ensureDemoFiveS({ units }) {
       }),
     );
     log('+ demo 5S schedule');
+  }
+  if (
+    schedule.status === 'planned' &&
+    schedule.five_s_template_version_id !== templateVersionId
+  ) {
+    schedule = await asUser('demo.5s.coordinator', () =>
+      api('PATCH', `/five-s-schedules/${schedule.id}`, {
+        five_s_template_version_id: templateVersionId,
+      }),
+    );
+    log('= demo 5S schedule moved to the current template version');
   }
   if (schedule.status === 'planned') {
     await asUser('demo.5s.coordinator', () =>
