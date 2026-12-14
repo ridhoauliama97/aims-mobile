@@ -1,3 +1,4 @@
+import 'package:aims_mobile/app/providers.dart';
 import 'package:aims_mobile/app/router.dart';
 import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/data/models/home_dashboard.dart';
@@ -9,9 +10,21 @@ import 'package:aims_mobile/features/sync/sync_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fakes.dart';
 import '../support/fixtures.dart';
+
+class _MutableSessionController extends SessionController {
+  _MutableSessionController(this.start);
+
+  final SessionState start;
+
+  @override
+  SessionState build() => start;
+
+  void authenticate() => state = SessionAuthenticated(profile: profileFixture);
+}
 
 class _FakeAuditListController extends AuditListController {
   @override
@@ -96,5 +109,29 @@ void main() {
 
     expect(find.text('Audit Saya'), findsOneWidget);
     expect(find.text('Server sibuk.'), findsNothing);
+  });
+
+  testWidgets('a single-module user lands on Audit Saya right after login', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final session = _MutableSessionController(const SessionUnauthenticated());
+    final container = ProviderContainer(
+      overrides: [
+        sessionControllerProvider.overrideWith(() => session),
+        auditListControllerProvider.overrideWith(_FakeAuditListController.new),
+        syncControllerProvider.overrideWith(FakeSyncController.new),
+        homeDashboardProvider.overrideWith((ref) async => const []),
+        brandingProvider.overrideWith((ref) async => brandingFixture),
+        brandingLogoProvider.overrideWith((ref) async => null),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await _pump(tester, container);
+    session.authenticate();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Audit Saya'), findsOneWidget);
   });
 }

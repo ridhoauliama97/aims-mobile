@@ -139,6 +139,7 @@ void main() {
 
     expect(find.text('Audit Internal'), findsWidgets);
     expect(find.text('5S'), findsOneWidget);
+    expect(find.byTooltip('Coba lagi'), findsOneWidget);
   });
 
   testWidgets('shows the compact error and retry when the dashboard fails', (

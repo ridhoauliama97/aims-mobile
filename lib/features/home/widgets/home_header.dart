@@ -99,6 +99,8 @@ class HomeHeader extends ConsumerWidget {
                           overlayOpacity: 0.72,
                           child: HomeStatusChart(
                             snapshots: dashboard.value ?? const [],
+                            onRetry: () =>
+                                ref.invalidate(homeDashboardProvider),
                           ),
                         ),
                         const Divider(height: 24),

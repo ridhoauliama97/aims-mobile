@@ -44,7 +44,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       if (session is SessionAuthenticated &&
           (path == '/splash' || path == '/login')) {
-        return '/home';
+        // Land directly so a single-module user skips the hub after login.
+        return homeLandingLocation(ref.read(accessibleModulesProvider)) ??
+            '/home';
       }
       return null;
     },

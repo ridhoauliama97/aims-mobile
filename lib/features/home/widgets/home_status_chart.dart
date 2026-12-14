@@ -6,9 +6,10 @@ import '../home_status.dart';
 import '../module_access.dart';
 
 class HomeStatusChart extends StatelessWidget {
-  const HomeStatusChart({super.key, required this.snapshots});
+  const HomeStatusChart({super.key, required this.snapshots, this.onRetry});
 
   final List<HomeModuleSnapshot> snapshots;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +30,7 @@ class HomeStatusChart extends StatelessWidget {
         const SizedBox(height: 12),
         for (var index = 0; index < snapshots.length; index++) ...[
           if (index > 0) const SizedBox(height: 10),
-          _ModuleBar(snapshot: snapshots[index]),
+          _ModuleBar(snapshot: snapshots[index], onRetry: onRetry),
         ],
       ],
     );
@@ -82,9 +83,10 @@ class _Legend extends StatelessWidget {
 }
 
 class _ModuleBar extends StatelessWidget {
-  const _ModuleBar({required this.snapshot});
+  const _ModuleBar({required this.snapshot, this.onRetry});
 
   final HomeModuleSnapshot snapshot;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +131,19 @@ class _ModuleBar extends StatelessWidget {
             ),
           ),
         ),
+        if (snapshot.error != null && onRetry != null)
+          IconButton(
+            tooltip: 'Coba lagi',
+            onPressed: onRetry,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(
+              Icons.refresh,
+              size: 14,
+              color: AimsColors.muted,
+            ),
+          ),
       ],
     );
   }
