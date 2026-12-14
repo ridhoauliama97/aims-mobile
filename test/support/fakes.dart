@@ -25,6 +25,7 @@ import 'package:aims_mobile/data/models/audit_execution.dart';
 import 'package:aims_mobile/data/models/audit_plan.dart';
 import 'package:aims_mobile/data/models/checklist_template.dart';
 import 'package:aims_mobile/data/models/finding.dart';
+import 'package:aims_mobile/data/models/lookup_option.dart';
 import 'package:aims_mobile/data/models/page_result.dart';
 import 'package:aims_mobile/data/outbox/sync_engine.dart';
 import 'package:aims_mobile/features/session/session_controller.dart';
@@ -821,8 +822,31 @@ class FakeLookupApi implements LookupApi {
   Map<String, String> organizationUnitsResult = {};
   Map<String, String> usersResult = {};
   Map<String, String> auditProgramsResult = {};
+  Map<String, List<LookupOption>> optionsResult = {};
   int organizationUnitCalls = 0;
   int auditProgramCalls = 0;
+  int optionCalls = 0;
+  String? lastOptionPath;
+  String? lastOptionQuery;
+
+  @override
+  Future<List<LookupOption>> options(
+    String path, {
+    String? query,
+    int pageSize = 50,
+  }) async {
+    optionCalls += 1;
+    lastOptionPath = path;
+    lastOptionQuery = query;
+    final rows = optionsResult[path] ?? const <LookupOption>[];
+    final term = query?.trim().toLowerCase() ?? '';
+    if (term.isEmpty) {
+      return rows;
+    }
+    return rows
+        .where((option) => option.label.toLowerCase().contains(term))
+        .toList(growable: false);
+  }
 
   @override
   Future<Map<String, String>> organizationUnits() async {
