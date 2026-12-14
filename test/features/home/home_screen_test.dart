@@ -94,7 +94,10 @@ void main() {
     );
 
     expect(find.text('Status pekerjaan'), findsOneWidget);
-    expect(find.text('Halo, System Administrator'), findsOneWidget);
+    expect(
+      find.text('Welcome back!, System Administrator'),
+      findsOneWidget,
+    );
     expect(find.text('Audit Internal'), findsWidgets);
     expect(find.text('5S'), findsOneWidget);
     expect(find.text('P3'), findsOneWidget);
