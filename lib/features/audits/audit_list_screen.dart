@@ -35,7 +35,6 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(auditListControllerProvider);
-    final userId = ref.watch(currentUserIdProvider);
     final profile = ref.watch(currentUserProfileProvider);
     final session = ref.watch(sessionControllerProvider);
     final canVerify =
@@ -156,9 +155,6 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
                             _PlanList(
                               plans: state.plans,
                               hasMore: state.hasMore,
-                              userId: userId,
-                              showMemberChip:
-                                  profile == null || !auditShowsAll(profile),
                               canVerify: canVerify,
                               onRefresh: refresh,
                               onLoadMore: loadMore,
@@ -166,9 +162,6 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
                             _PlanList(
                               plans: filterUpcoming(state.plans),
                               hasMore: state.hasMore,
-                              userId: userId,
-                              showMemberChip:
-                                  profile == null || !auditShowsAll(profile),
                               canVerify: canVerify,
                               onRefresh: refresh,
                               onLoadMore: loadMore,
@@ -176,9 +169,6 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
                             _PlanList(
                               plans: filterRunning(state.plans),
                               hasMore: state.hasMore,
-                              userId: userId,
-                              showMemberChip:
-                                  profile == null || !auditShowsAll(profile),
                               canVerify: canVerify,
                               onRefresh: refresh,
                               onLoadMore: loadMore,
@@ -186,9 +176,6 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
                             _PlanList(
                               plans: filterDone(state.plans),
                               hasMore: state.hasMore,
-                              userId: userId,
-                              showMemberChip:
-                                  profile == null || !auditShowsAll(profile),
                               canVerify: canVerify,
                               onRefresh: refresh,
                               onLoadMore: loadMore,
@@ -212,8 +199,6 @@ class _PlanList extends StatelessWidget {
   const _PlanList({
     required this.plans,
     required this.hasMore,
-    required this.userId,
-    required this.showMemberChip,
     required this.canVerify,
     required this.onRefresh,
     required this.onLoadMore,
@@ -221,8 +206,6 @@ class _PlanList extends StatelessWidget {
 
   final List<AuditPlanSummary> plans;
   final bool hasMore;
-  final String? userId;
-  final bool showMemberChip;
   final bool canVerify;
   final Future<void> Function() onRefresh;
   final VoidCallback onLoadMore;
@@ -290,8 +273,6 @@ class _PlanList extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: AuditCard(
               plan: plan,
-              isLead: userId != null && plan.leadAuditorUserId == userId,
-              showMemberChip: showMemberChip,
               needsVerification:
                   canVerify && plan.status == 'submitted',
               onTap: () => context.push('/audits/${plan.id}'),

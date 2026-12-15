@@ -9,15 +9,11 @@ class AuditCard extends StatelessWidget {
   const AuditCard({
     super.key,
     required this.plan,
-    required this.isLead,
     required this.onTap,
-    this.showMemberChip = true,
     this.needsVerification = false,
   });
 
   final AuditPlanSummary plan;
-  final bool isLead;
-  final bool showMemberChip;
   final bool needsVerification;
   final VoidCallback onTap;
 
@@ -96,13 +92,6 @@ class AuditCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (isLead || showMemberChip) ...[
-                          const SizedBox(width: 8),
-                          _RoleChip(
-                            label: isLead ? 'Lead' : 'Anggota',
-                            emphasized: isLead,
-                          ),
-                        ],
                       ],
                     ),
                   ],
@@ -110,35 +99,6 @@ class AuditCard extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RoleChip extends StatelessWidget {
-  const _RoleChip({required this.label, required this.emphasized});
-
-  final String label;
-  final bool emphasized;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = emphasized ? AimsColors.navy : AimsColors.muted;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontFamily: 'Plus Jakarta Sans',
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: color,
         ),
       ),
     );

@@ -294,8 +294,7 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
               '-';
           final auditors = plan.auditors
               .map((auditor) {
-                final name = users[auditor.userId] ?? auditor.userId;
-                return auditor.isLead ? '$name (Lead)' : name;
+                return users[auditor.userId] ?? auditor.userId;
               })
               .join(', ');
           final scopes = plan.scopes
