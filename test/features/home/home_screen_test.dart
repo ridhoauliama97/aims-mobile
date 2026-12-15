@@ -1,7 +1,13 @@
+import 'dart:io';
+
+import 'package:aims_mobile/app/data_providers.dart';
 import 'package:aims_mobile/core/http/app_failure.dart';
+import 'package:aims_mobile/core/storage/local_store.dart';
+import 'package:aims_mobile/data/models/audit_home.dart';
 import 'package:aims_mobile/data/models/home_dashboard.dart';
 import 'package:aims_mobile/data/models/mobile_module.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
+import 'package:aims_mobile/features/audits/audit_plan_draft_store.dart';
 import 'package:aims_mobile/features/home/home_providers.dart';
 import 'package:aims_mobile/features/home/home_screen.dart';
 import 'package:aims_mobile/features/session/session_controller.dart';
@@ -14,16 +20,105 @@ import '../../support/fakes.dart';
 import '../../support/tutorial_host.dart';
 import '../../support/fixtures.dart';
 
+class _MemoryDraftStore extends AuditPlanDraftStore {
+  _MemoryDraftStore([this.value]) : super(LocalStore(Directory('.')));
+
+  AuditPlanDraftSnapshot? value;
+
+  @override
+  Future<AuditPlanDraftSnapshot?> load() async => value;
+
+  @override
+  Future<void> save(AuditPlanDraftSnapshot snapshot) async {
+    value = snapshot;
+  }
+
+  @override
+  Future<void> clear() async {
+    value = null;
+  }
+}
+
+AuditPlanDraftSnapshot draftSnapshotFixture({
+  String title = 'Draft audit',
+  int step = 2,
+}) => AuditPlanDraftSnapshot(
+  step: step,
+  title: title,
+  objective: '',
+  auditType: 'internal',
+  riskBasis: '',
+  processImportance: '',
+  previousResults: '',
+  scopeBasis: '',
+  changesAffectingQms: '',
+  auditCriteria: '',
+  location: '',
+  findingTitle: '',
+  findingDescription: '',
+  programme: null,
+  unit: null,
+  lead: null,
+  isoVersionId: null,
+  plannedStart: DateTime(2026, 12, 16),
+  plannedEnd: DateTime(2026, 12, 20),
+  scheduleStart: DateTime(2026, 12, 16, 8),
+  scheduleEnd: DateTime(2026, 12, 16, 12),
+  findingDueDate: null,
+  auditors: const [],
+  scopes: const [],
+);
+
+AuditHomeItem auditItemFixture({
+  required String id,
+  required String code,
+  AuditHomeBucket bucket = AuditHomeBucket.todo,
+  String status = 'scheduled',
+  bool overdue = false,
+  String nextAction = 'Submit',
+  DateTime? dueDate,
+  String title = 'Audit',
+}) => AuditHomeItem(
+  id: id,
+  code: code,
+  title: title,
+  status: status,
+  dueDate: dueDate,
+  overdue: overdue,
+  nextAction: nextAction,
+  bucket: bucket,
+  href: '/audit/plans/$id',
+);
+
+AuditHome auditHomeFixture({
+  int? todo,
+  int? waiting,
+  int? overdue,
+  List<AuditHomeItem> items = const [],
+}) => AuditHome(
+  summary: AuditHomeSummary(
+    todo: todo ?? items.where((item) => item.bucket == AuditHomeBucket.todo).length,
+    waiting: waiting ?? items.where((item) => item.bucket == AuditHomeBucket.waiting).length,
+    overdue: overdue ?? items.where((item) => item.overdue).length,
+    total: items.length,
+  ),
+  items: items,
+);
+
 Future<void> pumpHome(
   WidgetTester tester, {
   SessionState? session,
   List<HomeModuleSnapshot> snapshots = const [],
+  AuditHome? auditHome,
+  AuditPlanDraftStore? draftStore,
   Object? error,
 }) async {
   final router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (_, _) => const HomeScreen()),
       GoRoute(path: '/audits', builder: (_, _) => const Text('audits')),
+      GoRoute(path: '/audits/new', builder: (_, _) => const Text('wizard')),
+      GoRoute(path: '/audits/:id', builder: (_, _) => const Text('detail')),
       GoRoute(path: '/five-s', builder: (_, _) => const Text('five-s')),
       GoRoute(path: '/p3', builder: (_, _) => const Text('p3')),
       GoRoute(path: '/capa', builder: (_, _) => const Text('capa')),
@@ -41,6 +136,10 @@ Future<void> pumpHome(
           }
           return snapshots;
         }),
+        auditHomeProvider.overrideWith(
+          (ref) async => auditHome ?? AuditHome.empty,
+        ),
+        auditPlanDraftStoreProvider.overrideWith((ref) => draftStore),
       ],
       child: TutorialHost(child: MaterialApp.router(routerConfig: router)),
     ),
@@ -89,6 +188,21 @@ final auditManagerProfile = UserProfile(
   avatarUrl: null,
   signatureUrl: null,
   roles: const ['AUDIT_MANAGER'],
+  permissions: const ['audit_plans:read', 'audit_plans:create'],
+  scopeKind: 'all',
+);
+
+final auditorProfile = UserProfile(
+  id: 'member-1',
+  username: 'member',
+  fullname: 'Auditor',
+  email: null,
+  phone: null,
+  division: null,
+  company: null,
+  avatarUrl: null,
+  signatureUrl: null,
+  roles: const ['AUDITOR'],
   permissions: const ['audit_plans:read'],
   scopeKind: 'all',
 );
@@ -167,32 +281,115 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('manager sees the pending verification badge', (tester) async {
+  testWidgets('manager sees audit summary, filters and create action', (
+    tester,
+  ) async {
     await pumpHome(
       tester,
       session: SessionAuthenticated(profile: auditManagerProfile),
-      snapshots: [
-        homeSnapshotFixture(
-          module: MobileModule.audit,
-          tasks: [
-            homeTaskFixture(module: MobileModule.audit, status: 'submitted'),
-            homeTaskFixture(
-              module: MobileModule.audit,
-              id: 't2',
-              code: 'T-2',
-              status: 'completed',
-            ),
-          ],
-        ),
-      ],
+      auditHome: auditHomeFixture(
+        todo: 2,
+        waiting: 1,
+        overdue: 1,
+        items: [
+          auditItemFixture(
+            id: 'a1',
+            code: 'AP-4',
+            bucket: AuditHomeBucket.todo,
+            status: 'scheduled',
+          ),
+          auditItemFixture(
+            id: 'a2',
+            code: 'AP-3',
+            bucket: AuditHomeBucket.waiting,
+            status: 'submitted',
+            nextAction: 'Selesaikan',
+          ),
+          auditItemFixture(
+            id: 'a3',
+            code: 'AP-2',
+            bucket: AuditHomeBucket.todo,
+            status: 'in_progress',
+            overdue: true,
+            nextAction: 'Lanjutkan checklist',
+          ),
+        ],
+      ),
+    );
+    expect(find.text('Audit Internal'), findsOneWidget);
+    expect(find.text('Perlu dikerjakan (2)'), findsOneWidget);
+    expect(find.text('Menunggu diselesaikan (1)'), findsOneWidget);
+    expect(find.text('Terlambat (1)'), findsOneWidget);
+    expect(find.text('Rencana baru'), findsOneWidget);
+    expect(find.text('AP-4'), findsOneWidget);
+    await tester.tap(find.text('Terlambat (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('AP-2'), findsOneWidget);
+    expect(find.text('AP-4'), findsNothing);
+    await tester.tap(find.text('Menunggu diselesaikan (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('AP-3'), findsOneWidget);
+    expect(find.text('AP-2'), findsNothing);
+  });
+
+  testWidgets('auditor has no create FAB and can open all audits', (
+    tester,
+  ) async {
+    await pumpHome(
+      tester,
+      session: SessionAuthenticated(profile: auditorProfile),
+      auditHome: auditHomeFixture(
+        todo: 1,
+        items: [auditItemFixture(id: 'a1', code: 'AP-1', status: 'scheduled')],
+      ),
+    );
+    expect(find.text('Rencana baru'), findsNothing);
+    expect(find.text('AP-1'), findsOneWidget);
+    await tester.tap(find.text('Lihat semua audit'));
+    await tester.pumpAndSettle();
+    expect(find.text('audits'), findsOneWidget);
+  });
+
+  testWidgets('shows empty audit state', (tester) async {
+    await pumpHome(
+      tester,
+      session: SessionAuthenticated(profile: auditorProfile),
     );
 
-    final badge = find.byKey(const ValueKey('module-badge-Audit Internal'));
-    expect(badge, findsOneWidget);
     expect(
-      find.descendant(of: badge, matching: find.text('1')),
+      find.text('Belum ada audit yang perlu ditindaklanjuti.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('draft card discards the saved draft', (tester) async {
+    final store = _MemoryDraftStore(draftSnapshotFixture());
+    await pumpHome(
+      tester,
+      session: SessionAuthenticated(profile: auditorProfile),
+      draftStore: store,
+    );
+
+    expect(find.byKey(const ValueKey('audit-draft-card')), findsOneWidget);
+    expect(find.text('Draft Rencana Audit'), findsOneWidget);
+    await tester.tap(find.text('Buang'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('audit-draft-card')), findsNothing);
+    expect(await store.load(), isNull);
+  });
+
+  testWidgets('draft card resumes the wizard', (tester) async {
+    final store = _MemoryDraftStore(draftSnapshotFixture(title: 'Draft QC'));
+    await pumpHome(
+      tester,
+      session: SessionAuthenticated(profile: auditorProfile),
+      draftStore: store,
+    );
+
+    expect(find.textContaining('Draft QC'), findsOneWidget);
+    await tester.tap(find.text('Lanjutkan'));
+    await tester.pumpAndSettle();
+    expect(find.text('wizard'), findsOneWidget);
   });
 
   testWidgets('an auditor does not see the manager badge', (tester) async {

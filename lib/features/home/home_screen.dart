@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
 import '../session/session_controller.dart';
+import 'audit_home_screen.dart';
 import 'home_providers.dart';
 import 'module_access.dart';
 import 'widgets/home_header.dart';
@@ -37,6 +38,9 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final modules = ref.watch(accessibleModulesProvider);
+    if (modules.length == 1 && modules.single == MobileModule.audit) {
+      return const AuditHomeScreen();
+    }
     final visible = [
       for (final entry in _modules)
         if (modules.contains(entry.module)) entry,
