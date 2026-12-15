@@ -249,6 +249,11 @@ Future<void> addAuditor(
   await tester.pumpAndSettle();
   await pick(tester, 'Pilih pengguna', user);
   await pick(tester, 'Pilih employee', employee);
+  await tester.ensureVisible(
+    find.byKey(const Key('auditor-independence-confirm')),
+  );
+  await tester.tap(find.byKey(const Key('auditor-independence-confirm')));
+  await tester.pumpAndSettle();
   await tester.tap(find.text('Tambah'));
   await tester.pumpAndSettle();
 }

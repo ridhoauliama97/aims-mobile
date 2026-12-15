@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/data_providers.dart';
 import '../../core/http/app_failure.dart';
 import '../../data/models/audit_plan.dart';
+import '../../data/models/audit_plan_draft.dart';
 import '../../data/models/checklist_template.dart';
 import 'audit_list_controller.dart';
 
@@ -29,6 +30,15 @@ class AuditDetailState {
 
   bool get canStart =>
       plan.execution == null && plan.actions.any((action) => action.actionCode == 'start');
+
+  bool get canSchedule =>
+      plan.actions.any((action) => action.actionCode == 'schedule');
+
+  bool get canReschedule =>
+      plan.actions.any((action) => action.actionCode == 'reschedule');
+
+  bool get canCancel =>
+      plan.actions.any((action) => action.actionCode == 'cancel');
 
   bool get canSubmit =>
       plan.execution != null && plan.actions.any((action) => action.actionCode == 'submit');
@@ -107,6 +117,44 @@ class AuditDetailController extends AsyncNotifier<AuditDetailState> {
       }
     } catch (_) {
       // Keep the cached plan when a local write fails.
+    }
+  }
+
+  Future<bool> schedule(AuditScheduleDraft schedule) async {
+    final current = state.value;
+    final repository = ref.read(auditPlanRepositoryProvider);
+    if (current == null || repository == null) {
+      return false;
+    }
+    state = AsyncData(
+      current.copyWith(transitioning: true, clearTransitionError: true),
+    );
+    try {
+      await repository.addSchedule(planId, schedule);
+      await repository.transitionPlan(planId, 'schedule');
+      final plan = await repository.detail(planId);
+      state = AsyncData(AuditDetailState(plan: plan));
+      await ref.read(auditListControllerProvider.notifier).refresh(silent: true);
+      return true;
+    } on AppFailure catch (failure) {
+      await refresh();
+      final latest = state.value ?? current;
+      state = AsyncData(
+        latest.copyWith(transitioning: false, transitionError: failure),
+      );
+      return false;
+    } catch (_) {
+      await refresh();
+      final latest = state.value ?? current;
+      state = AsyncData(
+        latest.copyWith(
+          transitioning: false,
+          transitionError: const AppFailure(
+            message: 'Jadwal audit gagal disimpan.',
+          ),
+        ),
+      );
+      return false;
     }
   }
 

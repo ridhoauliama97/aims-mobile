@@ -1257,13 +1257,18 @@ class _AuditorSheet extends StatefulWidget {
 
 class _AuditorSheetState extends State<_AuditorSheet> {
   final _role = TextEditingController(text: 'Auditor');
+  final _statement = TextEditingController(text: _independenceStatement);
+  final _competence = TextEditingController(text: _competenceBasis);
   LookupOption? _user;
   LookupOption? _employee;
+  bool _confirmed = false;
   String? _error;
 
   @override
   void dispose() {
     _role.dispose();
+    _statement.dispose();
+    _competence.dispose();
     super.dispose();
   }
 
@@ -1298,8 +1303,19 @@ class _AuditorSheetState extends State<_AuditorSheet> {
   void _add() {
     final user = _user;
     final employee = _employee;
-    if (user == null || employee == null || _role.text.trim().isEmpty) {
-      setState(() => _error = 'Pengguna, employee, dan peran wajib diisi.');
+    if (user == null ||
+        employee == null ||
+        _role.text.trim().isEmpty ||
+        _statement.text.trim().isEmpty ||
+        _competence.text.trim().isEmpty) {
+      setState(
+        () => _error =
+            'Pengguna, employee, peran, pernyataan independensi, dan dasar kompetensi wajib diisi.',
+      );
+      return;
+    }
+    if (!_confirmed) {
+      setState(() => _error = 'Konfirmasi independensi auditor wajib dicentang.');
       return;
     }
     Navigator.of(context).pop(
@@ -1311,9 +1327,9 @@ class _AuditorSheetState extends State<_AuditorSheet> {
           employeeId: employee.id,
           auditorRole: _role.text.trim(),
           isLead: false,
-          independenceConfirmed: true,
-          independenceStatement: _independenceStatement,
-          competenceBasis: _competenceBasis,
+          independenceConfirmed: _confirmed,
+          independenceStatement: _statement.text.trim(),
+          competenceBasis: _competence.text.trim(),
         ),
       ),
     );
@@ -1360,6 +1376,40 @@ class _AuditorSheetState extends State<_AuditorSheet> {
                   key: const Key('auditor-role'),
                   controller: _role,
                   decoration: _decoration(label: 'Peran auditor', hint: ''),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  key: const Key('auditor-independence-statement'),
+                  controller: _statement,
+                  maxLines: 3,
+                  decoration: _decoration(
+                    label: 'Pernyataan independensi',
+                    hint: '',
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  key: const Key('auditor-competence'),
+                  controller: _competence,
+                  maxLines: 3,
+                  decoration: _decoration(
+                    label: 'Dasar kompetensi',
+                    hint: '',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                CheckboxListTile(
+                  key: const Key('auditor-independence-confirm'),
+                  value: _confirmed,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text(
+                    'Saya menyatakan auditor ini independen dan kompeten.',
+                  ),
+                  onChanged: (value) => setState(() {
+                    _confirmed = value ?? false;
+                    _error = null;
+                  }),
                 ),
               ],
             ),

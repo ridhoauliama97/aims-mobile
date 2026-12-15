@@ -28,8 +28,12 @@ class _StartAuditSheetState extends ConsumerState<StartAuditSheet> {
     super.dispose();
   }
 
-  Future<void> _submit(String? versionId) async {
+  Future<void> _submit(String? versionId, String? auditeeUnitId) async {
     if (versionId == null || _submitting) {
+      return;
+    }
+    if (auditeeUnitId == null) {
+      setState(() => _error = 'Unit auditee wajib dipilih.');
       return;
     }
     setState(() {
@@ -40,7 +44,7 @@ class _StartAuditSheetState extends ConsumerState<StartAuditSheet> {
         .read(auditDetailControllerProvider(widget.planId).notifier)
         .start(
           versionId: versionId,
-          auditeeUnitId: _unitId,
+          auditeeUnitId: auditeeUnitId,
           comment: _comment.text.trim().isEmpty ? null : _comment.text.trim(),
         );
     if (!mounted) {
@@ -67,6 +71,11 @@ class _StartAuditSheetState extends ConsumerState<StartAuditSheet> {
         .toList(growable: false);
     final selected = _versionId ?? autoSelectedVersion(eligible);
     final units = unitsValue.value ?? const <String, String>{};
+    final plan = ref
+        .watch(auditDetailControllerProvider(widget.planId))
+        .value
+        ?.plan;
+    final selectedUnit = _unitId ?? plan?.summary.organizationUnitId;
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -149,15 +158,19 @@ class _StartAuditSheetState extends ConsumerState<StartAuditSheet> {
               );
             }),
             const SizedBox(height: 12),
-            DropdownMenu<String>(
-              initialSelection: _unitId,
-              label: const Text('Unit auditee (opsional)'),
-              expandedInsets: EdgeInsets.zero,
-              menuHeight: 320,
-              dropdownMenuEntries: units.entries
-                  .map((entry) => DropdownMenuEntry(value: entry.key, label: entry.value))
+            DropdownButtonFormField<String>(
+              initialValue: selectedUnit,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Unit auditee'),
+              items: units.entries
+                  .map(
+                    (entry) => DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value),
+                    ),
+                  )
                   .toList(growable: false),
-              onSelected: (value) => setState(() => _unitId = value),
+              onChanged: (value) => setState(() => _unitId = value),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -171,7 +184,9 @@ class _StartAuditSheetState extends ConsumerState<StartAuditSheet> {
             ],
             const SizedBox(height: 20),
             FilledButton(
-              onPressed: selected == null || _submitting ? null : () => _submit(selected),
+              onPressed: selected == null || _submitting
+                  ? null
+                  : () => _submit(selected, selectedUnit),
               child: _submitting
                   ? const SizedBox(
                       width: 20,

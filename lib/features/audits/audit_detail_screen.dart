@@ -9,6 +9,7 @@ import '../../core/widgets/async_view.dart';
 import '../../core/widgets/status_badge.dart';
 import 'audit_detail_controller.dart';
 import '../sync/sync_banner.dart';
+import 'schedule_audit_sheet.dart';
 import 'start_audit_sheet.dart';
 import 'submit_dialog.dart';
 import 'widgets/plan_finding_card.dart';
@@ -69,6 +70,58 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
     }
   }
 
+  Future<void> _scheduleAudit() async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AimsColors.paper,
+      builder: (context) => ScheduleAuditSheet(planId: widget.planId),
+    );
+    if (saved == true && mounted) {
+      await ref
+          .read(auditDetailControllerProvider(widget.planId).notifier)
+          .refresh();
+    }
+  }
+
+  Future<void> _reschedule() => _commentedTransition(
+    'reschedule',
+    title: 'Jadwalkan ulang audit?',
+    message: 'Jadwal saat ini akan dibatalkan. Setelah ini, buat jadwal baru.',
+    confirmLabel: 'Jadwalkan ulang',
+  );
+
+  Future<void> _cancel() => _commentedTransition(
+    'cancel',
+    title: 'Batalkan audit?',
+    message: 'Audit akan dibatalkan dan tidak bisa dilanjutkan.',
+    confirmLabel: 'Batalkan',
+  );
+
+  Future<void> _commentedTransition(
+    String action, {
+    required String title,
+    required String message,
+    required String confirmLabel,
+  }) async {
+    final comment = await showDialog<String>(
+      context: context,
+      builder: (context) => _CommentDialog(
+        title: title,
+        message: message,
+        confirmLabel: confirmLabel,
+      ),
+    );
+    if (comment == null) {
+      return;
+    }
+    final controller = ref.read(
+      auditDetailControllerProvider(widget.planId).notifier,
+    );
+    _report(await controller.transition(action, comment: comment));
+  }
+
   Future<void> _approve() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -102,6 +155,7 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
       builder: (context) => const _CommentDialog(
         title: 'Tolak audit',
         message: 'Audit akan kembali ke status Berjalan.',
+        confirmLabel: 'Tolak',
       ),
     );
     if (comment == null) {
@@ -191,9 +245,39 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
     final value = ref.watch(auditDetailControllerProvider(widget.planId));
     final units = ref.watch(organizationUnitsProvider).value ?? const <String, String>{};
     final users = ref.watch(usersProvider).value ?? const <String, String>{};
+    final detail = value.value;
+    final extraActions = <PopupMenuEntry<String>>[
+      if (detail?.canSchedule == true)
+        const PopupMenuItem(value: 'schedule', child: Text('Buat jadwal')),
+      if (detail?.canReschedule == true)
+        const PopupMenuItem(
+          value: 'reschedule',
+          child: Text('Jadwalkan ulang'),
+        ),
+      if (detail?.canCancel == true)
+        const PopupMenuItem(value: 'cancel', child: Text('Batalkan audit')),
+    ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Detail Audit')),
+      appBar: AppBar(
+        title: const Text('Detail Audit'),
+        actions: [
+          if (extraActions.isNotEmpty)
+            PopupMenuButton<String>(
+              tooltip: 'Aksi audit',
+              onSelected: (action) {
+                if (action == 'schedule') {
+                  _scheduleAudit();
+                } else if (action == 'reschedule') {
+                  _reschedule();
+                } else if (action == 'cancel') {
+                  _cancel();
+                }
+              },
+              itemBuilder: (context) => extraActions,
+            ),
+        ],
+      ),
       body: Column(
         children: [
           const SyncBanner(),
@@ -350,10 +434,15 @@ class _InfoBlock extends StatelessWidget {
 }
 
 class _CommentDialog extends StatefulWidget {
-  const _CommentDialog({required this.title, required this.message});
+  const _CommentDialog({
+    required this.title,
+    required this.message,
+    this.confirmLabel = 'Kirim',
+  });
 
   final String title;
   final String message;
+  final String confirmLabel;
 
   @override
   State<_CommentDialog> createState() => _CommentDialogState();
@@ -404,7 +493,10 @@ class _CommentDialogState extends State<_CommentDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Batal'),
         ),
-        FilledButton(onPressed: _submit, child: const Text('Tolak')),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(widget.confirmLabel),
+        ),
       ],
     );
   }

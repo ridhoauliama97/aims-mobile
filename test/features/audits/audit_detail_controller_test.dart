@@ -4,6 +4,7 @@ import 'package:aims_mobile/app/data_providers.dart';
 import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/audit_cache.dart';
+import 'package:aims_mobile/data/models/audit_plan_draft.dart';
 import 'package:aims_mobile/data/models/page_result.dart';
 import 'package:aims_mobile/data/repositories/audit_plan_repository.dart';
 import 'package:aims_mobile/features/audits/audit_detail_controller.dart';
@@ -57,6 +58,43 @@ void main() {
     final state = await container.read(auditDetailControllerProvider('p1').future);
 
     expect(state.canStart, isFalse);
+  });
+
+  test('scheduled audit exposes reschedule and cancel actions', () async {
+    api.detailResult = detailFixture(
+      status: 'scheduled',
+      actions: ['start', 'reschedule', 'cancel'],
+    );
+    final state = await container.read(
+      auditDetailControllerProvider('p1').future,
+    );
+
+    expect(state.canReschedule, isTrue);
+    expect(state.canCancel, isTrue);
+    expect(state.canSchedule, isFalse);
+  });
+
+  test('schedule saves a schedule and transitions a planned audit', () async {
+    api.detailResult = detailFixture(status: 'planned', actions: ['schedule']);
+    await container.read(auditDetailControllerProvider('p1').future);
+    api.detailResult = detailFixture(status: 'scheduled', actions: ['start']);
+
+    final ok = await container
+        .read(auditDetailControllerProvider('p1').notifier)
+        .schedule(
+          AuditScheduleDraft(
+            scheduledStart: DateTime(2026, 12, 17, 8),
+            scheduledEnd: DateTime(2026, 12, 17, 12),
+          ),
+        );
+
+    expect(ok, isTrue);
+    expect(api.schedules, 1);
+    expect(api.transitions, ['schedule']);
+    expect(
+      container.read(auditDetailControllerProvider('p1')).value!.canStart,
+      isTrue,
+    );
   });
 
   test('start calls the API, refetches detail, and returns the execution id', () async {
