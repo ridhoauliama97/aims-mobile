@@ -66,7 +66,7 @@ flutter analyze
 flutter test
 ```
 
-Current suite: 369 unit and widget tests covering the four modules, the audit plan wizard, the 5S/P3 create forms, findings and CAPA create, source filters, audit manager verification, role-based list scopes, the lookup picker, the module access resolver, the report catalog/parameters/job runner, per-user storage, list/detail caches, offline outbox ordering/retry, evidence idempotency, CAPA field recovery, submit/transition guards, and session isolation.
+Current suite: 383 unit and widget tests covering the four modules, the audit plan wizard and its local draft, Audit Home work queue, the 5S/P3 create forms, findings and CAPA create, source filters, audit manager verification, role-based list scopes, the lookup picker, the module access resolver, the report catalog/parameters/job runner, per-user storage, list/detail caches, offline outbox ordering/retry, evidence idempotency, CAPA field recovery, submit/transition guards, and session isolation.
 
 On a connected device or emulator, run the boot smoke test with:
 
@@ -103,10 +103,14 @@ Auditors install the APK manually:
 ## Navigation and reports
 
 - Bottom bar: **Beranda**, **Laporan**, **Profil**.
-- Beranda shows the shared dashboard header (greeting, Ringkasan chart, last task from the previous Monday–Friday) above the landing content:
-  - one module: that module's list (Audit Saya, 5S Saya, P3 Saya, or CAPA);
-  - two or more modules: a filtered module hub (a `SYSTEM_ADMIN` sees all four);
-  - zero modules: the empty state, without the header or the tutorial.
+- Login lands directly on the module for a single-module user (Audit Saya, 5S Saya, P3 Saya, or CAPA).
+- Beranda shows:
+  - single-module Audit user: **Audit Internal** work queue from `GET /home/my-work` (`audit` block): a saved Rencana Audit draft card, filter chips **Semua / Perlu dikerjakan / Menunggu diselesaikan / Terlambat**, audit work cards, **Lihat semua audit**, and **Rencana baru** when the user has `audit_plans:create`; no Lead/Anggota chip;
+  - other users (including multi-module/admin): the shared dashboard header (greeting, Ringkasan chart, last task from the previous Monday–Friday) above the landing content:
+    - one module: that module's list;
+    - two or more modules: a filtered module hub (a `SYSTEM_ADMIN` sees all four);
+    - zero modules: the empty state, without the header or the tutorial.
+- The Audit Home queue is scoped by the backend: an auditor sees assigned `scheduled`/`in_progress` audits; a manager sees actionable audits in scope; a submitted audit from the same user is excluded unless self-verification is enabled for the unit.
 - The dashboard chart counts the user's tasks per module (done, running, waiting, other) from the same list endpoints, so an unavailable module keeps its row with a dash instead of hiding the others.
 - The tutorial highlights Beranda, the chart, the last task, Laporan, and Profil. It is stored per user as `tutorial.seen.<userId>` and is marked seen on Lewati or Selesai; Profil → Panduan aplikasi replays it.
 - Laporan mirrors the external report catalog through the backend integration and filters it to the user's mobile module:
@@ -123,6 +127,7 @@ Auditors install the APK manually:
   lists/plans.json
   plans/<planId>.json
   executions/<executionId>.json
+  drafts/audit-plan.json
   media/audit-<itemId>-<timestamp>.jpg
   outbox.json
 ```
@@ -131,7 +136,7 @@ Cache and outbox are per user. Logging out keeps them; the login screen never mi
 
 ## Mobile create and edit
 
-- **Audit**: the list FAB opens a three-step wizard (Rencana → Tim & scope → Jadwal). Step 3 has an optional **Temuan** section; a filled title and description create the finding in the same request and link it to the plan. The wizard creates the plan, scope, auditor team, schedule, and finding, then transitions the plan to `scheduled`. Start uses the existing published-checklist picker. A partial failure keeps the plan id and retries without creating a second plan.
+- **Audit**: the list FAB opens a three-step wizard (Rencana → Tim & scope → Jadwal). Step 3 has an optional **Temuan** section; a filled title and description create the finding in the same request and link it to the plan. The wizard creates the plan, scope, auditor team, schedule, and finding, then transitions the plan to `scheduled`. Start uses the existing published-checklist picker. A partial failure keeps the plan id and retries without creating a second plan. Wizard input is saved locally per user (`drafts/audit-plan.json`, 500 ms debounce, versioned); reopening shows **Draft dipulihkan** with **Buang draft**. A successful create clears the draft; a failed submit keeps it. Submission remains online-only.
 - **5S**: the list FAB creates a schedule from an area, title, start time, and assessor, then performs `schedule`.
 - **P3**: the list FAB creates a schedule from Leader Standard Work, a published template, an assessor, and a start time. Leader employee, unit, QMS profile/control, objective, criteria, and evidence are derived from the LSW; incomplete QMS context blocks submit.
 - **Temuan & CAPA**: two tabs. A Finding Owner sees assigned findings from `/home/my-work`; other readers see `/findings`. Finding detail opens “Buat CAPA” (title, action type, planned start, due date, optional root cause), then refreshes the CAPA list. The CAPA tab has source chips **Semua / Audit / 5S / P3**; selecting one refetches from the API.
