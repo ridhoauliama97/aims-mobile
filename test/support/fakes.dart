@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -772,6 +773,8 @@ class FakeCapaApi implements CapaApi {
   int transitionCalls = 0;
   int createCapaCalls = 0;
   String? lastSourceModule;
+  final Map<String?, Completer<void>> listGates = {};
+  final Map<String?, PageResult<CapaSummary>> pagesBySource = {};
   Map<String, dynamic>? lastUpdate;
   Map<String, dynamic>? lastRootCause;
   String? lastTransition;
@@ -803,13 +806,17 @@ class FakeCapaApi implements CapaApi {
   }) async {
     listCalls += 1;
     lastSourceModule = sourceModule;
+    final gate = listGates[sourceModule];
+    if (gate != null) {
+      await gate.future;
+    }
     if (error != null) {
       throw error!;
     }
     if (page > 1 && nextPage != null) {
       return nextPage!;
     }
-    return firstPage;
+    return pagesBySource[sourceModule] ?? firstPage;
   }
 
   @override

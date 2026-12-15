@@ -28,6 +28,7 @@ The release build has no fallback: `API_BASE_URL` must be provided through `conf
 - `GET /api/v1/audit-plans` supports `mine`. Audit Manager/Verifier and system admins list all plans in scope; an Auditor lists `mine=true`. Each field auditor still needs an access scope covering the audited unit(s), or scope `ALL`.
 - 5S/P3 lists omit `assessor_user_id` for Coordinator/Verifier/Leader (all in scope) and set it to the current user for an Assessor.
 - `POST /api/v1/qms-profiles/:id/activate` must be deployed. The mobile CRUD demo creates the ISO 9001 QMS profile as a draft, then activates it.
+- Run `prisma migrate deploy` before deploying the API. Migration `20261215000000_finding_audit_plan_source` widens the `finding_source_links.source_type` check constraint to allow `audit_plan`; without it `POST /findings` with `audit_plan_id` returns `400`.
 - The audit programme needs a published checklist whose ISO version matches the programme profile, and an active ISO 9001 QMS profile plus retention class. The seed below creates these.
 - Report access needs `reports:read` on the module roles (`AUDIT_*`, `FIVE_S_*`, `P3_*`, `CAPA_VERIFIER`, `FINDING_OWNER`) and `audit_programs:read` on `AUDITOR`/`AUDIT_VERIFIER` for the Annual Audit Plan picker. These grants are applied in the deployed database.
 - The external report integration endpoint `aims` (`/reports/external-endpoints`) must be active and reachable from the API server.
@@ -65,7 +66,7 @@ flutter analyze
 flutter test
 ```
 
-Current suite: 363 unit and widget tests covering the four modules, the audit plan wizard, the 5S/P3 create forms, findings and CAPA create, source filters, audit manager verification, role-based list scopes, the lookup picker, the module access resolver, the report catalog/parameters/job runner, per-user storage, list/detail caches, offline outbox ordering/retry, evidence idempotency, CAPA field recovery, submit/transition guards, and session isolation.
+Current suite: 367 unit and widget tests covering the four modules, the audit plan wizard, the 5S/P3 create forms, findings and CAPA create, source filters, audit manager verification, role-based list scopes, the lookup picker, the module access resolver, the report catalog/parameters/job runner, per-user storage, list/detail caches, offline outbox ordering/retry, evidence idempotency, CAPA field recovery, submit/transition guards, and session isolation.
 
 On a connected device or emulator, run the boot smoke test with:
 
@@ -139,7 +140,7 @@ Cache and outbox are per user. Logging out keeps them; the login screen never mi
 
 ## v1 limits
 
-- Mobile supports create/edit for audit plans, 5S/P3 schedules, findings, and CAPA. Finding assignment, 5S/P3 verification, CAPA effectiveness/close, reject, and cancel stay in the web app.
+- Mobile supports create/edit for audit plans, 5S/P3 schedules, findings, and CAPA. Finding assignment, 5S/P3 verification, CAPA effectiveness/close, finding/CAPA reject, and cancel stay in the web app.
 - Findings can be raised from a `non_comply` answer already confirmed by the server, or from the audit plan wizard's optional finding section. There is no standalone manual finding screen.
 - Audit `start`/`submit`, audit manager verification/close, CAPA transitions, root-cause CRUD, and due-date changes are online-only. Submit is blocked while the CAPA outbox has pending work.
 - The CAPA list shows every CAPA in the user's scope; the list API has no assignee filter. Source chips filter through the linked finding.

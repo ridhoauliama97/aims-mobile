@@ -274,4 +274,20 @@ void main() {
     expect(api.lastPlanDraft?.finding?.title, 'Kebocoran line 2');
     expect(api.lastPlanDraft?.finding?.description, contains('berulang'));
   });
+
+  testWidgets('a partial finding shows an error and creates no plan', (
+    tester,
+  ) async {
+    final api = await pumpWizard(tester);
+    await reachStepThree(tester);
+    await fill(tester, 'finding-title', 'Hanya judul');
+
+    await tapAndSettle(tester, 'Simpan');
+
+    expect(
+      find.textContaining('Lengkapi judul dan deskripsi temuan'),
+      findsOneWidget,
+    );
+    expect(api.createdPlans, 0);
+  });
 }

@@ -22,9 +22,9 @@ void main() {
       ),
     );
 
-    expect(find.text('Sumber: Audit · Temuan: assigned'), findsOneWidget);
+    expect(find.text('Sumber: Audit · Temuan: Ditugaskan'), findsOneWidget);
     expect(
-      find.text('AP-2026-0003 · submitted'),
+      find.text('AP-2026-0003 · Diajukan'),
       findsOneWidget,
     );
   });

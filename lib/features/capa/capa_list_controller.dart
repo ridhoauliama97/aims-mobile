@@ -43,6 +43,8 @@ class CapaListState {
 
 class CapaListController extends AsyncNotifier<CapaListState> {
   bool _loadingMore = false;
+  String? _source;
+  int _requestId = 0;
 
   @override
   Future<CapaListState> build() async {
@@ -50,52 +52,66 @@ class CapaListController extends AsyncNotifier<CapaListState> {
     if (repository == null) {
       return const CapaListState(items: [], total: 0, page: 1);
     }
-    final cached = await repository.cachedList();
-    if (cached != null) {
-      return CapaListState(
-        items: cached.items,
-        total: cached.total,
-        page: cached.page,
-      );
+    final source = _source;
+    if (source == null) {
+      final cached = await repository.cachedList();
+      if (cached != null) {
+        return CapaListState(
+          items: cached.items,
+          total: cached.total,
+          page: cached.page,
+        );
+      }
     }
-    final page = await repository.fetchFirstPage();
+    final page = await repository.fetchFirstPage(
+      sourceModule: source,
+      cache: source == null,
+    );
     return CapaListState(
       items: page.items,
       total: page.total,
       page: page.page,
+      sourceModule: source,
     );
   }
 
   Future<void> setSource(String? source) async {
-    final current = state.value;
-    if (current == null) {
+    if (_source == source &&
+        state.value != null &&
+        state.value?.sourceModule == source) {
+      return;
+    }
+    _source = source;
+    final requestId = ++_requestId;
+    if (state.value == null) {
       ref.invalidateSelf();
       return;
     }
-    if (current.sourceModule == source) {
-      return;
-    }
-    state = AsyncData(
-      current.copyWith(
-        sourceModule: source,
-        clearSource: source == null,
-        clearError: true,
-      ),
-    );
-    await refresh();
+    await _fetchFirst(source, requestId: requestId);
   }
 
   Future<void> refresh({bool silent = false}) async {
+    final requestId = ++_requestId;
+    await _fetchFirst(_source, requestId: requestId, silent: silent);
+  }
+
+  Future<void> _fetchFirst(
+    String? source, {
+    required int requestId,
+    bool silent = false,
+  }) async {
     final repository = ref.read(capaRepositoryProvider);
     if (repository == null) {
       return;
     }
-    final source = state.value?.sourceModule;
     try {
       final page = await repository.fetchFirstPage(
         sourceModule: source,
         cache: source == null,
       );
+      if (requestId != _requestId) {
+        return;
+      }
       state = AsyncData(
         CapaListState(
           items: page.items,
@@ -105,6 +121,9 @@ class CapaListController extends AsyncNotifier<CapaListState> {
         ),
       );
     } on AppFailure catch (failure) {
+      if (requestId != _requestId) {
+        return;
+      }
       final current = state.value;
       if (current != null) {
         state = AsyncData(current.copyWith(refreshError: failure));
@@ -112,6 +131,9 @@ class CapaListController extends AsyncNotifier<CapaListState> {
         state = AsyncError(failure, StackTrace.current);
       }
     } catch (error, stack) {
+      if (requestId != _requestId) {
+        return;
+      }
       if (!silent) {
         state = AsyncError(error, stack);
       }
@@ -124,10 +146,14 @@ class CapaListController extends AsyncNotifier<CapaListState> {
     }
     final current = state.value;
     final repository = ref.read(capaRepositoryProvider);
-    if (current == null || repository == null || !current.hasMore) {
+    if (current == null ||
+        repository == null ||
+        !current.hasMore ||
+        current.sourceModule != _source) {
       return;
     }
     _loadingMore = true;
+    final requestId = _requestId;
     final source = current.sourceModule;
     try {
       final page = await repository.fetchNextPage(
@@ -135,6 +161,9 @@ class CapaListController extends AsyncNotifier<CapaListState> {
         sourceModule: source,
         cache: source == null,
       );
+      if (requestId != _requestId || state.value?.sourceModule != source) {
+        return;
+      }
       final seen = <String>{};
       final items = [...current.items, ...page.items]
           .where((capa) => seen.add(capa.id))
@@ -148,7 +177,10 @@ class CapaListController extends AsyncNotifier<CapaListState> {
         ),
       );
     } on AppFailure catch (failure) {
-      state = AsyncData(current.copyWith(refreshError: failure));
+      if (requestId == _requestId) {
+        final latest = state.value ?? current;
+        state = AsyncData(latest.copyWith(refreshError: failure));
+      }
     } finally {
       _loadingMore = false;
     }

@@ -207,6 +207,18 @@ class _AuditPlanWizardScreenState
     return null;
   }
 
+  String? _findingError() {
+    final hasTitle = _findingTitle.text.trim().isNotEmpty;
+    final hasDescription = _findingDescription.text.trim().isNotEmpty;
+    if (!hasTitle && !hasDescription && _findingDueDate == null) {
+      return null;
+    }
+    if (hasTitle && hasDescription) {
+      return null;
+    }
+    return 'Lengkapi judul dan deskripsi temuan, atau kosongkan bagian Temuan.';
+  }
+
   AuditPlanDraft _planDraft() {
     final findingTitle = _findingTitle.text.trim();
     final findingDescription = _findingDescription.text.trim();
@@ -252,6 +264,11 @@ class _AuditPlanWizardScreenState
 
   Future<void> _submit() async {
     if (_saving) {
+      return;
+    }
+    final findingError = _findingError();
+    if (findingError != null) {
+      setState(() => _stepError = findingError);
       return;
     }
     final repository = ref.read(auditPlanRepositoryProvider);
