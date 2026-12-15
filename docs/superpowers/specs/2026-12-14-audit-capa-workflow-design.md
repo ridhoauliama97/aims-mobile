@@ -44,7 +44,8 @@ their source (Audit, 5S, P3). No Owner/Direksi verifier role is added.
 
 ## Data model
 
-No migration is required.
+One additive migration, `20261215000000_finding_audit_plan_source`, replaces the
+`ck_finding_source_links_type` check constraint so it also allows `audit_plan`.
 
 - `finding_source_links.source_type` is text. Add the value `'audit_plan'`.
 - `finding_source_links.source_id` already stores a UUID; use the audit plan id.

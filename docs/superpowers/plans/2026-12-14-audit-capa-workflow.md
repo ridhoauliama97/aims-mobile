@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- No database migration: `finding_source_links.source_type` and `source_id` already exist.
+- One additive migration: `20261215000000_finding_audit_plan_source` allows `audit_plan` in the `finding_source_links.source_type` check constraint (the table exists).
 - No new role; `AUDIT_MANAGER` verifies. `AUDIT_VERIFIER` stays but is unused in the demo.
 - No hard deletes. No push/websocket. No auto-created CAPA record.
 - Keep the warm editorial theme and the existing card/notch style.
