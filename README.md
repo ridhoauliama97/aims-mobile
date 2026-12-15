@@ -105,7 +105,7 @@ Auditors install the APK manually:
 - Bottom bar: **Beranda**, **Laporan**, **Profil**.
 - Login for a single-module Audit user lands directly on **Beranda**; single-module 5S/P3/CAPA users land on their module list.
 - Beranda shows:
-  - single-module Audit user: the Audit work queue from `GET /home/my-work` (`audit` block): a saved Rencana Audit draft card, filter chips **Semua / Perlu dikerjakan / Menunggu diselesaikan / Terlambat**, audit work cards, **Lihat semua audit**, and **Rencana baru** when the user has `audit_plans:create`; no Lead/Anggota chip;
+  - single-module Audit user: the PRD-aligned Audit Home from `GET /home/my-work` (`audit` block): **Langkah Berikutnya** (next best action), summary tiles **Tugas Saya / Terlambat / Menunggu Diselesaikan / SLA Risk / Pengecualian** (tap to filter), **Target vs Aktual** audit progress, the saved Rencana Audit draft card, the audit work list, **Lihat semua audit**, and **Rencana baru** when the user has `audit_plans:create`; no Lead/Anggota chip;
   - **Lihat semua audit** opens the audit list (**Semua Audit** for managers/verifiers, **Audit Saya** for auditors) with tabs **Semua / Akan datang / Berjalan / Selesai**;
   - other users (including multi-module/admin): the shared dashboard header (greeting, Ringkasan chart, last task from the previous Monday–Friday) above the landing content:
     - one module: that module's list;

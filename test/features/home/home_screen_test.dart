@@ -75,6 +75,8 @@ AuditHomeItem auditItemFixture({
   AuditHomeBucket bucket = AuditHomeBucket.todo,
   String status = 'scheduled',
   bool overdue = false,
+  bool slaRisk = false,
+  bool? exception,
   String nextAction = 'Submit',
   DateTime? dueDate,
   String title = 'Audit',
@@ -85,6 +87,8 @@ AuditHomeItem auditItemFixture({
   status: status,
   dueDate: dueDate,
   overdue: overdue,
+  slaRisk: slaRisk,
+  exception: exception ?? overdue,
   nextAction: nextAction,
   bucket: bucket,
   href: '/audit/plans/$id',
@@ -94,15 +98,25 @@ AuditHome auditHomeFixture({
   int? todo,
   int? waiting,
   int? overdue,
+  int? slaRisk,
+  int? exceptions,
   List<AuditHomeItem> items = const [],
+  AuditHomeProgress progress = const AuditHomeProgress(
+    target: 0,
+    actual: 0,
+    percent: 0,
+  ),
 }) => AuditHome(
   summary: AuditHomeSummary(
     todo: todo ?? items.where((item) => item.bucket == AuditHomeBucket.todo).length,
     waiting: waiting ?? items.where((item) => item.bucket == AuditHomeBucket.waiting).length,
     overdue: overdue ?? items.where((item) => item.overdue).length,
+    slaRisk: slaRisk ?? items.where((item) => item.slaRisk).length,
+    exceptions: exceptions ?? items.where((item) => item.exception).length,
     total: items.length,
   ),
   items: items,
+  progress: progress,
 );
 
 Future<void> pumpHome(
@@ -298,6 +312,9 @@ void main() {
   testWidgets('manager sees audit summary, filters and create action', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await pumpHome(
       tester,
       session: SessionAuthenticated(profile: auditManagerProfile),
@@ -305,12 +322,20 @@ void main() {
         todo: 2,
         waiting: 1,
         overdue: 1,
+        slaRisk: 1,
+        exceptions: 1,
+        progress: const AuditHomeProgress(
+          target: 4,
+          actual: 2,
+          percent: 50,
+        ),
         items: [
           auditItemFixture(
             id: 'a1',
             code: 'AP-4',
             bucket: AuditHomeBucket.todo,
             status: 'scheduled',
+            slaRisk: true,
           ),
           auditItemFixture(
             id: 'a2',
@@ -331,24 +356,56 @@ void main() {
       ),
     );
     expect(find.text('Beranda'), findsOneWidget);
-    expect(find.text('Perlu dikerjakan (2)'), findsOneWidget);
-    expect(find.text('Menunggu diselesaikan (1)'), findsOneWidget);
-    expect(find.text('Terlambat (1)'), findsOneWidget);
+    expect(find.text('LANGKAH BERIKUTNYA'), findsOneWidget);
+    expect(find.text('AP-2'), findsWidgets);
+    expect(find.text('Tugas Saya'), findsOneWidget);
+    expect(find.text('SLA Risk'), findsOneWidget);
+    expect(find.text('Pengecualian'), findsOneWidget);
+    expect(find.text('Target vs Aktual'), findsOneWidget);
+    expect(find.text('2 dari 4 audit selesai'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('audit-tile-todo')),
+        matching: find.text('2'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('audit-tile-waiting')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('audit-tile-sla')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Rencana baru'), findsOneWidget);
     expect(find.text('AP-4'), findsOneWidget);
-    await tester.tap(find.text('Terlambat (1)'));
+    await tester.tap(find.byKey(const ValueKey('audit-tile-overdue')));
     await tester.pumpAndSettle();
-    expect(find.text('AP-2'), findsOneWidget);
-    expect(find.text('AP-4'), findsNothing);
-    await tester.tap(find.text('Menunggu diselesaikan (1)'));
+    expect(find.byKey(const ValueKey('audit-item-a3')), findsOneWidget);
+    expect(find.byKey(const ValueKey('audit-item-a1')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('audit-tile-waiting')));
     await tester.pumpAndSettle();
-    expect(find.text('AP-3'), findsOneWidget);
-    expect(find.text('AP-2'), findsNothing);
+    expect(find.byKey(const ValueKey('audit-item-a2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('audit-item-a3')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('audit-tile-sla')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('audit-item-a1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('audit-item-a2')), findsNothing);
   });
 
   testWidgets('auditor has no create FAB and can open all audits', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await pumpHome(
       tester,
       session: SessionAuthenticated(profile: auditorProfile),
@@ -358,7 +415,8 @@ void main() {
       ),
     );
     expect(find.text('Rencana baru'), findsNothing);
-    expect(find.text('AP-1'), findsOneWidget);
+    expect(find.byKey(const ValueKey('audit-item-a1')), findsOneWidget);
+    expect(find.text('AP-1'), findsWidgets);
     await tester.tap(find.text('Lihat semua audit'));
     await tester.pumpAndSettle();
     expect(find.text('audits'), findsOneWidget);
@@ -409,6 +467,9 @@ void main() {
   testWidgets('returning from audit detail refreshes home work', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     var loads = 0;
     await pumpHome(
       tester,

@@ -12,7 +12,7 @@ import '../auth/permissions.dart';
 import '../session/session_controller.dart';
 import 'home_providers.dart';
 
-enum _AuditFilter { all, todo, waiting, overdue }
+enum _AuditFilter { all, todo, waiting, overdue, slaRisk, exception }
 
 class AuditHomeScreen extends ConsumerStatefulWidget {
   const AuditHomeScreen({super.key});
@@ -60,8 +60,23 @@ class _AuditHomeScreenState extends ConsumerState<AuditHomeScreen> {
       _AuditFilter.overdue => work.sortedItems
           .where((item) => item.overdue)
           .toList(growable: false),
+      _AuditFilter.slaRisk => work.sortedItems
+          .where((item) => item.slaRisk)
+          .toList(growable: false),
+      _AuditFilter.exception => work.sortedItems
+          .where((item) => item.exception)
+          .toList(growable: false),
     };
   }
+
+  String get _sectionTitle => switch (_filter) {
+    _AuditFilter.all => 'Daftar Pekerjaan',
+    _AuditFilter.todo => 'Tugas Saya',
+    _AuditFilter.waiting => 'Menunggu Diselesaikan',
+    _AuditFilter.overdue => 'Terlambat',
+    _AuditFilter.slaRisk => 'Risiko SLA',
+    _AuditFilter.exception => 'Pengecualian',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -130,16 +145,47 @@ class _AuditHomeScreenState extends ConsumerState<AuditHomeScreen> {
               ],
               data: (data) {
                 final items = _filtered(data);
+                final next = data.sortedItems.isEmpty
+                    ? null
+                    : data.sortedItems.first;
                 return [
-                  _FilterChips(
+                  if (next != null) ...[
+                    _NextBestActionCard(
+                      item: next,
+                      onTap: () => _openRoute('/audits/${next.id}'),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  _SummaryGrid(
                     summary: data.summary,
                     selected: _filter,
-                    onSelected: (filter) => setState(() => _filter = filter),
+                    onSelected: (filter) => setState(() {
+                      _filter = _filter == filter ? _AuditFilter.all : filter;
+                    }),
                   ),
                   const SizedBox(height: 14),
+                  _ProgressCard(progress: data.progress),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _sectionTitle,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                      if (_filter != _AuditFilter.all)
+                        TextButton(
+                          onPressed: () =>
+                              setState(() => _filter = _AuditFilter.all),
+                          child: const Text('Reset filter'),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
                   if (items.isEmpty)
                     const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 48),
+                      padding: EdgeInsets.symmetric(vertical: 40),
                       child: Column(
                         children: [
                           Icon(
@@ -176,6 +222,259 @@ class _AuditHomeScreenState extends ConsumerState<AuditHomeScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _NextBestActionCard extends StatelessWidget {
+  const _NextBestActionCard({required this.item, required this.onTap});
+
+  final AuditHomeItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final due = item.dueDate;
+    final reason = item.overdue
+        ? (due == null
+              ? 'Lewat jadwal'
+              : 'Lewat jadwal · ${formatDate(due)}')
+        : item.slaRisk
+        ? (due == null
+              ? 'Mendekati tenggat'
+              : 'Mendekati tenggat · ${formatDate(due)}')
+        : item.bucket == AuditHomeBucket.waiting
+        ? 'Menunggu Anda menyelesaikan'
+        : (due == null ? 'Butuh tindakan' : 'Jatuh tempo ${formatDate(due)}');
+    return Material(
+      key: const ValueKey('audit-next-action'),
+      color: AimsColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: const BorderSide(color: AimsColors.navy),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'LANGKAH BERIKUTNYA',
+                style: TextStyle(
+                  fontFamily: 'Plus Jakarta Sans',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.1,
+                  color: AimsColors.muted,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.code,
+                      style: textTheme.labelSmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  StatusBadge(status: item.status),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                item.title,
+                style: textTheme.titleMedium,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                reason,
+                style: textTheme.bodySmall?.copyWith(
+                  color: item.overdue ? AimsColors.nonComply : AimsColors.muted,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: onTap,
+                      child: Text(item.nextAction),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryGrid extends StatelessWidget {
+  const _SummaryGrid({
+    required this.summary,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final AuditHomeSummary summary;
+  final _AuditFilter selected;
+  final ValueChanged<_AuditFilter> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final tiles = [
+      (_AuditFilter.todo, 'Tugas Saya', summary.todo, 'audit-tile-todo'),
+      (_AuditFilter.overdue, 'Terlambat', summary.overdue, 'audit-tile-overdue'),
+      (
+        _AuditFilter.waiting,
+        'Menunggu Diselesaikan',
+        summary.waiting,
+        'audit-tile-waiting',
+      ),
+      (_AuditFilter.slaRisk, 'SLA Risk', summary.slaRisk, 'audit-tile-sla'),
+      (
+        _AuditFilter.exception,
+        'Pengecualian',
+        summary.exceptions,
+        'audit-tile-exception',
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = (constraints.maxWidth - 10) / 2;
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final tile in tiles)
+              SizedBox(
+                width: width,
+                child: _SummaryTile(
+                  key: ValueKey(tile.$4),
+                  label: tile.$2,
+                  count: tile.$3,
+                  selected: selected == tile.$1,
+                  onTap: () => onSelected(tile.$1),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SummaryTile extends StatelessWidget {
+  const _SummaryTile({
+    super.key,
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AimsColors.navy.withValues(alpha: 0.06) : AimsColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(
+          color: selected ? AimsColors.navy : AimsColors.border,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: Theme.of(context).textTheme.labelSmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '$count',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProgressCard extends StatelessWidget {
+  const _ProgressCard({required this.progress});
+
+  final AuditHomeProgress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = progress.target > 0
+        ? (progress.actual / progress.target).clamp(0.0, 1.0)
+        : 0.0;
+    return Container(
+      key: const ValueKey('audit-progress-card'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AimsColors.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AimsColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Target vs Aktual',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              Text(
+                '${progress.percent}%',
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: AimsColors.navy,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${progress.actual} dari ${progress.target} audit selesai',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(value: value, minHeight: 6),
+          ),
+        ],
       ),
     );
   }
@@ -233,53 +532,6 @@ class _DraftCard extends StatelessWidget {
   }
 }
 
-class _FilterChips extends StatelessWidget {
-  const _FilterChips({
-    required this.summary,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final AuditHomeSummary summary;
-  final _AuditFilter selected;
-  final ValueChanged<_AuditFilter> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final entries = [
-      (_AuditFilter.all, 'Semua', 'audit-filter-all'),
-      (
-        _AuditFilter.todo,
-        'Perlu dikerjakan (${summary.todo})',
-        'audit-filter-todo',
-      ),
-      (
-        _AuditFilter.waiting,
-        'Menunggu diselesaikan (${summary.waiting})',
-        'audit-filter-waiting',
-      ),
-      (
-        _AuditFilter.overdue,
-        'Terlambat (${summary.overdue})',
-        'audit-filter-overdue',
-      ),
-    ];
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final entry in entries)
-          ChoiceChip(
-            key: ValueKey(entry.$3),
-            label: Text(entry.$2),
-            selected: selected == entry.$1,
-            onSelected: (_) => onSelected(entry.$1),
-          ),
-      ],
-    );
-  }
-}
-
 class _AuditWorkCard extends StatelessWidget {
   const _AuditWorkCard({required this.item, required this.onTap});
 
@@ -290,6 +542,11 @@ class _AuditWorkCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final due = item.dueDate;
+    final dateColor = item.overdue
+        ? AimsColors.nonComply
+        : item.slaRisk
+        ? AimsColors.pending
+        : AimsColors.muted;
     return Material(
       key: ValueKey('audit-item-${item.id}'),
       color: AimsColors.surface,
@@ -333,18 +590,18 @@ class _AuditWorkCard extends StatelessWidget {
                     Icon(
                       Icons.event_outlined,
                       size: 15,
-                      color: item.overdue
-                          ? AimsColors.nonComply
-                          : AimsColors.muted,
+                      color: dateColor,
                     ),
                     const SizedBox(width: 5),
                     Expanded(
                       child: Text(
                         item.overdue
                             ? 'Terlambat · ${formatDate(due)}'
+                            : item.slaRisk
+                            ? 'Risiko SLA · ${formatDate(due)}'
                             : 'Jatuh tempo ${formatDate(due)}',
                         style: textTheme.bodySmall?.copyWith(
-                          color: item.overdue ? AimsColors.nonComply : null,
+                          color: item.overdue || item.slaRisk ? dateColor : null,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

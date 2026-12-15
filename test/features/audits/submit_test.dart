@@ -29,6 +29,14 @@ void main() {
 
   tearDown(() async {
     container.dispose();
+    for (var attempt = 0; attempt < 5; attempt++) {
+      try {
+        await dir.delete(recursive: true);
+        return;
+      } on FileSystemException {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    }
     await dir.delete(recursive: true);
   });
 
