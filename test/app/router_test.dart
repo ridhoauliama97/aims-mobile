@@ -1,6 +1,8 @@
+import 'package:aims_mobile/app/data_providers.dart';
 import 'package:aims_mobile/app/providers.dart';
 import 'package:aims_mobile/app/router.dart';
 import 'package:aims_mobile/core/http/app_failure.dart';
+import 'package:aims_mobile/data/models/audit_home.dart';
 import 'package:aims_mobile/data/models/home_dashboard.dart';
 import 'package:aims_mobile/data/models/mobile_module.dart';
 import 'package:aims_mobile/features/audits/audit_list_controller.dart';
@@ -56,6 +58,8 @@ ProviderContainer _container({
         }
         return snapshots;
       }),
+      auditHomeProvider.overrideWith((ref) async => AuditHome.empty),
+      auditPlanDraftProvider.overrideWith((ref) async => null),
     ],
   );
 }
@@ -109,6 +113,22 @@ void main() {
 
     expect(find.text('Audit Internal'), findsOneWidget);
     expect(find.text('Server sibuk.'), findsNothing);
+  });
+
+  testWidgets('single-module audit user opens Beranda as Audit Home', (
+    tester,
+  ) async {
+    final container = _container();
+    addTearDown(container.dispose);
+    await _pump(tester, container);
+    container.read(routerProvider).go('/home');
+    await tester.pumpAndSettle();
+    expect(find.text('Audit Internal'), findsOneWidget);
+    expect(
+      find.text('Belum ada audit yang perlu ditindaklanjuti.'),
+      findsOneWidget,
+    );
+    expect(find.text('Audit Saya'), findsNothing);
   });
 
   testWidgets('a single-module user lands on Audit Saya right after login', (

@@ -79,7 +79,6 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/home',
                 builder: (context, state) => const HomeScreen(),
-                redirect: (context, state) => landing(),
               ),
               GoRoute(
                 path: '/audits',
