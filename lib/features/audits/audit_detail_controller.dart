@@ -129,7 +129,7 @@ class AuditDetailController extends AsyncNotifier<AuditDetailState> {
         comment: comment,
       );
       state = AsyncData(AuditDetailState(plan: plan));
-      ref.invalidate(auditListControllerProvider);
+      await ref.read(auditListControllerProvider.notifier).refresh(silent: true);
       return plan.execution?.id;
     } on AppFailure catch (failure) {
       state = AsyncData(current.copyWith(starting: false, startError: failure));
@@ -147,7 +147,7 @@ class AuditDetailController extends AsyncNotifier<AuditDetailState> {
     try {
       final plan = await repository.submit(planId, comment: comment);
       state = AsyncData(AuditDetailState(plan: plan));
-      ref.invalidate(auditListControllerProvider);
+      await ref.read(auditListControllerProvider.notifier).refresh(silent: true);
       return true;
     } on AppFailure catch (failure) {
       state = AsyncData(current.copyWith(submitting: false, submitError: failure));
@@ -168,7 +168,7 @@ class AuditDetailController extends AsyncNotifier<AuditDetailState> {
       await repository.transitionPlan(planId, action, comment: comment);
       final plan = await repository.detail(planId);
       state = AsyncData(AuditDetailState(plan: plan));
-      ref.invalidate(auditListControllerProvider);
+      await ref.read(auditListControllerProvider.notifier).refresh(silent: true);
       return true;
     } on AppFailure catch (failure) {
       await refresh();

@@ -66,7 +66,7 @@ flutter analyze
 flutter test
 ```
 
-Current suite: 368 unit and widget tests covering the four modules, the audit plan wizard, the 5S/P3 create forms, findings and CAPA create, source filters, audit manager verification, role-based list scopes, the lookup picker, the module access resolver, the report catalog/parameters/job runner, per-user storage, list/detail caches, offline outbox ordering/retry, evidence idempotency, CAPA field recovery, submit/transition guards, and session isolation.
+Current suite: 369 unit and widget tests covering the four modules, the audit plan wizard, the 5S/P3 create forms, findings and CAPA create, source filters, audit manager verification, role-based list scopes, the lookup picker, the module access resolver, the report catalog/parameters/job runner, per-user storage, list/detail caches, offline outbox ordering/retry, evidence idempotency, CAPA field recovery, submit/transition guards, and session isolation.
 
 On a connected device or emulator, run the boot smoke test with:
 

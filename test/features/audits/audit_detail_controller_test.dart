@@ -4,8 +4,11 @@ import 'package:aims_mobile/app/data_providers.dart';
 import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/audit_cache.dart';
+import 'package:aims_mobile/data/models/page_result.dart';
 import 'package:aims_mobile/data/repositories/audit_plan_repository.dart';
 import 'package:aims_mobile/features/audits/audit_detail_controller.dart';
+import 'package:aims_mobile/features/audits/audit_list_controller.dart';
+import 'package:aims_mobile/features/session/session_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,7 +25,10 @@ void main() {
     api = FakeAuditPlanApi();
     final repository = AuditPlanRepository(api, AuditCache(LocalStore(dir)));
     container = ProviderContainer(
-      overrides: [auditPlanRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        auditPlanRepositoryProvider.overrideWithValue(repository),
+        currentUserProfileProvider.overrideWithValue(profileWith()),
+      ],
     );
   });
 
@@ -203,5 +209,35 @@ void main() {
     expect(state.plan.summary.status, 'verification');
     expect(state.canVerify, isTrue);
     expect(state.transitionError?.message, 'Server menolak verifikasi.');
+  });
+
+  test('a successful start refreshes the audit list', () async {
+    api.detailResult = detailFixture();
+    api.startResult = detailFixture(
+      status: 'in_progress',
+      withExecution: true,
+      actions: ['submit'],
+    );
+    api.firstPage = PageResult(
+      items: [planFixture('p1', status: 'scheduled')],
+      page: 1,
+      pageSize: 50,
+      total: 1,
+    );
+    await container.read(auditListControllerProvider.future);
+    await container.read(auditDetailControllerProvider('p1').future);
+    api.firstPage = PageResult(
+      items: [planFixture('p1', status: 'in_progress')],
+      page: 1,
+      pageSize: 50,
+      total: 1,
+    );
+
+    await container
+        .read(auditDetailControllerProvider('p1').notifier)
+        .start(versionId: 'v1');
+
+    final list = container.read(auditListControllerProvider).value!;
+    expect(list.plans.single.status, 'in_progress');
   });
 }

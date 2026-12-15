@@ -102,7 +102,7 @@ export const demoUsers = [
 
 export function masterDataPlan() {
   return [
-    { kind: 'iso-standard', code: 'DEMO-ISO9001', label: 'ISO 9001 (Demo)' },
+    { kind: 'iso-standard', code: 'ISO 9001', label: 'ISO 9001 (Demo)' },
     { kind: 'iso-standard-version', code: '2026', label: 'ISO 9001:2026 (Demo)' },
     { kind: 'qms-profile', code: 'DEMO-QMS-ISO9001', label: 'QMS ISO 9001 (Demo)' },
     { kind: 'qms-retention-class', code: 'DEMO-AUDIT-7Y', label: 'Audit records 7 years' },
@@ -338,9 +338,9 @@ export async function ensureIso9001() {
   const standard = await ensureRecord(
     '/iso-standards',
     'code',
-    'DEMO-ISO9001',
+    'ISO 9001',
     {
-      code: 'DEMO-ISO9001',
+      code: 'ISO 9001',
       name: 'ISO 9001 (Demo)',
       description: 'Company quality management baseline for the mobile demo.',
       issuing_body: 'ISO',
@@ -495,27 +495,46 @@ async function ensureAuditProgramme({
   profileId,
   retentionClassId,
 }) {
-  return ensureRecord(
+  const payload = {
+    code: 'DEMO-PRG-IA-2026',
+    name: 'Program Audit Internal 2026',
+    description: 'Program audit internal demo untuk Produksi Inject.',
+    period_start: '2026-01-01',
+    period_end: '2026-12-31',
+    status: 'active',
+    organization_unit_id: unitId,
+    owner_employee_id: ownerEmployeeId,
+    qms_profile_id: profileId,
+    retention_class_id: retentionClassId,
+    programme_objectives:
+      'Memastikan proses produksi memenuhi persyaratan ISO 9001.',
+    audit_methods: 'Wawancara, observasi lapangan, dan pemeriksaan dokumen.',
+    reporting_destination: 'Manajemen Produksi dan QA',
+  };
+  const programme = await ensureRecord(
     '/audit-programs',
     'code',
     'DEMO-PRG-IA-2026',
-    {
-      code: 'DEMO-PRG-IA-2026',
-      name: 'Program Audit Internal 2026',
-      description: 'Program audit internal demo untuk Produksi Inject.',
-      period_start: '2026-01-01',
-      period_end: '2026-12-31',
-      status: 'active',
-      organization_unit_id: unitId,
-      owner_employee_id: ownerEmployeeId,
+    payload,
+  );
+  if (
+    programme.qms_profile_id !== profileId ||
+    programme.retention_class_id !== retentionClassId ||
+    !programme.programme_objectives?.trim() ||
+    !programme.audit_methods?.trim() ||
+    !programme.reporting_destination?.trim()
+  ) {
+    const updated = await api('PATCH', `/audit-programs/${programme.id}`, {
       qms_profile_id: profileId,
       retention_class_id: retentionClassId,
-      programme_objectives:
-        'Memastikan proses produksi memenuhi persyaratan ISO 9001.',
-      audit_methods: 'Wawancara, observasi lapangan, dan pemeriksaan dokumen.',
-      reporting_destination: 'Manajemen Produksi dan QA',
-    },
-  );
+      programme_objectives: payload.programme_objectives,
+      audit_methods: payload.audit_methods,
+      reporting_destination: payload.reporting_destination,
+    });
+    log('~ completed audit programme DEMO-PRG-IA-2026');
+    return updated;
+  }
+  return programme;
 }
 
 async function findProcess(unitId, fallbackCode) {
