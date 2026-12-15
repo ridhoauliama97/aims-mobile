@@ -45,6 +45,10 @@ class _AuditPlanWizardScreenState
   final _findingTitle = TextEditingController();
   final _findingDescription = TextEditingController();
   DateTime? _findingDueDate;
+  DateTime? _initialPlannedStart;
+  DateTime? _initialPlannedEnd;
+  DateTime? _initialScheduleStart;
+  DateTime? _initialScheduleEnd;
 
   int _step = 1;
   LookupOption? _programme;
@@ -87,6 +91,10 @@ class _AuditPlanWizardScreenState
     _plannedEnd = _plannedStart.add(const Duration(days: 4));
     _scheduleStart = DateTime(now.year, now.month, now.day + 1, 8);
     _scheduleEnd = _scheduleStart.add(const Duration(hours: 4));
+    _initialPlannedStart = _plannedStart;
+    _initialPlannedEnd = _plannedEnd;
+    _initialScheduleStart = _scheduleStart;
+    _initialScheduleEnd = _scheduleEnd;
   }
 
   @override
@@ -133,7 +141,11 @@ class _AuditPlanWizardScreenState
         _findingDueDate != null ||
         _auditors.isNotEmpty ||
         _scopes.isNotEmpty ||
-        _auditType.text.trim() != 'internal') {
+        _auditType.text.trim() != 'internal' ||
+        _plannedStart != _initialPlannedStart ||
+        _plannedEnd != _initialPlannedEnd ||
+        _scheduleStart != _initialScheduleStart ||
+        _scheduleEnd != _initialScheduleEnd) {
       return true;
     }
     return [
@@ -346,9 +358,13 @@ class _AuditPlanWizardScreenState
     }
   }
 
-  void _back() {
+  Future<void> _back() async {
     if (_step == 1) {
-      unawaited(_saveDraftNow());
+      _saveTimer?.cancel();
+      await _saveDraftNow();
+      if (!mounted) {
+        return;
+      }
       Navigator.of(context).pop();
       return;
     }

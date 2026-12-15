@@ -7,6 +7,7 @@ import '../session/session_controller.dart';
 import 'module_access.dart';
 
 final auditHomeProvider = FutureProvider<AuditHome>((ref) async {
+  ref.watch(currentUserIdProvider);
   return ref.watch(homeRepositoryProvider).fetchAuditHome();
 });
 

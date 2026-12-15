@@ -6,6 +6,7 @@ import 'package:aims_mobile/data/models/audit_home.dart';
 import 'package:aims_mobile/data/models/home_dashboard.dart';
 import 'package:aims_mobile/data/models/mobile_module.dart';
 import 'package:aims_mobile/features/audits/audit_list_controller.dart';
+import 'package:aims_mobile/features/five_s/five_s_list_controller.dart';
 import 'package:aims_mobile/features/home/home_providers.dart';
 import 'package:aims_mobile/features/session/session_controller.dart';
 import 'package:aims_mobile/features/sync/sync_controller.dart';
@@ -40,6 +41,18 @@ class _FakeAuditListController extends AuditListController {
   Future<void> loadMore() async {}
 }
 
+class _FakeFiveSListController extends FiveSListController {
+  @override
+  Future<FiveSListState> build() async =>
+      const FiveSListState(schedules: [], total: 0, page: 1);
+
+  @override
+  Future<void> refresh({bool silent = false}) async {}
+
+  @override
+  Future<void> loadMore() async {}
+}
+
 ProviderContainer _container({
   SessionState? session,
   List<HomeModuleSnapshot> snapshots = const [],
@@ -51,6 +64,8 @@ ProviderContainer _container({
         () => FakeSessionController(session: session),
       ),
       auditListControllerProvider.overrideWith(_FakeAuditListController.new),
+      fiveSListControllerProvider.overrideWith(_FakeFiveSListController.new),
+      fiveSAreasProvider.overrideWith((ref) async => const []),
       syncControllerProvider.overrideWith(FakeSyncController.new),
       homeDashboardProvider.overrideWith((ref) async {
         if (homeError != null) {
@@ -129,6 +144,25 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Audit Saya'), findsNothing);
+  });
+
+  testWidgets('single-module 5S user keeps Beranda redirected to 5S', (
+    tester,
+  ) async {
+    final profile = profileWith(
+      roles: const ['FIVE_S_COORDINATOR'],
+      permissions: const ['five_s_schedules:read'],
+    );
+    final container = _container(
+      session: SessionAuthenticated(profile: profile),
+    );
+    addTearDown(container.dispose);
+    await _pump(tester, container);
+    container.read(routerProvider).go('/home');
+    await tester.pumpAndSettle();
+    expect(find.text('5S'), findsOneWidget);
+    expect(find.text('Akan datang'), findsOneWidget);
+    expect(find.text('Audit Internal'), findsNothing);
   });
 
   testWidgets('a single-module user lands on Audit Saya right after login', (

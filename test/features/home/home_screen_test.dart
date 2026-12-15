@@ -110,6 +110,8 @@ Future<void> pumpHome(
   SessionState? session,
   List<HomeModuleSnapshot> snapshots = const [],
   AuditHome? auditHome,
+  Future<AuditHome> Function()? loadAuditHome,
+  Object? auditHomeError,
   AuditPlanDraftStore? draftStore,
   Object? error,
 }) async {
@@ -118,7 +120,13 @@ Future<void> pumpHome(
       GoRoute(path: '/', builder: (_, _) => const HomeScreen()),
       GoRoute(path: '/audits', builder: (_, _) => const Text('audits')),
       GoRoute(path: '/audits/new', builder: (_, _) => const Text('wizard')),
-      GoRoute(path: '/audits/:id', builder: (_, _) => const Text('detail')),
+      GoRoute(
+        path: '/audits/:id',
+        builder: (_, _) => Scaffold(
+          appBar: AppBar(title: const Text('detail')),
+          body: const SizedBox(),
+        ),
+      ),
       GoRoute(path: '/five-s', builder: (_, _) => const Text('five-s')),
       GoRoute(path: '/p3', builder: (_, _) => const Text('p3')),
       GoRoute(path: '/capa', builder: (_, _) => const Text('capa')),
@@ -136,9 +144,15 @@ Future<void> pumpHome(
           }
           return snapshots;
         }),
-        auditHomeProvider.overrideWith(
-          (ref) async => auditHome ?? AuditHome.empty,
-        ),
+        auditHomeProvider.overrideWith((ref) async {
+          if (auditHomeError != null) {
+            throw auditHomeError;
+          }
+          if (loadAuditHome != null) {
+            return loadAuditHome();
+          }
+          return auditHome ?? AuditHome.empty;
+        }),
         auditPlanDraftStoreProvider.overrideWith((ref) => draftStore),
       ],
       child: TutorialHost(child: MaterialApp.router(routerConfig: router)),
@@ -390,6 +404,46 @@ void main() {
     await tester.tap(find.text('Lanjutkan'));
     await tester.pumpAndSettle();
     expect(find.text('wizard'), findsOneWidget);
+  });
+
+  testWidgets('returning from audit detail refreshes home work', (
+    tester,
+  ) async {
+    var loads = 0;
+    await pumpHome(
+      tester,
+      session: SessionAuthenticated(profile: auditorProfile),
+      loadAuditHome: () async {
+        loads += 1;
+        return auditHomeFixture(
+          items: [auditItemFixture(id: 'a1', code: 'AP-1')],
+        );
+      },
+    );
+    expect(loads, 1);
+
+    await tester.tap(find.byKey(const ValueKey('audit-item-a1')));
+    await tester.pumpAndSettle();
+    expect(find.text('detail'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(loads, 2);
+  });
+
+  testWidgets('draft card stays visible when the audit API fails', (
+    tester,
+  ) async {
+    final store = _MemoryDraftStore(draftSnapshotFixture());
+    await pumpHome(
+      tester,
+      session: SessionAuthenticated(profile: auditorProfile),
+      draftStore: store,
+      auditHomeError: const AppFailure(message: 'Server sibuk.'),
+    );
+
+    expect(find.byKey(const ValueKey('audit-draft-card')), findsOneWidget);
+    expect(find.text('Tidak dapat memuat pekerjaan audit.'), findsOneWidget);
   });
 
   testWidgets('an auditor does not see the manager badge', (tester) async {

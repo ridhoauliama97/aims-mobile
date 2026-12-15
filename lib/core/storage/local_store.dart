@@ -14,6 +14,7 @@ class LocalStore {
 
   Future<Map<String, dynamic>?> readJson(String relativePath) async {
     final target = file(relativePath);
+    await _writes[target.path];
     if (!await target.exists()) {
       return null;
     }
@@ -23,6 +24,7 @@ class LocalStore {
 
   Future<List<dynamic>?> readJsonList(String relativePath) async {
     final target = file(relativePath);
+    await _writes[target.path];
     if (!await target.exists()) {
       return null;
     }
@@ -52,10 +54,16 @@ class LocalStore {
     await temp.rename(target.path);
   }
 
-  Future<void> delete(String relativePath) async {
+  Future<void> delete(String relativePath) {
     final target = file(relativePath);
-    if (await target.exists()) {
-      await target.delete();
-    }
+    final key = target.path;
+    final previous = _writes[key] ?? Future<void>.value();
+    final next = previous.catchError((Object _) {}).then((_) async {
+      if (await target.exists()) {
+        await target.delete();
+      }
+    });
+    _writes[key] = next.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return next;
   }
 }

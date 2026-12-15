@@ -49,6 +49,27 @@ void main() {
     expect(await store.readJsonList('cache/missing.json'), isNull);
   });
 
+  test('read waits for a pending write to the same file', () async {
+    final dir = await Directory.systemTemp.createTemp('aims-store-race');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = LocalStore(dir);
+
+    final write = store.writeJson('cache/race.json', {'n': 1});
+    expect(await store.readJson('cache/race.json'), {'n': 1});
+    await write;
+  });
+
+  test('delete is ordered after a pending write', () async {
+    final dir = await Directory.systemTemp.createTemp('aims-store-delete');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = LocalStore(dir);
+
+    final write = store.writeJson('cache/delete-race.json', {'n': 1});
+    final delete = store.delete('cache/delete-race.json');
+    await Future.wait([write, delete]);
+    expect(await store.readJson('cache/delete-race.json'), isNull);
+  });
+
   test('keeps users isolated', () async {
     final base = await Directory.systemTemp.createTemp('aims-users');
     addTearDown(() => base.delete(recursive: true));

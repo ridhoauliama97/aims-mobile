@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:aims_mobile/app/data_providers.dart';
+import 'package:aims_mobile/core/format/date_format.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/audit_cache.dart';
 import 'package:aims_mobile/data/models/audit_plan.dart';
@@ -423,6 +424,34 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
 
     expect((await store.load())?.title, 'Judul draft');
+  });
+
+  testWidgets('autosaves a planned date change without text edits', (
+    tester,
+  ) async {
+    final store = _MemoryDraftStore();
+    await pumpWizard(tester, store: store);
+    final defaultStart = DateTime.now().add(const Duration(days: 1));
+    final defaultDay = DateTime(
+      defaultStart.year,
+      defaultStart.month,
+      defaultStart.day,
+    );
+    final targetDay = defaultDay.day == 20 ? 21 : 20;
+    final label = formatDate(defaultDay);
+
+    await tester.ensureVisible(find.text(label).first);
+    await tester.tap(find.text(label).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('$targetDay').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    final loaded = await store.load();
+    expect(loaded, isNotNull);
+    expect(loaded?.plannedStart.day, targetDay);
   });
 
   testWidgets('successful create clears the saved draft', (tester) async {

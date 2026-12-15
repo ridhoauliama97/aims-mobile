@@ -32,14 +32,16 @@ class _AuditHomeScreenState extends ConsumerState<AuditHomeScreen> {
     } catch (_) {}
   }
 
-  Future<void> _openWizard() async {
-    await context.push<void>('/audits/new');
+  Future<void> _openRoute(String path) async {
+    await context.push<void>(path);
     if (!mounted) {
       return;
     }
     ref.invalidate(auditHomeProvider);
     ref.invalidate(auditPlanDraftProvider);
   }
+
+  Future<void> _openWizard() => _openRoute('/audits/new');
 
   Future<void> _discardDraft() async {
     await ref.read(auditPlanDraftStoreProvider)?.clear();
@@ -85,96 +87,94 @@ class _AuditHomeScreenState extends ConsumerState<AuditHomeScreen> {
           : null,
       body: RefreshIndicator(
         onRefresh: _refresh,
-        child: work.when(
-          loading: () => ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            children: const [
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: 96),
-                child: Center(child: CircularProgressIndicator()),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          children: [
+            if (draft != null) ...[
+              _DraftCard(
+                draft: draft,
+                onResume: _openWizard,
+                onDiscard: _discardDraft,
               ),
+              const SizedBox(height: 14),
             ],
-          ),
-          error: (error, _) => ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 96),
-            children: [
-              const Icon(
-                Icons.error_outline,
-                size: 40,
-                color: AimsColors.muted,
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Tidak dapat memuat pekerjaan audit.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Center(
-                child: TextButton(
-                  onPressed: () => ref.invalidate(auditHomeProvider),
-                  child: const Text('Coba lagi'),
+            ...work.when<List<Widget>>(
+              loading: () => const [
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: 72),
+                  child: Center(child: CircularProgressIndicator()),
                 ),
-              ),
-            ],
-          ),
-          data: (data) {
-            final items = _filtered(data);
-            return ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-              children: [
-                if (draft != null) ...[
-                  _DraftCard(
-                    draft: draft,
-                    onResume: _openWizard,
-                    onDiscard: _discardDraft,
+              ],
+              error: (error, _) => [
+                const Padding(
+                  padding: EdgeInsets.only(top: 72),
+                  child: Icon(
+                    Icons.error_outline,
+                    size: 40,
+                    color: AimsColors.muted,
                   ),
-                  const SizedBox(height: 14),
-                ],
-                _FilterChips(
-                  summary: data.summary,
-                  selected: _filter,
-                  onSelected: (filter) => setState(() => _filter = filter),
                 ),
-                const SizedBox(height: 14),
-                if (items.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 48),
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.assignment_outlined,
-                          size: 40,
-                          color: AimsColors.muted,
-                        ),
-                        SizedBox(height: 12),
-                        Text(
-                          'Belum ada audit yang perlu ditindaklanjuti.',
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  for (final item in items) ...[
-                    _AuditWorkCard(
-                      item: item,
-                      onTap: () => context.push('/audits/${item.id}'),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
                 const SizedBox(height: 12),
+                const Text(
+                  'Tidak dapat memuat pekerjaan audit.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
                 Center(
                   child: TextButton(
-                    key: const ValueKey('audit-see-all'),
-                    onPressed: () => context.push('/audits'),
-                    child: const Text('Lihat semua audit'),
+                    onPressed: () => ref.invalidate(auditHomeProvider),
+                    child: const Text('Coba lagi'),
                   ),
                 ),
               ],
-            );
-          },
+              data: (data) {
+                final items = _filtered(data);
+                return [
+                  _FilterChips(
+                    summary: data.summary,
+                    selected: _filter,
+                    onSelected: (filter) => setState(() => _filter = filter),
+                  ),
+                  const SizedBox(height: 14),
+                  if (items.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 48),
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.assignment_outlined,
+                            size: 40,
+                            color: AimsColors.muted,
+                          ),
+                          SizedBox(height: 12),
+                          Text(
+                            'Belum ada audit yang perlu ditindaklanjuti.',
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    for (final item in items) ...[
+                      _AuditWorkCard(
+                        item: item,
+                        onTap: () => _openRoute('/audits/${item.id}'),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                  const SizedBox(height: 12),
+                  Center(
+                    child: TextButton(
+                      key: const ValueKey('audit-see-all'),
+                      onPressed: () => _openRoute('/audits'),
+                      child: const Text('Lihat semua audit'),
+                    ),
+                  ),
+                ];
+              },
+            ),
+          ],
         ),
       ),
     );
