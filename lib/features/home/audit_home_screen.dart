@@ -26,8 +26,9 @@ class _AuditHomeScreenState extends ConsumerState<AuditHomeScreen> {
 
   Future<void> _refresh() async {
     ref.invalidate(auditPlanDraftProvider);
+    ref.invalidate(auditHomeProvider);
     try {
-      await ref.refresh(auditHomeProvider.future);
+      await ref.read(auditHomeProvider.future);
     } catch (_) {}
   }
 

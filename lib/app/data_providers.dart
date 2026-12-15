@@ -63,7 +63,7 @@ final auditPlanDraftProvider = FutureProvider<AuditPlanDraftSnapshot?>((
   ref,
 ) async {
   final store = ref.watch(auditPlanDraftStoreProvider);
-  return store == null ? null : store.load();
+  return store?.load();
 });
 
 final auditPlanApiProvider = Provider<AuditPlanApi>(
