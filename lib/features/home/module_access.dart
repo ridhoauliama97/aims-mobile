@@ -66,7 +66,7 @@ bool p3ShowsAll(UserProfile profile) =>
     _hasAnyRole(profile, _p3AllRoles);
 
 String auditListTitle(UserProfile profile) =>
-    auditShowsAll(profile) ? 'Audit Internal' : 'Audit Saya';
+    auditShowsAll(profile) ? 'Semua Audit' : 'Audit Saya';
 
 String fiveSListTitle(UserProfile profile) =>
     fiveSShowsAll(profile) ? '5S' : '5S Saya';
@@ -86,8 +86,13 @@ List<MobileModule> mobileModulesFor(UserProfile profile) {
   ];
 }
 
-String? homeLandingLocation(List<MobileModule> modules) =>
-    modules.length == 1 ? modules.single.route : null;
+String? homeLandingLocation(List<MobileModule> modules) {
+  if (modules.length != 1) {
+    return null;
+  }
+  final module = modules.single;
+  return module == MobileModule.audit ? '/home' : module.route;
+}
 
 bool canReadReports(UserProfile profile) =>
     profile.permissions.contains('reports:read');

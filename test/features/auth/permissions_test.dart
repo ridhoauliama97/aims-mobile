@@ -39,7 +39,7 @@ void main() {
     expect(auditShowsAll(systemAdminProfileFixture), isTrue);
     expect(
       auditListTitle(profileWith(roles: ['AUDIT_MANAGER'])),
-      'Audit Internal',
+      'Semua Audit',
     );
     expect(auditListTitle(profileWith(roles: ['AUDITOR'])), 'Audit Saya');
 

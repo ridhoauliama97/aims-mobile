@@ -77,8 +77,9 @@ void main() {
     );
   });
 
-  test('home lands on the single module route', () {
-    expect(homeLandingLocation([MobileModule.audit]), '/audits');
+  test('home lands on Beranda for audit and on the module for others', () {
+    expect(homeLandingLocation([MobileModule.audit]), '/home');
+    expect(homeLandingLocation([MobileModule.fiveS]), '/five-s');
     expect(homeLandingLocation(MobileModule.values), isNull);
     expect(homeLandingLocation(const []), isNull);
   });

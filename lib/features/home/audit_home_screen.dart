@@ -76,7 +76,7 @@ class _AuditHomeScreenState extends ConsumerState<AuditHomeScreen> {
         profile != null && can(profile, 'audit_plans:create');
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Audit Internal')),
+      appBar: AppBar(title: const Text('Beranda')),
       floatingActionButton: canCreate
           ? FloatingActionButton.extended(
               key: const ValueKey('audit-new-plan'),

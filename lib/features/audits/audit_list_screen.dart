@@ -7,7 +7,6 @@ import '../../core/widgets/async_view.dart';
 import '../../data/models/audit_plan.dart';
 import '../auth/permissions.dart';
 import '../home/module_access.dart';
-import '../home/widgets/home_header.dart';
 import '../session/session_controller.dart';
 import '../sync/sync_banner.dart';
 import '../sync/sync_controller.dart';
@@ -39,7 +38,6 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
     final userId = ref.watch(currentUserIdProvider);
     final profile = ref.watch(currentUserProfileProvider);
     final session = ref.watch(sessionControllerProvider);
-    final showHeader = ref.watch(accessibleModulesProvider).length == 1;
     final canVerify =
         profile != null &&
         (profile.roles.contains('SYSTEM_ADMIN') ||
@@ -78,7 +76,6 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
             : null,
         body: Column(
           children: [
-            if (showHeader) const HomeHeader(),
             Expanded(
               child: AsyncView<AuditListState>(
                 value: value,

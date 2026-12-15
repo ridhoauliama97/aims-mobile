@@ -330,7 +330,7 @@ void main() {
         ],
       ),
     );
-    expect(find.text('Audit Internal'), findsOneWidget);
+    expect(find.text('Beranda'), findsOneWidget);
     expect(find.text('Perlu dikerjakan (2)'), findsOneWidget);
     expect(find.text('Menunggu diselesaikan (1)'), findsOneWidget);
     expect(find.text('Terlambat (1)'), findsOneWidget);

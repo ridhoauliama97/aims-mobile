@@ -4,7 +4,6 @@ import 'package:aims_mobile/app/router.dart';
 import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/data/models/audit_home.dart';
 import 'package:aims_mobile/data/models/home_dashboard.dart';
-import 'package:aims_mobile/data/models/mobile_module.dart';
 import 'package:aims_mobile/features/audits/audit_list_controller.dart';
 import 'package:aims_mobile/features/five_s/five_s_list_controller.dart';
 import 'package:aims_mobile/features/home/home_providers.dart';
@@ -90,27 +89,26 @@ Future<void> _pump(WidgetTester tester, ProviderContainer container) async {
 }
 
 void main() {
-  testWidgets('an audit-only user lands on Audit Saya with the header', (
+  testWidgets('an audit-only user lands on Beranda Audit Home', (
     tester,
   ) async {
-    final container = _container(
-      snapshots: [
-        homeSnapshotFixture(
-          module: MobileModule.audit,
-          tasks: [homeTaskFixture(module: MobileModule.audit)],
-        ),
-      ],
-    );
+    final container = _container();
     addTearDown(container.dispose);
 
     await _pump(tester, container);
 
-    expect(find.text('Audit Saya'), findsOneWidget);
-    expect(find.text('Status pekerjaan'), findsOneWidget);
-    expect(find.text('Beranda'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('Beranda')),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Belum ada audit yang perlu ditindaklanjuti.'),
+      findsOneWidget,
+    );
+    expect(find.text('Status pekerjaan'), findsNothing);
+    expect(find.text('Audit Saya'), findsNothing);
     expect(find.text('Laporan'), findsOneWidget);
     expect(find.text('Profil'), findsOneWidget);
-    expect(find.text('AIMS'), findsNothing);
   });
 
   testWidgets('a multi-module admin opens the full audit list', (
@@ -126,7 +124,7 @@ void main() {
     container.read(routerProvider).go('/audits');
     await tester.pumpAndSettle();
 
-    expect(find.text('Audit Internal'), findsOneWidget);
+    expect(find.text('Semua Audit'), findsOneWidget);
     expect(find.text('Server sibuk.'), findsNothing);
   });
 
@@ -138,7 +136,10 @@ void main() {
     await _pump(tester, container);
     container.read(routerProvider).go('/home');
     await tester.pumpAndSettle();
-    expect(find.text('Audit Internal'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('Beranda')),
+      findsOneWidget,
+    );
     expect(
       find.text('Belum ada audit yang perlu ditindaklanjuti.'),
       findsOneWidget,
@@ -165,7 +166,7 @@ void main() {
     expect(find.text('Audit Internal'), findsNothing);
   });
 
-  testWidgets('a single-module user lands on Audit Saya right after login', (
+  testWidgets('a single-module audit user lands on Beranda right after login', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -174,8 +175,12 @@ void main() {
       overrides: [
         sessionControllerProvider.overrideWith(() => session),
         auditListControllerProvider.overrideWith(_FakeAuditListController.new),
+        fiveSListControllerProvider.overrideWith(_FakeFiveSListController.new),
+        fiveSAreasProvider.overrideWith((ref) async => const []),
         syncControllerProvider.overrideWith(FakeSyncController.new),
         homeDashboardProvider.overrideWith((ref) async => const []),
+        auditHomeProvider.overrideWith((ref) async => AuditHome.empty),
+        auditPlanDraftProvider.overrideWith((ref) async => null),
         brandingProvider.overrideWith((ref) async => brandingFixture),
         brandingLogoProvider.overrideWith((ref) async => null),
       ],
@@ -186,6 +191,10 @@ void main() {
     session.authenticate();
     await tester.pumpAndSettle();
 
-    expect(find.text('Audit Saya'), findsOneWidget);
+    expect(
+      find.text('Belum ada audit yang perlu ditindaklanjuti.'),
+      findsOneWidget,
+    );
+    expect(find.text('Audit Saya'), findsNothing);
   });
 }
