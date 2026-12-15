@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +15,7 @@ import '../../core/widgets/sticky_action_bar.dart';
 import '../../data/models/audit_plan_draft.dart';
 import '../../data/models/finding.dart';
 import '../../data/models/lookup_option.dart';
+import 'audit_plan_draft_store.dart';
 
 const _independenceStatement =
     'Tidak memiliki konflik kepentingan dengan auditee.';
@@ -57,10 +60,28 @@ class _AuditPlanWizardScreenState
   String? _stepError;
   AuditPlanCreateFailure? _failure;
   bool _saving = false;
+  AuditPlanDraftStore? _draftStore;
+  Timer? _saveTimer;
+  bool _draftLoaded = false;
+  bool _draftActive = true;
+  bool _draftRestored = false;
 
-  @override
-  void initState() {
-    super.initState();
+  List<TextEditingController> get _controllers => [
+    _title,
+    _objective,
+    _auditType,
+    _riskBasis,
+    _processImportance,
+    _previousResults,
+    _scopeBasis,
+    _changesAffectingQms,
+    _auditCriteria,
+    _location,
+    _findingTitle,
+    _findingDescription,
+  ];
+
+  void _setInitialDates() {
     final now = DateTime.now();
     _plannedStart = DateTime(now.year, now.month, now.day + 1);
     _plannedEnd = _plannedStart.add(const Duration(days: 4));
@@ -69,11 +90,55 @@ class _AuditPlanWizardScreenState
   }
 
   @override
+  void initState() {
+    super.initState();
+    _setInitialDates();
+    _draftStore = ref.read(auditPlanDraftStoreProvider);
+    for (final controller in _controllers) {
+      controller.addListener(_onFieldChanged);
+    }
+    unawaited(_restoreDraft());
+  }
+
+  @override
   void dispose() {
-    for (final controller in [
+    _saveTimer?.cancel();
+    if (_draftActive && _draftLoaded && _hasDraftContent()) {
+      final store = _draftStore;
+      if (store != null) {
+        unawaited(store.save(_snapshot()));
+      }
+    }
+    for (final controller in _controllers) {
+      controller.removeListener(_onFieldChanged);
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  void _onFieldChanged() {
+    if (_draftLoaded) {
+      _scheduleDraftSave();
+    }
+  }
+
+  bool _hasDraftContent() {
+    if (_step != 1) {
+      return true;
+    }
+    if (_programme != null ||
+        _unit != null ||
+        _lead != null ||
+        _isoVersionId != null ||
+        _findingDueDate != null ||
+        _auditors.isNotEmpty ||
+        _scopes.isNotEmpty ||
+        _auditType.text.trim() != 'internal') {
+      return true;
+    }
+    return [
       _title,
       _objective,
-      _auditType,
       _riskBasis,
       _processImportance,
       _previousResults,
@@ -83,10 +148,171 @@ class _AuditPlanWizardScreenState
       _location,
       _findingTitle,
       _findingDescription,
-    ]) {
-      controller.dispose();
+    ].any((controller) => controller.text.trim().isNotEmpty);
+  }
+
+  AuditPlanDraftSnapshot _snapshot() => AuditPlanDraftSnapshot(
+    step: _step,
+    title: _title.text,
+    objective: _objective.text,
+    auditType: _auditType.text,
+    riskBasis: _riskBasis.text,
+    processImportance: _processImportance.text,
+    previousResults: _previousResults.text,
+    scopeBasis: _scopeBasis.text,
+    changesAffectingQms: _changesAffectingQms.text,
+    auditCriteria: _auditCriteria.text,
+    location: _location.text,
+    findingTitle: _findingTitle.text,
+    findingDescription: _findingDescription.text,
+    programme: _programme,
+    unit: _unit,
+    lead: _lead,
+    isoVersionId: _isoVersionId,
+    plannedStart: _plannedStart,
+    plannedEnd: _plannedEnd,
+    scheduleStart: _scheduleStart,
+    scheduleEnd: _scheduleEnd,
+    findingDueDate: _findingDueDate,
+    auditors: [
+      for (final entry in _auditors)
+        AuditPlanDraftAuditor(
+          draft: entry.draft,
+          userLabel: entry.userLabel,
+          employeeLabel: entry.employeeLabel,
+        ),
+    ],
+    scopes: [
+      for (final entry in _scopes)
+        AuditPlanDraftScope(draft: entry.draft, unitLabel: entry.unitLabel),
+    ],
+  );
+
+  Future<void> _restoreDraft() async {
+    final store = _draftStore;
+    AuditPlanDraftSnapshot? snapshot;
+    try {
+      snapshot = store == null ? null : await store.load();
+    } catch (_) {
+      snapshot = null;
     }
-    super.dispose();
+    if (!mounted) {
+      return;
+    }
+    if (snapshot == null) {
+      _draftLoaded = true;
+      return;
+    }
+    final restored = snapshot;
+    setState(() {
+      _title.text = restored.title;
+      _objective.text = restored.objective;
+      _auditType.text = restored.auditType;
+      _riskBasis.text = restored.riskBasis;
+      _processImportance.text = restored.processImportance;
+      _previousResults.text = restored.previousResults;
+      _scopeBasis.text = restored.scopeBasis;
+      _changesAffectingQms.text = restored.changesAffectingQms;
+      _auditCriteria.text = restored.auditCriteria;
+      _location.text = restored.location;
+      _findingTitle.text = restored.findingTitle;
+      _findingDescription.text = restored.findingDescription;
+      _programme = restored.programme;
+      _unit = restored.unit;
+      _lead = restored.lead;
+      _isoVersionId = restored.isoVersionId;
+      _plannedStart = restored.plannedStart;
+      _plannedEnd = restored.plannedEnd;
+      _scheduleStart = restored.scheduleStart;
+      _scheduleEnd = restored.scheduleEnd;
+      _findingDueDate = restored.findingDueDate;
+      _auditors
+        ..clear()
+        ..addAll([
+          for (final auditor in restored.auditors)
+            _AuditorEntry(
+              draft: auditor.draft,
+              userLabel: auditor.userLabel,
+              employeeLabel: auditor.employeeLabel,
+            ),
+        ]);
+      _scopes
+        ..clear()
+        ..addAll([
+          for (final scope in restored.scopes)
+            _ScopeEntry(draft: scope.draft, unitLabel: scope.unitLabel),
+        ]);
+      _step = restored.step < 1
+          ? 1
+          : restored.step > 3
+          ? 3
+          : restored.step;
+      _stepError = null;
+      _failure = null;
+      _draftLoaded = true;
+      _draftRestored = true;
+    });
+  }
+
+  void _scheduleDraftSave() {
+    if (!_draftLoaded || !_draftActive) {
+      return;
+    }
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 500), _saveDraftNow);
+  }
+
+  Future<void> _saveDraftNow() async {
+    if (!_draftLoaded || !_draftActive || !_hasDraftContent()) {
+      return;
+    }
+    final store = _draftStore;
+    if (store == null) {
+      return;
+    }
+    try {
+      await store.save(_snapshot());
+    } catch (_) {}
+  }
+
+  Future<void> _discardDraft() async {
+    _saveTimer?.cancel();
+    try {
+      await _draftStore?.clear();
+    } catch (_) {}
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _draftLoaded = false;
+      _step = 1;
+      _stepError = null;
+      _failure = null;
+      _saving = false;
+      _draftRestored = false;
+      _programme = null;
+      _unit = null;
+      _lead = null;
+      _isoVersionId = null;
+      _findingDueDate = null;
+      _title.clear();
+      _objective.clear();
+      _auditType.text = 'internal';
+      _riskBasis.clear();
+      _processImportance.clear();
+      _previousResults.clear();
+      _scopeBasis.clear();
+      _changesAffectingQms.clear();
+      _auditCriteria.clear();
+      _location.clear();
+      _findingTitle.clear();
+      _findingDescription.clear();
+      _auditors.clear();
+      _scopes.clear();
+      _setInitialDates();
+      _draftLoaded = true;
+      _draftActive = true;
+    });
   }
 
   Future<void> _next() async {
@@ -103,6 +329,7 @@ class _AuditPlanWizardScreenState
         _step = 2;
         _stepError = null;
       });
+      _scheduleDraftSave();
       return;
     }
     if (_step == 2) {
@@ -115,11 +342,13 @@ class _AuditPlanWizardScreenState
         _step = 3;
         _stepError = null;
       });
+      _scheduleDraftSave();
     }
   }
 
   void _back() {
     if (_step == 1) {
+      unawaited(_saveDraftNow());
       Navigator.of(context).pop();
       return;
     }
@@ -127,6 +356,7 @@ class _AuditPlanWizardScreenState
       _step -= 1;
       _stepError = null;
     });
+    _scheduleDraftSave();
   }
 
   Future<bool> _loadIsoVersion() async {
@@ -148,6 +378,7 @@ class _AuditPlanWizardScreenState
         return false;
       }
       _isoVersionId = version;
+      _scheduleDraftSave();
       return true;
     } on AppFailure catch (failure) {
       setState(() => _stepError = failure.message);
@@ -301,6 +532,11 @@ class _AuditPlanWizardScreenState
               auditors: auditors,
               schedule: schedule,
             );
+      _draftActive = false;
+      _saveTimer?.cancel();
+      try {
+        await _draftStore?.clear();
+      } catch (_) {}
       if (!mounted) {
         return;
       }
@@ -327,6 +563,7 @@ class _AuditPlanWizardScreenState
     } finally {
       if (mounted) {
         setState(() => _saving = false);
+        _scheduleDraftSave();
       }
     }
   }
@@ -353,6 +590,7 @@ class _AuditPlanWizardScreenState
         _isoVersionId = null;
         _stepError = null;
       });
+      _scheduleDraftSave();
     }
   }
 
@@ -367,6 +605,7 @@ class _AuditPlanWizardScreenState
         _unit = option;
         _stepError = null;
       });
+      _scheduleDraftSave();
     }
   }
 
@@ -381,6 +620,7 @@ class _AuditPlanWizardScreenState
         _lead = option;
         _stepError = null;
       });
+      _scheduleDraftSave();
     }
   }
 
@@ -402,6 +642,7 @@ class _AuditPlanWizardScreenState
         _plannedEnd = date;
       }
     });
+    _scheduleDraftSave();
   }
 
   Future<void> _pickScheduleDate({required bool start}) async {
@@ -436,6 +677,7 @@ class _AuditPlanWizardScreenState
         _scheduleEnd = value;
       }
     });
+    _scheduleDraftSave();
   }
 
   Future<void> _pickFindingDueDate() async {
@@ -447,6 +689,7 @@ class _AuditPlanWizardScreenState
     );
     if (date != null && mounted) {
       setState(() => _findingDueDate = date);
+      _scheduleDraftSave();
     }
   }
 
@@ -469,7 +712,14 @@ class _AuditPlanWizardScreenState
         _auditors.add(entry);
         _stepError = null;
       });
+      _scheduleDraftSave();
     }
+  }
+
+  void _removeAuditor(int index) {
+    HapticFeedback.selectionClick();
+    setState(() => _auditors.removeAt(index));
+    _scheduleDraftSave();
   }
 
   Future<void> _addScope() async {
@@ -496,7 +746,14 @@ class _AuditPlanWizardScreenState
         _scopes.add(entry);
         _stepError = null;
       });
+      _scheduleDraftSave();
     }
+  }
+
+  void _removeScope(int index) {
+    HapticFeedback.selectionClick();
+    setState(() => _scopes.removeAt(index));
+    _scheduleDraftSave();
   }
 
   @override
@@ -511,6 +768,31 @@ class _AuditPlanWizardScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (_draftRestored)
+                    Container(
+                      key: const ValueKey('draft-restored-banner'),
+                      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AimsColors.surface,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AimsColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text('Draft dipulihkan'),
+                          ),
+                          TextButton(
+                            onPressed: _saving ? null : _discardDraft,
+                            child: const Text('Buang draft'),
+                          ),
+                        ],
+                      ),
+                    ),
                   MobilePageHeader(
                     eyebrow: '0$_step / 03',
                     title: _stepTitle,
@@ -739,10 +1021,7 @@ class _AuditPlanWizardScreenState
                   ),
                 ),
                 IconButton(
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _auditors.removeAt(index));
-                  },
+                  onPressed: () => _removeAuditor(index),
                   icon: const Icon(Icons.close, size: 18),
                   tooltip: 'Hapus auditor',
                 ),
@@ -795,10 +1074,7 @@ class _AuditPlanWizardScreenState
                   ),
                 ),
                 IconButton(
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _scopes.removeAt(index));
-                  },
+                  onPressed: () => _removeScope(index),
                   icon: const Icon(Icons.close, size: 18),
                   tooltip: 'Hapus scope',
                 ),

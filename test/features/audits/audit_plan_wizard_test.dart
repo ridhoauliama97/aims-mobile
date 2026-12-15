@@ -4,9 +4,11 @@ import 'package:aims_mobile/app/data_providers.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/audit_cache.dart';
 import 'package:aims_mobile/data/models/audit_plan.dart';
+import 'package:aims_mobile/data/models/audit_plan_draft.dart';
 import 'package:aims_mobile/data/models/lookup_option.dart';
 import 'package:aims_mobile/data/repositories/audit_plan_repository.dart';
 import 'package:aims_mobile/data/repositories/lookup_repository.dart';
+import 'package:aims_mobile/features/audits/audit_plan_draft_store.dart';
 import 'package:aims_mobile/features/audits/audit_plan_wizard_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,7 +32,90 @@ class _MemoryAuditCache extends AuditCache {
       _saved?.id == planId ? _saved : null;
 }
 
-Future<FakeAuditPlanApi> pumpWizard(WidgetTester tester) async {
+class _MemoryDraftStore extends AuditPlanDraftStore {
+  _MemoryDraftStore([this.value]) : super(LocalStore(Directory('.')));
+
+  AuditPlanDraftSnapshot? value;
+
+  @override
+  Future<AuditPlanDraftSnapshot?> load() async => value;
+
+  @override
+  Future<void> save(AuditPlanDraftSnapshot snapshot) async {
+    value = snapshot;
+  }
+
+  @override
+  Future<void> clear() async {
+    value = null;
+  }
+}
+
+AuditPlanDraftSnapshot draftSnapshotFixture({
+  int step = 2,
+  String title = 'Draft audit',
+}) => AuditPlanDraftSnapshot(
+  step: step,
+  title: title,
+  objective: 'Memastikan proses produksi sesuai ISO 9001.',
+  auditType: 'internal',
+  riskBasis: 'Risiko proses produksi tinggi.',
+  processImportance: 'Proses inti produksi.',
+  previousResults: 'Temuan sebelumnya sudah ditutup.',
+  scopeBasis: 'Seluruh lini produksi inject.',
+  changesAffectingQms: 'Perubahan jadwal shift.',
+  auditCriteria: 'ISO 9001:2015 klausul 8.',
+  location: 'Ruang rapat',
+  findingTitle: '',
+  findingDescription: '',
+  programme: const LookupOption(
+    id: 'prg-1',
+    label: 'DEMO-PRG-IA-2026 — Program Audit Internal 2026',
+    raw: {'qms_profile_id': 'qms-1'},
+  ),
+  unit: const LookupOption(id: 'unit-1', label: 'Produksi Inject', raw: {}),
+  lead: const LookupOption(
+    id: 'user-head',
+    label: 'demo.audit.head — Demo User - Kepala Audit',
+    raw: {},
+  ),
+  isoVersionId: 'iso-ver-1',
+  plannedStart: DateTime(2026, 12, 16),
+  plannedEnd: DateTime(2026, 12, 20),
+  scheduleStart: DateTime(2026, 12, 16, 8),
+  scheduleEnd: DateTime(2026, 12, 16, 12),
+  findingDueDate: null,
+  auditors: const [
+    AuditPlanDraftAuditor(
+      draft: AuditAuditorDraft(
+        userId: 'user-head',
+        employeeId: 'emp-head',
+        auditorRole: 'Auditor',
+        isLead: true,
+        independenceConfirmed: true,
+        independenceStatement: 'Tidak memiliki konflik kepentingan dengan auditee.',
+        competenceBasis: 'Training auditor internal dan pengalaman audit sebelumnya.',
+      ),
+      userLabel: 'demo.audit.head — Demo User - Kepala Audit',
+      employeeLabel: 'NIP-1 — Demo Auditor Kepala',
+    ),
+  ],
+  scopes: const [
+    AuditPlanDraftScope(
+      draft: AuditScopeDraft(
+        organizationUnitId: 'unit-1',
+        isoStandardVersionId: 'iso-ver-1',
+        description: 'Lini produksi inject dan dokumentasinya.',
+      ),
+      unitLabel: 'Produksi Inject',
+    ),
+  ],
+);
+
+Future<FakeAuditPlanApi> pumpWizard(
+  WidgetTester tester, {
+  AuditPlanDraftStore? store,
+}) async {
   final dir = Directory.systemTemp.createTempSync('aims-audit-wizard');
   addTearDown(() => dir.delete(recursive: true));
   final api = FakeAuditPlanApi()..detailResult = detailFixture();
@@ -78,6 +163,7 @@ Future<FakeAuditPlanApi> pumpWizard(WidgetTester tester) async {
           AuditPlanRepository(api, _MemoryAuditCache(LocalStore(dir))),
         ),
         lookupRepositoryProvider.overrideWithValue(LookupRepository(lookups)),
+        if (store != null) auditPlanDraftStoreProvider.overrideWithValue(store),
       ],
       child: MaterialApp(
         home: Builder(
@@ -289,5 +375,80 @@ void main() {
       findsOneWidget,
     );
     expect(api.createdPlans, 0);
+  });
+
+  testWidgets('restores a saved draft and shows the banner', (tester) async {
+    final store = _MemoryDraftStore(draftSnapshotFixture());
+    await pumpWizard(tester, store: store);
+
+    expect(find.text('Draft dipulihkan'), findsOneWidget);
+    expect(find.text('02 / 03'), findsOneWidget);
+    expect(find.textContaining('demo.audit.head'), findsOneWidget);
+    expect(find.text('Produksi Inject'), findsOneWidget);
+
+    await tapAndSettle(tester, 'Kembali');
+    expect(find.text('01 / 03'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('audit-title')))
+          .controller!
+          .text,
+      'Draft audit',
+    );
+  });
+
+  testWidgets('discard clears the store and resets the form', (tester) async {
+    final store = _MemoryDraftStore(draftSnapshotFixture());
+    await pumpWizard(tester, store: store);
+
+    await tapAndSettle(tester, 'Buang draft');
+
+    expect(await store.load(), isNull);
+    expect(find.text('01 / 03'), findsOneWidget);
+    expect(find.text('Draft dipulihkan'), findsNothing);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('audit-title')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+  });
+
+  testWidgets('autosaves the draft after the debounce', (tester) async {
+    final store = _MemoryDraftStore();
+    await pumpWizard(tester, store: store);
+
+    await tester.enterText(find.byKey(const Key('audit-title')), 'Judul draft');
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect((await store.load())?.title, 'Judul draft');
+  });
+
+  testWidgets('successful create clears the saved draft', (tester) async {
+    final store = _MemoryDraftStore();
+    final api = await pumpWizard(tester, store: store);
+    await reachStepThree(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(await store.load(), isNotNull);
+
+    await tapAndSettle(tester, 'Simpan');
+
+    expect(api.createdPlans, 1);
+    expect(await store.load(), isNull);
+  });
+
+  testWidgets('failed submit keeps the saved draft', (tester) async {
+    final store = _MemoryDraftStore();
+    final api = await pumpWizard(tester, store: store);
+    await reachStepThree(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(await store.load(), isNotNull);
+    api.failScheduleOnce = true;
+
+    await tapAndSettle(tester, 'Simpan');
+
+    expect(find.text('Jadwal gagal disimpan. Coba lagi.'), findsOneWidget);
+    expect(await store.load(), isNotNull);
   });
 }
