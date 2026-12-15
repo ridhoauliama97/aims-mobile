@@ -80,7 +80,7 @@ class _StartAuditSheetState extends ConsumerState<StartAuditSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    'Mulai Audit',
+                    'Submit Audit',
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                 ),
@@ -178,7 +178,7 @@ class _StartAuditSheetState extends ConsumerState<StartAuditSheet> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Mulai Audit'),
+                  : const Text('Submit'),
             ),
           ],
         ),

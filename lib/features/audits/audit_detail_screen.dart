@@ -73,7 +73,7 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Setujui audit?'),
+        title: const Text('Selesaikan audit?'),
         content: const Text('Status audit akan berubah menjadi Selesai.'),
         actions: [
           TextButton(
@@ -82,7 +82,7 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Setujui'),
+            child: const Text('Selesaikan'),
           ),
         ],
       ),
@@ -458,7 +458,7 @@ class _ActionBar extends StatelessWidget {
           Expanded(
             child: FilledButton(
               onPressed: onApprove,
-              child: const Text('Setujui'),
+              child: const Text('Selesaikan'),
             ),
           ),
         ],
@@ -477,7 +477,7 @@ class _ActionBar extends StatelessWidget {
                 height: 20,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            : const Text('Mulai Audit'),
+            : const Text('Submit'),
       );
     } else if (plan.execution != null) {
       action = Row(

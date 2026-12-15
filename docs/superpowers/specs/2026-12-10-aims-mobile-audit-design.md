@@ -206,7 +206,7 @@ Logo, NIK, password, tombol "Masuk". State: loading, salah kredensial, throttle 
 
 ### 10.3 Audit Saya
 
-- Tab/filter: **Akan datang** (`planned`, `scheduled`, `rescheduled`), **Berjalan** (`in_progress`), **Selesai** (`submitted`, `verification`, `completed`, `closed`), **Semua**. Semua tab difilter di client dari satu hasil daftar.
+- Tab/filter: **Akan datang** (`draft`, `planned`, `scheduled`, `rescheduled`), **Berjalan** (`in_progress`, `submitted`, `verification`), **Selesai** (`completed`, `closed`; closed keeps the red `Ditutup` badge), **Semua**. Semua tab difilter di client dari satu hasil daftar.
 - Kartu/baris: `plan_no` (mono), judul, badge status, rentang jadwal, unit, peran (Lead/Anggota), badge sinkron jika ada operasi tertunda untuk audit itu.
 - Pull-to-refresh; empty state "Belum ada audit untuk Anda"; error state dengan coba lagi.
 - Sumber: `GET /audit-plans?mine=true&page=1&page_size=50`; muat halaman berikutnya saat scroll jika `total > 50`.

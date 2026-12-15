@@ -49,7 +49,7 @@ class AuditCard extends StatelessWidget {
                           ),
                         ),
                         child: Text(
-                          'Perlu verifikasi',
+                          'Perlu diselesaikan',
                           style: textTheme.labelSmall?.copyWith(
                             color: AimsColors.pending,
                             fontWeight: FontWeight.w700,

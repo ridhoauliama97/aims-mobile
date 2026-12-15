@@ -67,9 +67,9 @@ void main() {
     );
 
     await pump(needsVerification: true);
-    expect(find.text('Perlu verifikasi'), findsOneWidget);
+    expect(find.text('Perlu diselesaikan'), findsOneWidget);
 
     await pump(needsVerification: false);
-    expect(find.text('Perlu verifikasi'), findsNothing);
+    expect(find.text('Perlu diselesaikan'), findsNothing);
   });
 }

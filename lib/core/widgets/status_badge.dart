@@ -44,9 +44,10 @@ Color statusColor(String status) {
     case 'score_calculation':
       return AimsColors.pending;
     case 'completed':
-    case 'closed':
     case 'gap_evaluated':
       return AimsColors.comply;
+    case 'closed':
+      return AimsColors.nonComply;
     case 'rejected':
       return AimsColors.nonComply;
     case 'cancelled':

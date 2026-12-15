@@ -66,7 +66,7 @@ flutter analyze
 flutter test
 ```
 
-Current suite: 367 unit and widget tests covering the four modules, the audit plan wizard, the 5S/P3 create forms, findings and CAPA create, source filters, audit manager verification, role-based list scopes, the lookup picker, the module access resolver, the report catalog/parameters/job runner, per-user storage, list/detail caches, offline outbox ordering/retry, evidence idempotency, CAPA field recovery, submit/transition guards, and session isolation.
+Current suite: 368 unit and widget tests covering the four modules, the audit plan wizard, the 5S/P3 create forms, findings and CAPA create, source filters, audit manager verification, role-based list scopes, the lookup picker, the module access resolver, the report catalog/parameters/job runner, per-user storage, list/detail caches, offline outbox ordering/retry, evidence idempotency, CAPA field recovery, submit/transition guards, and session isolation.
 
 On a connected device or emulator, run the boot smoke test with:
 
@@ -135,7 +135,7 @@ Cache and outbox are per user. Logging out keeps them; the login screen never mi
 - **5S**: the list FAB creates a schedule from an area, title, start time, and assessor, then performs `schedule`.
 - **P3**: the list FAB creates a schedule from Leader Standard Work, a published template, an assessor, and a start time. Leader employee, unit, QMS profile/control, objective, criteria, and evidence are derived from the LSW; incomplete QMS context blocks submit.
 - **Temuan & CAPA**: two tabs. A Finding Owner sees assigned findings from `/home/my-work`; other readers see `/findings`. Finding detail opens “Buat CAPA” (title, action type, planned start, due date, optional root cause), then refreshes the CAPA list. The CAPA tab has source chips **Semua / Audit / 5S / P3**; selecting one refetches from the API.
-- **Audit verification**: when the auditor submits, the manager sees **Perlu verifikasi** in the list and only **Setujui** / **Tolak** in the detail. Setujui chains `begin_verification` then `verify`; Tolak chains `begin_verification` then `reject` with a required comment. After completion the manager can close the audit.
+- **Audit lifecycle**: tabs are **Semua / Akan datang / Berjalan / Selesai**. A new plan (`draft`, `planned`, `scheduled`, `rescheduled`) appears in **Akan datang**. The manager opens it and taps **Submit** (choose the published checklist) to start execution; the plan moves to **Berjalan** (`in_progress`, `submitted`, `verification`). After the auditor submits, the manager sees **Perlu diselesaikan** in the list and **Tolak** / **Selesaikan** in the detail. Selesaikan chains `begin_verification` then `verify` and moves the plan to **Selesai**. **Tutup Audit** keeps it in **Selesai** with a red **Ditutup** badge.
 - Edit and comment-only transitions reuse the existing detail actions. 5S/P3 verification, finding assignment, and CAPA effectiveness/close stay in the web app.
 
 ## v1 limits
