@@ -120,7 +120,8 @@ class AuditScheduleDraft {
   Map<String, dynamic> toJson() => {
     'scheduled_start': scheduledStart.toUtc().toIso8601String(),
     'scheduled_end': scheduledEnd.toUtc().toIso8601String(),
-    'location': ?location?.trim(),
+    if (location != null && location!.trim().isNotEmpty)
+      'location': location!.trim(),
   };
 }
 

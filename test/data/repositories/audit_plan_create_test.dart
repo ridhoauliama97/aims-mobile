@@ -50,6 +50,16 @@ AuditScheduleDraft scheduleDraft() => AuditScheduleDraft(
 );
 
 void main() {
+  test('omits an empty schedule location from the request', () {
+    final json = AuditScheduleDraft(
+      scheduledStart: DateTime.utc(2026, 12, 21, 1),
+      scheduledEnd: DateTime.utc(2026, 12, 21, 8),
+      location: '   ',
+    ).toJson();
+
+    expect(json.containsKey('location'), isFalse);
+  });
+
   late Directory dir;
   late AuditCache cache;
 
