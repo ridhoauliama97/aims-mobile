@@ -29,6 +29,16 @@ abstract interface class P3Api {
 
   Future<void> submit(String scheduleId);
 
+  Future<void> beginVerification(String scheduleId);
+
+  Future<void> verify(
+    String scheduleId, {
+    required String verificationSummary,
+    required String effectivenessResult,
+  });
+
+  Future<void> reject(String scheduleId, {required String comment});
+
   Future<P3Assessment> assessment(String assessmentId);
 
   Future<P3Item> updateItem(String itemId, Map<String, dynamic> payload);
@@ -108,10 +118,36 @@ class HttpP3Api implements P3Api {
   @override
   Future<void> submit(String scheduleId) => _transition(scheduleId, 'submit');
 
-  Future<void> _transition(String scheduleId, String action) async {
+  @override
+  Future<void> beginVerification(String scheduleId) =>
+      _transition(scheduleId, 'begin_verification');
+
+  @override
+  Future<void> verify(
+    String scheduleId, {
+    required String verificationSummary,
+    required String effectivenessResult,
+  }) => _transition(
+    scheduleId,
+    'verify',
+    body: {
+      'verification_summary': verificationSummary,
+      'effectiveness_result': effectivenessResult,
+    },
+  );
+
+  @override
+  Future<void> reject(String scheduleId, {required String comment}) =>
+      _transition(scheduleId, 'reject', body: {'comment': comment});
+
+  Future<void> _transition(
+    String scheduleId,
+    String action, {
+    Map<String, dynamic> body = const {},
+  }) async {
     await _dio.post<void>(
       '/p3-schedules/$scheduleId/transitions/$action',
-      data: const {},
+      data: body,
     );
   }
 

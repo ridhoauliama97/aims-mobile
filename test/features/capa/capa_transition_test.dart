@@ -137,6 +137,40 @@ void main() {
     );
   });
 
+  test('recordEffectiveness sends the review and refreshes detail', () async {
+    await cache.saveDetail(capaDetailFixture(status: 'verification'));
+    final api = FakeCapaApi()
+      ..detailResult = capaDetailFixture(status: 'verification');
+    final container = makeContainer(api);
+    await container.read(capaDetailControllerProvider('c1').future);
+
+    final ok = await container
+        .read(capaDetailControllerProvider('c1').notifier)
+        .recordEffectiveness(isEffective: true, comment: 'Tidak terulang');
+
+    expect(ok, isTrue);
+    expect(api.effectivenessCalls, 1);
+    expect(api.lastIsEffective, isTrue);
+    expect(api.lastEffectivenessComment, 'Tidak terulang');
+  });
+
+  test('reject transition forwards the comment', () async {
+    await cache.saveDetail(capaDetailFixture(status: 'verification'));
+    final api = FakeCapaApi()
+      ..transitionResult = capaSummaryFixture(status: 'rejected')
+      ..detailResult = capaDetailFixture(status: 'rejected');
+    final container = makeContainer(api);
+    await container.read(capaDetailControllerProvider('c1').future);
+
+    final ok = await container
+        .read(capaDetailControllerProvider('c1').notifier)
+        .transition('reject', comment: 'Perbaiki bukti');
+
+    expect(ok, isTrue);
+    expect(api.lastTransition, 'reject');
+    expect(api.lastComment, 'Perbaiki bukti');
+  });
+
   test('hasEvidence uses the server list', () async {
     await cache.saveDetail(capaDetailFixture());
     final evidence = FakeCapaEvidenceApi()

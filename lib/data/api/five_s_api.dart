@@ -29,6 +29,14 @@ abstract interface class FiveSApi {
 
   Future<void> calculate(String scheduleId);
 
+  Future<void> complete(
+    String scheduleId, {
+    required String verificationSummary,
+    required String effectivenessResult,
+  });
+
+  Future<void> evaluateGaps(String scheduleId);
+
   Future<FiveSAssessment> assessment(String assessmentId);
 
   Future<FiveSItem> updateItem(String itemId, Map<String, dynamic> payload);
@@ -106,10 +114,32 @@ class HttpFiveSApi implements FiveSApi {
   Future<void> calculate(String scheduleId) =>
       _transition(scheduleId, 'calculate');
 
-  Future<void> _transition(String scheduleId, String action) async {
+  @override
+  Future<void> complete(
+    String scheduleId, {
+    required String verificationSummary,
+    required String effectivenessResult,
+  }) => _transition(
+    scheduleId,
+    'complete',
+    body: {
+      'verification_summary': verificationSummary,
+      'effectiveness_result': effectivenessResult,
+    },
+  );
+
+  @override
+  Future<void> evaluateGaps(String scheduleId) =>
+      _transition(scheduleId, 'evaluate_gaps');
+
+  Future<void> _transition(
+    String scheduleId,
+    String action, {
+    Map<String, dynamic> body = const {},
+  }) async {
     await _dio.post<void>(
       '/five-s-schedules/$scheduleId/transitions/$action',
-      data: const {},
+      data: body,
     );
   }
 

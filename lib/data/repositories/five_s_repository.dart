@@ -84,6 +84,21 @@ class FiveSRepository {
   Future<void> calculate(String scheduleId) =>
       mapDioFailure(() => _api.calculate(scheduleId));
 
+  Future<void> complete(
+    String scheduleId, {
+    required String verificationSummary,
+    required String effectivenessResult,
+  }) => mapDioFailure(
+    () => _api.complete(
+      scheduleId,
+      verificationSummary: verificationSummary,
+      effectivenessResult: effectivenessResult,
+    ),
+  );
+
+  Future<void> evaluateGaps(String scheduleId) =>
+      mapDioFailure(() => _api.evaluateGaps(scheduleId));
+
   Future<List<FiveSArea>> areas() async {
     final cached = await _cache.loadAreas();
     if (cached != null) {

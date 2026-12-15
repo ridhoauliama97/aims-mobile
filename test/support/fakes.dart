@@ -401,6 +401,8 @@ class FakeFiveSApi implements FiveSApi {
   PageResult<FiveSScheduleSummary>? nextPage;
   FiveSScheduleDetail? detailResult;
   FiveSScheduleDetail? startResult;
+  FiveSScheduleDetail? completeResult;
+  FiveSScheduleDetail? evaluateGapsResult;
   FiveSAssessment? assessmentResult;
   FiveSItem? updateResult;
   List<FiveSArea> areasResult = const [];
@@ -408,11 +410,17 @@ class FakeFiveSApi implements FiveSApi {
   Object? startError;
   Object? assessError;
   Object? calculateError;
+  Object? completeError;
+  Object? evaluateGapsError;
   Object? updateError;
   int listCalls = 0;
   int startCalls = 0;
   int assessCalls = 0;
   int calculateCalls = 0;
+  int completeCalls = 0;
+  int evaluateGapsCalls = 0;
+  String? lastVerificationSummary;
+  String? lastEffectivenessResult;
   int updateCalls = 0;
   int createCalls = 0;
   int scheduleCalls = 0;
@@ -495,6 +503,34 @@ class FakeFiveSApi implements FiveSApi {
   }
 
   @override
+  Future<void> complete(
+    String scheduleId, {
+    required String verificationSummary,
+    required String effectivenessResult,
+  }) async {
+    completeCalls += 1;
+    lastVerificationSummary = verificationSummary;
+    lastEffectivenessResult = effectivenessResult;
+    if (completeError != null) {
+      throw completeError!;
+    }
+    if (completeResult != null) {
+      detailResult = completeResult;
+    }
+  }
+
+  @override
+  Future<void> evaluateGaps(String scheduleId) async {
+    evaluateGapsCalls += 1;
+    if (evaluateGapsError != null) {
+      throw evaluateGapsError!;
+    }
+    if (evaluateGapsResult != null) {
+      detailResult = evaluateGapsResult;
+    }
+  }
+
+  @override
   Future<FiveSAssessment> assessment(String assessmentId) async {
     if (assessmentResult == null) {
       throw UnimplementedError();
@@ -570,17 +606,28 @@ class FakeP3Api implements P3Api {
   PageResult<P3ScheduleSummary>? nextPage;
   P3ScheduleDetail? detailResult;
   P3ScheduleDetail? startResult;
+  P3ScheduleDetail? verifyResult;
+  P3ScheduleDetail? rejectResult;
   P3Assessment? assessmentResult;
   P3Item? updateResult;
   Map<String, String> employeesResult = const {};
   Object? error;
   Object? startError;
   Object? submitError;
+  Object? beginVerificationError;
+  Object? verifyError;
+  Object? rejectError;
   Object? assessmentError;
   Object? updateError;
   int listCalls = 0;
   int startCalls = 0;
   int submitCalls = 0;
+  int beginVerificationCalls = 0;
+  int verifyCalls = 0;
+  int rejectCalls = 0;
+  String? lastVerificationSummary;
+  String? lastEffectivenessResult;
+  String? lastRejectComment;
   int assessmentCalls = 0;
   int updateCalls = 0;
   int createCalls = 0;
@@ -664,6 +711,43 @@ class FakeP3Api implements P3Api {
     submitCalls += 1;
     if (submitError != null) {
       throw submitError!;
+    }
+  }
+
+  @override
+  Future<void> beginVerification(String scheduleId) async {
+    beginVerificationCalls += 1;
+    if (beginVerificationError != null) {
+      throw beginVerificationError!;
+    }
+  }
+
+  @override
+  Future<void> verify(
+    String scheduleId, {
+    required String verificationSummary,
+    required String effectivenessResult,
+  }) async {
+    verifyCalls += 1;
+    lastVerificationSummary = verificationSummary;
+    lastEffectivenessResult = effectivenessResult;
+    if (verifyError != null) {
+      throw verifyError!;
+    }
+    if (verifyResult != null) {
+      detailResult = verifyResult;
+    }
+  }
+
+  @override
+  Future<void> reject(String scheduleId, {required String comment}) async {
+    rejectCalls += 1;
+    lastRejectComment = comment;
+    if (rejectError != null) {
+      throw rejectError!;
+    }
+    if (rejectResult != null) {
+      detailResult = rejectResult;
     }
   }
 
@@ -764,6 +848,7 @@ class FakeCapaApi implements CapaApi {
   Object? rootCauseError;
   Object? dueDateError;
   Object? transitionError;
+  Object? effectivenessError;
   int listCalls = 0;
   int detailCalls = 0;
   int updateCalls = 0;
@@ -771,7 +856,11 @@ class FakeCapaApi implements CapaApi {
   int deleteRootCauseCalls = 0;
   int dueDateCalls = 0;
   int transitionCalls = 0;
+  int effectivenessCalls = 0;
   int createCapaCalls = 0;
+  String? lastComment;
+  bool? lastIsEffective;
+  String? lastEffectivenessComment;
   String? lastSourceModule;
   final Map<String?, Completer<void>> listGates = {};
   final Map<String?, PageResult<CapaSummary>> pagesBySource = {};
@@ -876,13 +965,32 @@ class FakeCapaApi implements CapaApi {
   }
 
   @override
-  Future<CapaSummary> transition(String id, String action) async {
+  Future<CapaSummary> transition(
+    String id,
+    String action, {
+    String? comment,
+  }) async {
     transitionCalls += 1;
     lastTransition = action;
+    lastComment = comment;
     if (transitionError != null) {
       throw transitionError!;
     }
     return transitionResult ?? capaSummaryFixture();
+  }
+
+  @override
+  Future<void> recordEffectiveness(
+    String id, {
+    required bool isEffective,
+    String? comment,
+  }) async {
+    effectivenessCalls += 1;
+    lastIsEffective = isEffective;
+    lastEffectivenessComment = comment;
+    if (effectivenessError != null) {
+      throw effectivenessError!;
+    }
   }
 }
 

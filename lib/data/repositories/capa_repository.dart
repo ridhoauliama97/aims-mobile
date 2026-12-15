@@ -89,8 +89,23 @@ class CapaRepository {
     String reason,
   ) => mapDioFailure(() => _api.changeDueDate(id, dueDate, reason));
 
-  Future<CapaSummary> transition(String id, String action) =>
-      mapDioFailure(() => _api.transition(id, action));
+  Future<CapaSummary> transition(
+    String id,
+    String action, {
+    String? comment,
+  }) => mapDioFailure(() => _api.transition(id, action, comment: comment));
+
+  Future<void> recordEffectiveness(
+    String id, {
+    required bool isEffective,
+    String? comment,
+  }) => mapDioFailure(
+    () => _api.recordEffectiveness(
+      id,
+      isEffective: isEffective,
+      comment: comment,
+    ),
+  );
 
   Future<List<Attachment>> evidenceList(String id) async {
     final api = evidenceApi;

@@ -66,6 +66,64 @@ void main() {
     );
   });
 
+  test('complete sends verification fields and refreshes the schedule', () async {
+    api.detailResult = fiveSScheduleFixture(
+      status: 'score_calculation',
+      assessmentId: 'ae1',
+    );
+    api.completeResult = fiveSScheduleFixture(
+      status: 'completed',
+      assessmentId: 'ae1',
+    );
+    await container.read(fiveSScheduleControllerProvider('s1').future);
+
+    final ok = await container
+        .read(fiveSScheduleControllerProvider('s1').notifier)
+        .complete(
+          verificationSummary: 'Verifikasi lapangan selesai dan sesuai.',
+          effectivenessResult: 'effective',
+        );
+
+    expect(ok, isTrue);
+    expect(api.completeCalls, 1);
+    expect(api.lastVerificationSummary, contains('Verifikasi'));
+    expect(api.lastEffectivenessResult, 'effective');
+    expect(
+      container.read(fiveSScheduleControllerProvider('s1')).value!.schedule.status,
+      'completed',
+    );
+  });
+
+  test('evaluateGaps transitions a completed schedule', () async {
+    api.detailResult = fiveSScheduleFixture(
+      status: 'completed',
+      assessmentId: 'ae1',
+    );
+    api.evaluateGapsResult = fiveSScheduleFixture(
+      status: 'gap_evaluated',
+      assessmentId: 'ae1',
+    );
+    await container.read(fiveSScheduleControllerProvider('s1').future);
+    expect(
+      container
+          .read(fiveSScheduleControllerProvider('s1'))
+          .value!
+          .canEvaluateGaps,
+      isTrue,
+    );
+
+    final ok = await container
+        .read(fiveSScheduleControllerProvider('s1').notifier)
+        .evaluateGaps();
+
+    expect(ok, isTrue);
+    expect(api.evaluateGapsCalls, 1);
+    expect(
+      container.read(fiveSScheduleControllerProvider('s1')).value!.schedule.status,
+      'gap_evaluated',
+    );
+  });
+
   test('start keeps the schedule and exposes the failure when offline', () async {
     api.detailResult = fiveSScheduleFixture(status: 'scheduled');
     api.startError = const AppFailure(message: 'offline', isNetwork: true);

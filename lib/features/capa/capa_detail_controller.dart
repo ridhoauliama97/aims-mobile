@@ -270,7 +270,57 @@ class CapaDetailController extends AsyncNotifier<CapaDetailState> {
     }
   }
 
-  Future<bool> transition(String action) async {
+  Future<bool> recordEffectiveness({
+    required bool isEffective,
+    String? comment,
+  }) async {
+    final current = state.value;
+    final repository = ref.read(capaRepositoryProvider);
+    if (current == null || repository == null) {
+      return false;
+    }
+    if (pendingCount() > 0) {
+      state = AsyncData(
+        current.copyWith(
+          actionError: const AppFailure(
+            message: 'Sinkronkan dulu sebelum melanjutkan.',
+          ),
+        ),
+      );
+      return false;
+    }
+    state = AsyncData(
+      current.copyWith(transitioning: true, clearActionError: true),
+    );
+    try {
+      await repository.recordEffectiveness(
+        capaId,
+        isEffective: isEffective,
+        comment: comment,
+      );
+      final fresh = await repository.refreshDetail(capaId);
+      state = AsyncData(CapaDetailState(detail: fresh));
+      await _refreshList();
+      return true;
+    } on AppFailure catch (failure) {
+      state = AsyncData(
+        current.copyWith(transitioning: false, actionError: failure),
+      );
+      return false;
+    } catch (_) {
+      state = AsyncData(
+        current.copyWith(
+          transitioning: false,
+          actionError: const AppFailure(
+            message: 'Gagal menyimpan review efektivitas.',
+          ),
+        ),
+      );
+      return false;
+    }
+  }
+
+  Future<bool> transition(String action, {String? comment}) async {
     final current = state.value;
     final repository = ref.read(capaRepositoryProvider);
     if (current == null || repository == null) {
@@ -296,7 +346,11 @@ class CapaDetailController extends AsyncNotifier<CapaDetailState> {
       ),
     );
     try {
-      final row = await repository.transition(capaId, action);
+      final row = await repository.transition(
+        capaId,
+        action,
+        comment: comment,
+      );
       final optimistic = current.detail.mergeSummary(row);
       state = AsyncData(CapaDetailState(detail: optimistic));
       try {

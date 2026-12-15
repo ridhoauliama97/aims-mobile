@@ -87,6 +87,12 @@ class CapaDetail {
   final List<WorkflowAction> actions;
 
   bool get isEditable => capaEditableStatuses.contains(status);
+  bool get canBeginVerification =>
+      actions.any((action) => action.actionCode == 'begin_verification');
+  bool get canClose => actions.any((action) => action.actionCode == 'close');
+  bool get canReject => actions.any((action) => action.actionCode == 'reject');
+  bool get hasEffectiveReview =>
+      effectivenessReviews.any((review) => review.isEffective == true);
 
   CapaDetail mergeSummary(CapaSummary row) {
     return CapaDetail(

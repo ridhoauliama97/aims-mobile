@@ -215,6 +215,15 @@ class P3ScheduleDetail {
       summary.status == 'scheduled' &&
       actions.any((action) => action.actionCode == 'start');
 
+  bool get canBeginVerification =>
+      actions.any((action) => action.actionCode == 'begin_verification');
+
+  bool get canVerify =>
+      actions.any((action) => action.actionCode == 'verify');
+
+  bool get canReject =>
+      actions.any((action) => action.actionCode == 'reject');
+
   Map<String, dynamic> toJson() => {
     ...summary.toJson(),
     'assessment': assessment?.toJson(),

@@ -87,6 +87,24 @@ class P3Repository {
   Future<void> submit(String scheduleId) =>
       mapDioFailure(() => _api.submit(scheduleId));
 
+  Future<void> beginVerification(String scheduleId) =>
+      mapDioFailure(() => _api.beginVerification(scheduleId));
+
+  Future<void> verify(
+    String scheduleId, {
+    required String verificationSummary,
+    required String effectivenessResult,
+  }) => mapDioFailure(
+    () => _api.verify(
+      scheduleId,
+      verificationSummary: verificationSummary,
+      effectivenessResult: effectivenessResult,
+    ),
+  );
+
+  Future<void> reject(String scheduleId, {required String comment}) =>
+      mapDioFailure(() => _api.reject(scheduleId, comment: comment));
+
   Future<Map<String, String>> employees() async {
     final cached = await _cache.loadEmployees();
     if (cached != null) {

@@ -220,6 +220,9 @@ class FiveSScheduleDetail {
   bool get canStart => actions.any((action) => action.actionCode == 'start');
   bool get canAssess => actions.any((action) => action.actionCode == 'assess');
   bool get canCalculate => actions.any((action) => action.actionCode == 'calculate');
+  bool get canComplete => actions.any((action) => action.actionCode == 'complete');
+  bool get canEvaluateGaps =>
+      actions.any((action) => action.actionCode == 'evaluate_gaps');
 
   Map<String, dynamic> toJson() => {
     ...summary.toJson(),

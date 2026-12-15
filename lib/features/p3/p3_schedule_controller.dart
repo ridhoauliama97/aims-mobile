@@ -11,6 +11,8 @@ class P3ScheduleState {
     this.starting = false,
     this.startedUnknown = false,
     this.startError,
+    this.transitioning = false,
+    this.transitionError,
     this.refreshError,
   });
 
@@ -18,17 +20,25 @@ class P3ScheduleState {
   final bool starting;
   final bool startedUnknown;
   final AppFailure? startError;
+  final bool transitioning;
+  final AppFailure? transitionError;
   final AppFailure? refreshError;
 
   bool get canStart => schedule.canStart && !startedUnknown;
+  bool get canBeginVerification => schedule.canBeginVerification;
+  bool get canVerify => schedule.canVerify;
+  bool get canReject => schedule.canReject;
 
   P3ScheduleState copyWith({
     P3ScheduleDetail? schedule,
     bool? starting,
     bool? startedUnknown,
     AppFailure? startError,
+    bool? transitioning,
+    AppFailure? transitionError,
     AppFailure? refreshError,
     bool clearStartError = false,
+    bool clearTransitionError = false,
     bool clearRefreshError = false,
   }) {
     return P3ScheduleState(
@@ -36,6 +46,10 @@ class P3ScheduleState {
       starting: starting ?? this.starting,
       startedUnknown: startedUnknown ?? this.startedUnknown,
       startError: clearStartError ? null : (startError ?? this.startError),
+      transitioning: transitioning ?? this.transitioning,
+      transitionError: clearTransitionError
+          ? null
+          : (transitionError ?? this.transitionError),
       refreshError: clearRefreshError
           ? null
           : (refreshError ?? this.refreshError),
@@ -78,6 +92,64 @@ class P3ScheduleController extends AsyncNotifier<P3ScheduleState> {
       }
     } catch (_) {
       // Keep the cached schedule when a local write fails.
+    }
+  }
+
+  Future<bool> verify({
+    required String verificationSummary,
+    required String effectivenessResult,
+  }) async {
+    final current = state.value;
+    final repository = ref.read(p3RepositoryProvider);
+    if (current == null ||
+        repository == null ||
+        (!current.canBeginVerification && !current.canVerify)) {
+      return false;
+    }
+    state = AsyncData(
+      current.copyWith(transitioning: true, clearTransitionError: true),
+    );
+    try {
+      if (current.canBeginVerification) {
+        await repository.beginVerification(scheduleId);
+      }
+      await repository.verify(
+        scheduleId,
+        verificationSummary: verificationSummary,
+        effectivenessResult: effectivenessResult,
+      );
+      final fresh = await repository.refreshSchedule(scheduleId);
+      state = AsyncData(P3ScheduleState(schedule: fresh));
+      ref.invalidate(p3ListControllerProvider);
+      return true;
+    } on AppFailure catch (failure) {
+      state = AsyncData(
+        current.copyWith(transitioning: false, transitionError: failure),
+      );
+      return false;
+    }
+  }
+
+  Future<bool> reject({required String comment}) async {
+    final current = state.value;
+    final repository = ref.read(p3RepositoryProvider);
+    if (current == null || repository == null || !current.canReject) {
+      return false;
+    }
+    state = AsyncData(
+      current.copyWith(transitioning: true, clearTransitionError: true),
+    );
+    try {
+      await repository.reject(scheduleId, comment: comment);
+      final fresh = await repository.refreshSchedule(scheduleId);
+      state = AsyncData(P3ScheduleState(schedule: fresh));
+      ref.invalidate(p3ListControllerProvider);
+      return true;
+    } on AppFailure catch (failure) {
+      state = AsyncData(
+        current.copyWith(transitioning: false, transitionError: failure),
+      );
+      return false;
     }
   }
 

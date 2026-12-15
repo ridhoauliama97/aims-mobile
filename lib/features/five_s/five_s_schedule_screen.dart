@@ -47,6 +47,67 @@ class _FiveSScheduleScreenState extends ConsumerState<FiveSScheduleScreen> {
     }
   }
 
+  Future<void> _complete() async {
+    final result = await showDialog<({String summary, String result})>(
+      context: context,
+      builder: (context) => const _CompleteDialog(),
+    );
+    if (result == null || !mounted) {
+      return;
+    }
+    final ok = await ref
+        .read(fiveSScheduleControllerProvider(widget.scheduleId).notifier)
+        .complete(
+          verificationSummary: result.summary,
+          effectivenessResult: result.result,
+        );
+    _reportTransition(ok, 'Penilaian 5S diselesaikan.');
+  }
+
+  Future<void> _evaluateGaps() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Evaluasi gap?'),
+        content: const Text(
+          'Evaluasi gap akan menandai penilaian sebagai selesai dan menindaklanjuti temuan gap.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Evaluasi'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    final ok = await ref
+        .read(fiveSScheduleControllerProvider(widget.scheduleId).notifier)
+        .evaluateGaps();
+    _reportTransition(ok, 'Evaluasi gap 5S selesai.');
+  }
+
+  void _reportTransition(bool ok, String successMessage) {
+    if (!mounted) {
+      return;
+    }
+    final failure = ref
+        .read(fiveSScheduleControllerProvider(widget.scheduleId))
+        .value
+        ?.transitionError;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ok ? successMessage : (failure?.message ?? 'Aksi 5S gagal.')),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(
@@ -230,7 +291,10 @@ class _FiveSScheduleScreenState extends ConsumerState<FiveSScheduleScreen> {
                   ],
                 ),
               ),
-              if (canStart || schedule.assessment == null)
+              if (canStart ||
+                  state.canComplete ||
+                  state.canEvaluateGaps ||
+                  schedule.assessment == null)
                 SafeArea(
                   top: false,
                   child: Container(
@@ -259,6 +323,36 @@ class _FiveSScheduleScreenState extends ConsumerState<FiveSScheduleScreen> {
                                   )
                                 : const Text('Mulai Patroli'),
                           )
+                        else if (state.canComplete)
+                          FilledButton(
+                            onPressed: offline || state.transitioning
+                                ? null
+                                : _complete,
+                            child: state.transitioning
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Selesaikan Penilaian'),
+                          )
+                        else if (state.canEvaluateGaps)
+                          FilledButton(
+                            onPressed: offline || state.transitioning
+                                ? null
+                                : _evaluateGaps,
+                            child: state.transitioning
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Evaluasi Gap'),
+                          )
                         else
                           Text(
                             statusLabel(schedule.summary.status),
@@ -268,11 +362,14 @@ class _FiveSScheduleScreenState extends ConsumerState<FiveSScheduleScreen> {
                               color: AimsColors.muted,
                             ),
                           ),
-                        if (offline)
+                        if (offline &&
+                            (canStart ||
+                                state.canComplete ||
+                                state.canEvaluateGaps))
                           const Padding(
                             padding: EdgeInsets.only(top: 6),
                             child: Text(
-                              'Butuh koneksi untuk memulai patroli.',
+                              'Butuh koneksi untuk melanjutkan.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 12,
@@ -285,6 +382,18 @@ class _FiveSScheduleScreenState extends ConsumerState<FiveSScheduleScreen> {
                             padding: const EdgeInsets.only(top: 6),
                             child: Text(
                               state.startError!.message,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AimsColors.nonComply,
+                              ),
+                            ),
+                          ),
+                        if (state.transitionError != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              state.transitionError!.message,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: 12,
@@ -340,6 +449,92 @@ class _InfoBlock extends StatelessWidget {
           value == null || value!.trim().isEmpty ? '-' : value!,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
+      ],
+    );
+  }
+}
+
+class _CompleteDialog extends StatefulWidget {
+  const _CompleteDialog();
+
+  @override
+  State<_CompleteDialog> createState() => _CompleteDialogState();
+}
+
+class _CompleteDialogState extends State<_CompleteDialog> {
+  final _summary = TextEditingController();
+  String _result = 'effective';
+  String? _error;
+
+  @override
+  void dispose() {
+    _summary.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final summary = _summary.text.trim();
+    if (summary.length < 20) {
+      setState(
+        () => _error = 'Ringkasan verifikasi minimal 20 karakter.',
+      );
+      return;
+    }
+    Navigator.of(context).pop((summary: summary, result: _result));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Selesaikan Penilaian 5S'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Isi ringkasan verifikasi dan hasil efektivitas penilaian.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('five-s-verification-summary'),
+              controller: _summary,
+              maxLines: 3,
+              decoration: InputDecoration(
+                labelText: 'Ringkasan verifikasi',
+                errorText: _error,
+              ),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _result,
+              decoration: const InputDecoration(labelText: 'Hasil efektivitas'),
+              items: const [
+                DropdownMenuItem(value: 'effective', child: Text('Efektif')),
+                DropdownMenuItem(
+                  value: 'partially_effective',
+                  child: Text('Cukup efektif'),
+                ),
+                DropdownMenuItem(
+                  value: 'ineffective',
+                  child: Text('Tidak efektif'),
+                ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _result = value);
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Selesaikan')),
       ],
     );
   }

@@ -298,6 +298,24 @@ FiveSScheduleDetail fiveSScheduleFixture({
         requiresEvidence: false,
       ),
     ],
+    'score_calculation' => [
+      const WorkflowAction(
+        actionCode: 'complete',
+        name: 'Selesaikan Penilaian',
+        toStateCode: 'completed',
+        requiresComment: false,
+        requiresEvidence: false,
+      ),
+    ],
+    'completed' => [
+      const WorkflowAction(
+        actionCode: 'evaluate_gaps',
+        name: 'Evaluasi Gap',
+        toStateCode: 'gap_evaluated',
+        requiresComment: false,
+        requiresEvidence: false,
+      ),
+    ],
     _ => const <WorkflowAction>[],
   };
   return FiveSScheduleDetail(
@@ -560,6 +578,7 @@ CapaDetail capaDetailFixture({
   String status = 'open',
   bool withRootCause = false,
   bool withDueDate = true,
+  bool effectivenessReviewRequired = false,
   List<CapaVerification> verifications = const [],
   List<CapaEffectivenessReview> effectivenessReviews = const [],
 }) => CapaDetail(
@@ -573,7 +592,7 @@ CapaDetail capaDetailFixture({
   plannedStart: null,
   dueDate: withDueDate ? DateTime.utc(2026, 12, 20) : null,
   completedAt: null,
-  effectivenessReviewRequired: false,
+  effectivenessReviewRequired: effectivenessReviewRequired,
   finding: const CapaFindingRef(
     id: 'f1',
     findingNo: 'FND-1',
@@ -623,6 +642,31 @@ CapaDetail capaDetailFixture({
         toStateCode: 'submitted_for_verification',
         requiresComment: false,
         requiresEvidence: true,
+      ),
+    ],
+    'submitted_for_verification' => const [
+      WorkflowAction(
+        actionCode: 'begin_verification',
+        name: 'Mulai Verifikasi',
+        toStateCode: 'verification',
+        requiresComment: false,
+        requiresEvidence: false,
+      ),
+    ],
+    'verification' => const [
+      WorkflowAction(
+        actionCode: 'close',
+        name: 'Tutup CAPA',
+        toStateCode: 'closed',
+        requiresComment: false,
+        requiresEvidence: false,
+      ),
+      WorkflowAction(
+        actionCode: 'reject',
+        name: 'Tolak',
+        toStateCode: 'rejected',
+        requiresComment: true,
+        requiresEvidence: false,
       ),
     ],
     _ => const [],

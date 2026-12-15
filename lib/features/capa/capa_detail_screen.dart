@@ -131,6 +131,94 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
     }
   }
 
+  Future<void> _beginVerification() async {
+    final controller = ref.read(
+      capaDetailControllerProvider(widget.capaId).notifier,
+    );
+    await controller.transition('begin_verification');
+  }
+
+  Future<void> _closeCapa() async {
+    final detail = ref
+        .read(capaDetailControllerProvider(widget.capaId))
+        .value
+        ?.detail;
+    if (detail == null) {
+      return;
+    }
+    if (detail.effectivenessReviewRequired && !detail.hasEffectiveReview) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Review efektivitas diperlukan'),
+          content: const Text(
+            'Catat review efektivitas dengan hasil efektif sebelum menutup CAPA.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Tutup'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Tutup CAPA?'),
+        content: const Text(
+          'CAPA akan ditutup dan tidak bisa diubah lagi.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Tutup CAPA'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await ref
+          .read(capaDetailControllerProvider(widget.capaId).notifier)
+          .transition('close');
+    }
+  }
+
+  Future<void> _rejectCapa() async {
+    final comment = await showDialog<String>(
+      context: context,
+      builder: (context) => const _CapaRejectDialog(),
+    );
+    if (comment == null || !mounted) {
+      return;
+    }
+    await ref
+        .read(capaDetailControllerProvider(widget.capaId).notifier)
+        .transition('reject', comment: comment);
+  }
+
+  Future<void> _recordEffectiveness() async {
+    final result = await showDialog<({bool isEffective, String comment})>(
+      context: context,
+      builder: (context) => const _EffectivenessDialog(),
+    );
+    if (result == null || !mounted) {
+      return;
+    }
+    await ref
+        .read(capaDetailControllerProvider(widget.capaId).notifier)
+        .recordEffectiveness(
+          isEffective: result.isEffective,
+          comment: result.comment,
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(capaDetailControllerProvider(widget.capaId));
@@ -332,6 +420,36 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
                         ),
                       ),
                     ],
+                    if (detail.status == 'verification' &&
+                        detail.effectivenessReviewRequired) ...[
+                      const SizedBox(height: 12),
+                      _Card(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Review efektivitas',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              detail.hasEffectiveReview
+                                  ? 'Review efektivitas sudah dicatat efektif.'
+                                  : 'Review efektivitas diperlukan sebelum CAPA ditutup.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 8),
+                            OutlinedButton.icon(
+                              onPressed: online && pending == 0
+                                  ? _recordEffectiveness
+                                  : null,
+                              icon: const Icon(Icons.fact_check_outlined, size: 18),
+                              label: const Text('Catat Efektivitas'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     _Card(
                       child: CapaEvidenceStrip(
@@ -446,6 +564,16 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
               ),
               _ActionBar(
                 action: _ownerAction(detail),
+                verifierBegin:
+                    detail.status == 'submitted_for_verification' &&
+                    detail.canBeginVerification,
+                verifierClose:
+                    detail.status == 'verification' && detail.canClose,
+                verifierReject:
+                    detail.status == 'verification' && detail.canReject,
+                onBeginVerification: _beginVerification,
+                onClose: _closeCapa,
+                onReject: _rejectCapa,
                 online: online,
                 pending: pending,
                 transitioning: state.transitioning,
@@ -471,6 +599,12 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
 class _ActionBar extends StatelessWidget {
   const _ActionBar({
     required this.action,
+    required this.verifierBegin,
+    required this.verifierClose,
+    required this.verifierReject,
+    required this.onBeginVerification,
+    required this.onClose,
+    required this.onReject,
     required this.online,
     required this.pending,
     required this.transitioning,
@@ -483,6 +617,12 @@ class _ActionBar extends StatelessWidget {
   });
 
   final String? action;
+  final bool verifierBegin;
+  final bool verifierClose;
+  final bool verifierReject;
+  final VoidCallback onBeginVerification;
+  final VoidCallback onClose;
+  final VoidCallback onReject;
   final bool online;
   final int pending;
   final bool transitioning;
@@ -502,6 +642,8 @@ class _ActionBar extends StatelessWidget {
         actionUnknown ||
         actionRefreshError != null;
 
+    final hasAction =
+        action != null || verifierBegin || verifierClose || verifierReject;
     return SafeArea(
       top: false,
       child: Container(
@@ -524,6 +666,46 @@ class _ActionBar extends StatelessWidget {
                       )
                     : Text(_ownerActionLabel(action!)),
               )
+            else if (verifierBegin)
+              FilledButton(
+                onPressed: blocked ? null : onBeginVerification,
+                child: transitioning
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Mulai Verifikasi'),
+              )
+            else if (verifierClose || verifierReject)
+              Row(
+                children: [
+                  if (verifierReject) ...[
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: blocked ? null : onReject,
+                        child: const Text('Tolak'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  if (verifierClose)
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: blocked ? null : onClose,
+                        child: transitioning
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Tutup CAPA'),
+                      ),
+                    ),
+                ],
+              )
             else
               Text(
                 status == 'submitted_for_verification' ||
@@ -540,7 +722,7 @@ class _ActionBar extends StatelessWidget {
                   color: AimsColors.muted,
                 ),
               ),
-            if (action != null && !online)
+            if (hasAction && !online)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
                 child: Text(
@@ -552,7 +734,7 @@ class _ActionBar extends StatelessWidget {
                   ),
                 ),
               )
-            else if (action != null && pending > 0)
+            else if (hasAction && pending > 0)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
                 child: Text(
@@ -674,6 +856,131 @@ class _InfoBlock extends StatelessWidget {
           value == null || value!.trim().isEmpty ? '-' : value!,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
+      ],
+    );
+  }
+}
+
+class _EffectivenessDialog extends StatefulWidget {
+  const _EffectivenessDialog();
+
+  @override
+  State<_EffectivenessDialog> createState() => _EffectivenessDialogState();
+}
+
+class _EffectivenessDialogState extends State<_EffectivenessDialog> {
+  final _comment = TextEditingController();
+  bool _effective = true;
+
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    Navigator.of(context).pop((
+      isEffective: _effective,
+      comment: _comment.text.trim(),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Review Efektivitas CAPA'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SwitchListTile(
+              key: const Key('capa-effectiveness-switch'),
+              contentPadding: EdgeInsets.zero,
+              value: _effective,
+              title: const Text('Tindakan efektif'),
+              subtitle: Text(
+                _effective
+                    ? 'Tindakan mencegah masalah terulang.'
+                    : 'Tindakan belum efektif.',
+              ),
+              onChanged: (value) => setState(() => _effective = value),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const Key('capa-effectiveness-comment'),
+              controller: _comment,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Komentar'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Simpan')),
+      ],
+    );
+  }
+}
+
+class _CapaRejectDialog extends StatefulWidget {
+  const _CapaRejectDialog();
+
+  @override
+  State<_CapaRejectDialog> createState() => _CapaRejectDialogState();
+}
+
+class _CapaRejectDialogState extends State<_CapaRejectDialog> {
+  final _comment = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final comment = _comment.text.trim();
+    if (comment.isEmpty) {
+      setState(() => _error = 'Komentar wajib diisi.');
+      return;
+    }
+    Navigator.of(context).pop(comment);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Tolak CAPA'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('CAPA akan dikembalikan ke pemilik untuk diperbaiki.'),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('capa-reject-comment'),
+            controller: _comment,
+            autofocus: true,
+            maxLines: 3,
+            decoration: InputDecoration(
+              labelText: 'Komentar',
+              errorText: _error,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Tolak')),
       ],
     );
   }

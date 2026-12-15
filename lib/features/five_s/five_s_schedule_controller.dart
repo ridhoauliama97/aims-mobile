@@ -10,28 +10,41 @@ class FiveSScheduleState {
     required this.schedule,
     this.starting = false,
     this.startError,
+    this.transitioning = false,
+    this.transitionError,
     this.refreshError,
   });
 
   final FiveSScheduleDetail schedule;
   final bool starting;
   final AppFailure? startError;
+  final bool transitioning;
+  final AppFailure? transitionError;
   final AppFailure? refreshError;
 
   bool get canStart => schedule.canStart;
+  bool get canComplete => schedule.canComplete;
+  bool get canEvaluateGaps => schedule.canEvaluateGaps;
 
   FiveSScheduleState copyWith({
     FiveSScheduleDetail? schedule,
     bool? starting,
     AppFailure? startError,
+    bool? transitioning,
+    AppFailure? transitionError,
     AppFailure? refreshError,
     bool clearStartError = false,
+    bool clearTransitionError = false,
     bool clearRefreshError = false,
   }) {
     return FiveSScheduleState(
       schedule: schedule ?? this.schedule,
       starting: starting ?? this.starting,
       startError: clearStartError ? null : (startError ?? this.startError),
+      transitioning: transitioning ?? this.transitioning,
+      transitionError: clearTransitionError
+          ? null
+          : (transitionError ?? this.transitionError),
       refreshError: clearRefreshError
           ? null
           : (refreshError ?? this.refreshError),
@@ -91,6 +104,59 @@ class FiveSScheduleController extends AsyncNotifier<FiveSScheduleState> {
     } on AppFailure catch (failure) {
       state = AsyncData(current.copyWith(starting: false, startError: failure));
       return null;
+    }
+  }
+
+  Future<bool> complete({
+    required String verificationSummary,
+    required String effectivenessResult,
+  }) async {
+    final current = state.value;
+    final repository = ref.read(fiveSRepositoryProvider);
+    if (current == null || repository == null || !current.canComplete) {
+      return false;
+    }
+    state = AsyncData(
+      current.copyWith(transitioning: true, clearTransitionError: true),
+    );
+    try {
+      await repository.complete(
+        scheduleId,
+        verificationSummary: verificationSummary,
+        effectivenessResult: effectivenessResult,
+      );
+      final fresh = await repository.refreshSchedule(scheduleId);
+      state = AsyncData(FiveSScheduleState(schedule: fresh));
+      ref.invalidate(fiveSListControllerProvider);
+      return true;
+    } on AppFailure catch (failure) {
+      state = AsyncData(
+        current.copyWith(transitioning: false, transitionError: failure),
+      );
+      return false;
+    }
+  }
+
+  Future<bool> evaluateGaps() async {
+    final current = state.value;
+    final repository = ref.read(fiveSRepositoryProvider);
+    if (current == null || repository == null || !current.canEvaluateGaps) {
+      return false;
+    }
+    state = AsyncData(
+      current.copyWith(transitioning: true, clearTransitionError: true),
+    );
+    try {
+      await repository.evaluateGaps(scheduleId);
+      final fresh = await repository.refreshSchedule(scheduleId);
+      state = AsyncData(FiveSScheduleState(schedule: fresh));
+      ref.invalidate(fiveSListControllerProvider);
+      return true;
+    } on AppFailure catch (failure) {
+      state = AsyncData(
+        current.copyWith(transitioning: false, transitionError: failure),
+      );
+      return false;
     }
   }
 }

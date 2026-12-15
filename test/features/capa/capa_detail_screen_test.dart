@@ -30,7 +30,7 @@ class _FakeCapaDetailController extends CapaDetailController {
   Future<bool?> hasEvidence() async => evidence;
 
   @override
-  Future<bool> transition(String action) async {
+  Future<bool> transition(String action, {String? comment}) async {
     transitionCalls += 1;
     return false;
   }
@@ -128,6 +128,34 @@ void main() {
     await tester.pump();
 
     expect(find.text('Bukti belum ada'), findsOneWidget);
+    expect(controller.transitionCalls, 0);
+  });
+
+  testWidgets('verifier sees close and reject actions and effectiveness step', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 3200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = _FakeCapaDetailController(
+      'c1',
+      CapaDetailState(
+        detail: capaDetailFixture(
+          status: 'verification',
+          effectivenessReviewRequired: true,
+        ),
+      ),
+    );
+    await pumpScreen(tester, controller);
+
+    expect(find.text('Tolak'), findsOneWidget);
+    expect(find.text('Tutup CAPA'), findsOneWidget);
+    expect(find.text('Catat Efektivitas'), findsOneWidget);
+
+    await tester.tap(find.text('Tutup CAPA'));
+    await tester.pump();
+    expect(find.text('Review efektivitas diperlukan'), findsOneWidget);
     expect(controller.transitionCalls, 0);
   });
 

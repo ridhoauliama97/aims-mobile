@@ -5,6 +5,7 @@ import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/p3_cache.dart';
 import 'package:aims_mobile/data/models/p3_schedule.dart';
+import 'package:aims_mobile/data/models/workflow_action.dart';
 import 'package:aims_mobile/data/repositories/p3_repository.dart';
 import 'package:aims_mobile/features/p3/p3_schedule_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -80,6 +81,105 @@ void main() {
           .startError!
           .message,
       'Tidak berhak',
+    );
+  });
+
+  test('verify chains begin_verification and refreshes a submitted schedule', () async {
+    final api = FakeP3Api()
+      ..detailResult = p3ScheduleDetailFixture(
+        status: 'submitted',
+        assessmentId: 'a1',
+        actions: const [
+          WorkflowAction(
+            actionCode: 'begin_verification',
+            name: 'Mulai Verifikasi',
+            toStateCode: 'verification',
+            requiresComment: false,
+            requiresEvidence: false,
+          ),
+        ],
+      )
+      ..verifyResult = p3ScheduleDetailFixture(
+        status: 'completed',
+        assessmentId: 'a1',
+      );
+    final repository = P3Repository(api, cache);
+    final container = ProviderContainer(
+      overrides: [p3RepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(container.dispose);
+    await container.read(p3ScheduleControllerProvider('s1').future);
+
+    final ok = await container
+        .read(p3ScheduleControllerProvider('s1').notifier)
+        .verify(
+          verificationSummary: 'Verifikasi lapangan sesuai standar.',
+          effectivenessResult: 'effective',
+        );
+
+    expect(ok, isTrue);
+    expect(api.beginVerificationCalls, 1);
+    expect(api.verifyCalls, 1);
+    expect(api.lastEffectivenessResult, 'effective');
+    expect(
+      container
+          .read(p3ScheduleControllerProvider('s1'))
+          .value!
+          .schedule
+          .summary
+          .status,
+      'completed',
+    );
+  });
+
+  test('reject sends a comment and refreshes the schedule', () async {
+    final api = FakeP3Api()
+      ..detailResult = p3ScheduleDetailFixture(
+        status: 'verification',
+        assessmentId: 'a1',
+        actions: const [
+          WorkflowAction(
+            actionCode: 'verify',
+            name: 'Verifikasi',
+            toStateCode: 'completed',
+            requiresComment: false,
+            requiresEvidence: false,
+          ),
+          WorkflowAction(
+            actionCode: 'reject',
+            name: 'Tolak',
+            toStateCode: 'in_progress',
+            requiresComment: true,
+            requiresEvidence: false,
+          ),
+        ],
+      )
+      ..rejectResult = p3ScheduleDetailFixture(
+        status: 'in_progress',
+        assessmentId: 'a1',
+      );
+    final repository = P3Repository(api, cache);
+    final container = ProviderContainer(
+      overrides: [p3RepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(container.dispose);
+    await container.read(p3ScheduleControllerProvider('s1').future);
+
+    final ok = await container
+        .read(p3ScheduleControllerProvider('s1').notifier)
+        .reject(comment: 'Perbaiki bukti pengajaran.');
+
+    expect(ok, isTrue);
+    expect(api.rejectCalls, 1);
+    expect(api.lastRejectComment, contains('Perbaiki'));
+    expect(
+      container
+          .read(p3ScheduleControllerProvider('s1'))
+          .value!
+          .schedule
+          .summary
+          .status,
+      'in_progress',
     );
   });
 

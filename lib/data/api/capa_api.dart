@@ -28,7 +28,17 @@ abstract interface class CapaApi {
 
   Future<CapaSummary> changeDueDate(String id, DateTime dueDate, String reason);
 
-  Future<CapaSummary> transition(String id, String action);
+  Future<CapaSummary> transition(
+    String id,
+    String action, {
+    String? comment,
+  });
+
+  Future<void> recordEffectiveness(
+    String id, {
+    required bool isEffective,
+    String? comment,
+  });
 }
 
 class HttpCapaApi implements CapaApi {
@@ -135,12 +145,35 @@ class HttpCapaApi implements CapaApi {
   }
 
   @override
-  Future<CapaSummary> transition(String id, String action) async {
+  Future<CapaSummary> transition(
+    String id,
+    String action, {
+    String? comment,
+  }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/corrective-actions/$id/transitions/$action',
-      data: const {},
+      data: {
+        if (comment != null && comment.trim().isNotEmpty)
+          'comment': comment.trim(),
+      },
     );
     return CapaSummary.fromJson(response.data!);
+  }
+
+  @override
+  Future<void> recordEffectiveness(
+    String id, {
+    required bool isEffective,
+    String? comment,
+  }) async {
+    await _dio.post<Map<String, dynamic>>(
+      '/corrective-actions/$id/effectiveness-reviews',
+      data: {
+        'is_effective': isEffective,
+        if (comment != null && comment.trim().isNotEmpty)
+          'comment': comment.trim(),
+      },
+    );
   }
 }
 
