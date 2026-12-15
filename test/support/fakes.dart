@@ -1113,6 +1113,14 @@ class FakeLookupApi implements LookupApi {
 }
 
 class FakeHomeApi implements HomeApi {
+  Map<String, dynamic> myWorkResult = {
+    'audit': {
+      'summary': {'todo': 0, 'waiting': 0, 'overdue': 0, 'total': 0},
+      'items': <dynamic>[],
+    },
+  };
+  Object? myWorkError;
+  int myWorkCalls = 0;
   List<Map<String, dynamic>> auditRows = [];
   List<Map<String, dynamic>> fiveSRows = [];
   List<Map<String, dynamic>> p3Rows = [];
@@ -1131,6 +1139,15 @@ class FakeHomeApi implements HomeApi {
   ) async {
     if (error != null) throw error;
     return rows;
+  }
+
+  @override
+  Future<Map<String, dynamic>> myWork() async {
+    myWorkCalls += 1;
+    if (myWorkError != null) {
+      throw myWorkError!;
+    }
+    return myWorkResult;
   }
 
   @override

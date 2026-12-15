@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 
 abstract interface class HomeApi {
+  Future<Map<String, dynamic>> myWork();
+
   Future<List<Map<String, dynamic>>> auditPlans({required bool mine});
 
   Future<List<Map<String, dynamic>>> fiveSSchedules(String? userId);
@@ -14,6 +16,12 @@ class HttpHomeApi implements HomeApi {
   HttpHomeApi(this._dio);
 
   final Dio _dio;
+
+  @override
+  Future<Map<String, dynamic>> myWork() async {
+    final response = await _dio.get<Map<String, dynamic>>('/home/my-work');
+    return response.data ?? const {};
+  }
 
   Future<List<Map<String, dynamic>>> _items(
     String path,

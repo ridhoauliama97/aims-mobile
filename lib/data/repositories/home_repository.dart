@@ -1,5 +1,6 @@
 import '../../core/http/app_failure.dart';
 import '../api/home_api.dart';
+import '../models/audit_home.dart';
 import '../models/home_dashboard.dart';
 import '../models/mobile_module.dart';
 
@@ -7,6 +8,15 @@ class HomeRepository {
   HomeRepository(this._api);
 
   final HomeApi _api;
+
+  Future<AuditHome> fetchAuditHome() async {
+    final json = await mapDioFailure(_api.myWork);
+    final audit = json['audit'];
+    if (audit is! Map) {
+      return AuditHome.empty;
+    }
+    return AuditHome.fromJson(Map<String, dynamic>.from(audit));
+  }
 
   Future<List<HomeModuleSnapshot>> fetch(
     List<MobileModule> modules,

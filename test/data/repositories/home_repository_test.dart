@@ -37,6 +37,25 @@ void main() {
     expect(api.lastAuditMine, isNull);
   });
 
+  test('fetchAuditHome parses the audit block', () async {
+    final api = FakeHomeApi()
+      ..myWorkResult = {
+        'audit': {
+          'summary': {'todo': 1, 'waiting': 0, 'overdue': 0, 'total': 1},
+          'items': [
+            {
+              'id': 'a1', 'code': 'AP-1', 'title': 'Audit', 'status': 'scheduled',
+              'due_date': null, 'overdue': false, 'next_action': 'Submit',
+              'bucket': 'todo', 'href': '/audit/plans/a1',
+            },
+          ],
+        },
+      };
+    final work = await HomeRepository(api).fetchAuditHome();
+    expect(api.myWorkCalls, 1);
+    expect(work.items.single.code, 'AP-1');
+  });
+
   test('managers and coordinators fetch the whole module', () async {
     final api = FakeHomeApi();
     await HomeRepository(api).fetch(

@@ -1,9 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/data_providers.dart';
+import '../../data/models/audit_home.dart';
 import '../../data/models/home_dashboard.dart';
 import '../session/session_controller.dart';
 import 'module_access.dart';
+
+final auditHomeProvider = FutureProvider<AuditHome>((ref) async {
+  return ref.watch(homeRepositoryProvider).fetchAuditHome();
+});
 
 final homeDashboardProvider = FutureProvider<List<HomeModuleSnapshot>>((
   ref,
