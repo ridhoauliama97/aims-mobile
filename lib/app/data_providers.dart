@@ -35,6 +35,7 @@ import '../data/repositories/audit_plan_repository.dart';
 import '../data/repositories/five_s_evidence_repository.dart';
 import '../data/repositories/five_s_repository.dart';
 import '../data/repositories/lookup_repository.dart';
+import '../features/audits/audit_plan_draft_store.dart';
 import '../features/session/session_controller.dart';
 import 'providers.dart';
 
@@ -48,6 +49,21 @@ final auditCacheProvider = Provider<AuditCache?>((ref) {
     return null;
   }
   return AuditCache(ref.watch(userStorageProvider).forUser(userId));
+});
+
+final auditPlanDraftStoreProvider = Provider<AuditPlanDraftStore?>((ref) {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) {
+    return null;
+  }
+  return AuditPlanDraftStore(ref.watch(userStorageProvider).forUser(userId));
+});
+
+final auditPlanDraftProvider = FutureProvider<AuditPlanDraftSnapshot?>((
+  ref,
+) async {
+  final store = ref.watch(auditPlanDraftStoreProvider);
+  return store == null ? null : store.load();
 });
 
 final auditPlanApiProvider = Provider<AuditPlanApi>(
