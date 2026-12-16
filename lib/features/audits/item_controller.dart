@@ -12,12 +12,14 @@ class ItemState {
   const ItemState({
     required this.item,
     this.draftRemarks,
+    this.editable = false,
     this.saving = false,
     this.error,
   });
 
   final AuditExecutionItem item;
   final String? draftRemarks;
+  final bool editable;
   final bool saving;
   final AppFailure? error;
 
@@ -25,6 +27,7 @@ class ItemState {
     AuditExecutionItem? item,
     String? draftRemarks,
     bool clearDraft = false,
+    bool? editable,
     bool? saving,
     AppFailure? error,
     bool clearError = false,
@@ -32,6 +35,7 @@ class ItemState {
     return ItemState(
       item: item ?? this.item,
       draftRemarks: clearDraft ? null : (draftRemarks ?? this.draftRemarks),
+      editable: editable ?? this.editable,
       saving: saving ?? this.saving,
       error: clearError ? null : (error ?? this.error),
     );
@@ -52,13 +56,27 @@ class ItemController extends AsyncNotifier<ItemState> {
     var execution = await repository.cached(key.executionId);
     execution ??= await repository.refresh(key.executionId);
     final item = execution.items.firstWhere((item) => item.id == key.itemId);
-    return ItemState(item: item, draftRemarks: item.response?.remarks);
+    return ItemState(
+      item: item,
+      draftRemarks: item.response?.remarks,
+      editable: execution.status == 'in_progress',
+    );
   }
 
   Future<void> selectResponse(String value) async {
     final current = state.value;
     final repository = ref.read(auditExecutionRepositoryProvider);
     if (current == null || repository == null) {
+      return;
+    }
+    if (!current.editable) {
+      state = AsyncData(
+        current.copyWith(
+          error: const AppFailure(
+            message: 'Audit sudah selesai. Checklist hanya dapat dilihat.',
+          ),
+        ),
+      );
       return;
     }
     final item = current.item;
@@ -81,7 +99,13 @@ class ItemController extends AsyncNotifier<ItemState> {
     );
     await ref
         .read(outboxQueueProvider)
-        ?.enqueueRespond(key.executionId, key.itemId, value, current.draftRemarks);
+        ?.enqueueRespond(
+          key.executionId,
+          key.itemId,
+          value,
+          current.draftRemarks,
+          previousResponse: current.item.response?.toJson(),
+        );
     final execution = await repository.updateLocalResponse(
       key.executionId,
       key.itemId,
@@ -96,7 +120,7 @@ class ItemController extends AsyncNotifier<ItemState> {
   Future<void> saveRemarks(String text) async {
     final current = state.value;
     final repository = ref.read(auditExecutionRepositoryProvider);
-    if (current == null || repository == null) {
+    if (current == null || repository == null || !current.editable) {
       return;
     }
     final remarks = text.trim().isEmpty ? null : text.trim();
@@ -107,6 +131,19 @@ class ItemController extends AsyncNotifier<ItemState> {
       );
       return;
     }
+    final savedRemarks = response.remarks?.trim();
+    if ((remarks ?? '') == (savedRemarks ?? '')) {
+      if (current.draftRemarks != remarks) {
+        state = AsyncData(
+          current.copyWith(
+            draftRemarks: remarks,
+            clearDraft: remarks == null,
+            clearError: true,
+          ),
+        );
+      }
+      return;
+    }
 
     final updatedResponse = response.copyWith(
       remarks: remarks,
@@ -114,7 +151,13 @@ class ItemController extends AsyncNotifier<ItemState> {
     );
     await ref
         .read(outboxQueueProvider)
-        ?.enqueueRespond(key.executionId, key.itemId, response.response, remarks);
+        ?.enqueueRespond(
+          key.executionId,
+          key.itemId,
+          response.response,
+          remarks,
+          previousResponse: response.toJson(),
+        );
     final execution = await repository.updateLocalResponse(
       key.executionId,
       key.itemId,

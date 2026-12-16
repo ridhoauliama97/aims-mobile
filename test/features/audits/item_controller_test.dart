@@ -113,4 +113,40 @@ void main() {
     final state = container.read(itemControllerProvider(emptyKey)).value!;
     expect(state.draftRemarks, 'Draft');
   });
+
+  test('unchanged remarks do not queue a sync operation', () async {
+    await cache.saveExecution(executionFixture());
+    await container.read(itemControllerProvider(key).future);
+
+    await container.read(itemControllerProvider(key).notifier).saveRemarks('Baik');
+
+    expect(queue.pendingCount, 0);
+  });
+
+  test('a remarks edit carries the previous response for discard', () async {
+    await cache.saveExecution(executionFixture());
+    await container.read(itemControllerProvider(key).future);
+
+    await container.read(itemControllerProvider(key).notifier).saveRemarks('Catatan baru');
+
+    final previous = queue.operations.single.payload['previous_response'] as Map;
+    expect(previous['response'], 'comply');
+    expect(previous['remarks'], 'Baik');
+  });
+
+  test('a completed execution is read-only and queues nothing', () async {
+    await cache.saveExecution(executionFixture(status: 'completed'));
+    final initial = await container.read(itemControllerProvider(key).future);
+    expect(initial.editable, isFalse);
+
+    final controller = container.read(itemControllerProvider(key).notifier);
+    await controller.selectResponse('non_comply');
+    await controller.saveRemarks('Tidak boleh tersimpan');
+
+    expect(queue.pendingCount, 0);
+    final state = container.read(itemControllerProvider(key)).value!;
+    expect(state.item.response?.response, 'comply');
+    expect(state.item.response?.remarks, 'Baik');
+    expect(state.error?.message, contains('Audit sudah selesai'));
+  });
 }

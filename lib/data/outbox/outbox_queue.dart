@@ -38,19 +38,21 @@ class OutboxQueue {
     String executionId,
     String itemId,
     String response,
-    String? remarks,
-  ) async {
+    String? remarks, {
+    Map<String, dynamic>? previousResponse,
+  }) async {
     await ensureLoaded();
-    final payload = <String, dynamic>{
-      'response': response,
-      'remarks': remarks,
-    };
     final index = _operations.indexWhere(
       (operation) => operation.kind == OutboxKind.respond && operation.entityId == itemId,
     );
     if (index >= 0 && !_inFlight.contains(_operations[index].id)) {
+      final previous = _operations[index].payload['previous_response'];
       _operations[index] = _operations[index].copyWith(
-        payload: payload,
+        payload: {
+          'response': response,
+          'remarks': remarks,
+          if (previous is Map) 'previous_response': previous,
+        },
         failed: false,
         clearError: true,
       );
@@ -61,7 +63,11 @@ class OutboxQueue {
           kind: OutboxKind.respond,
           executionId: executionId,
           entityId: itemId,
-          payload: payload,
+          payload: {
+            'response': response,
+            'remarks': remarks,
+            'previous_response': ?previousResponse,
+          },
           createdAt: DateTime.now(),
         ),
       );

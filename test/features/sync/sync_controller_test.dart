@@ -19,6 +19,7 @@ import 'package:aims_mobile/data/repositories/p3_evidence_repository.dart';
 import 'package:aims_mobile/data/repositories/p3_repository.dart';
 import 'package:aims_mobile/features/p3/widgets/p3_evidence_strip.dart';
 import 'package:aims_mobile/data/media/media_storage.dart';
+import 'package:aims_mobile/data/models/audit_execution.dart';
 import 'package:aims_mobile/data/models/capa_detail.dart';
 import 'package:aims_mobile/data/outbox/outbox_operation.dart';
 import 'package:aims_mobile/data/outbox/outbox_store.dart';
@@ -257,6 +258,43 @@ void main() {
     final cached = await cache.loadExecution('e1');
     expect(cached!.items.first.response, isNull);
     expect(photo.existsSync(), isFalse);
+  });
+
+  test('discarding a respond edit restores the previous cached response', () async {
+    final original = executionFixture();
+    await cache.saveExecution(
+      original.withResponse(
+        'i1',
+        const AuditResponse(
+          id: 'local-1',
+          response: 'non_comply',
+          remarks: 'Baru',
+          respondedAt: null,
+        ),
+      ),
+    );
+    await queue.enqueueRespond(
+      'e1',
+      'i1',
+      'non_comply',
+      'Baru',
+      previousResponse: original.items.first.response!.toJson(),
+    );
+    final engine = _NoopEngine(
+      queue: queue,
+      executionApi: FakeAuditExecutionApi(),
+      cache: cache,
+    );
+    final container = containerWith(engine);
+
+    await container
+        .read(syncControllerProvider.notifier)
+        .discard(queue.operations.single);
+
+    expect(queue.pendingCount, 0);
+    final cached = await cache.loadExecution('e1');
+    expect(cached!.items.first.response?.response, 'comply');
+    expect(cached.items.first.response?.remarks, 'Baik');
   });
 
   test('keeps syncing after the provider rebuilds', () async {

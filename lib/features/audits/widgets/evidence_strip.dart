@@ -34,11 +34,13 @@ class EvidenceStrip extends ConsumerWidget {
     required this.executionId,
     required this.itemId,
     required this.enabled,
+    this.disabledMessage,
   });
 
   final String executionId;
   final String itemId;
   final bool enabled;
+  final String? disabledMessage;
 
   Future<void> _pick(BuildContext context, WidgetRef ref, {required bool camera}) async {
     final picker = ref.read(mediaPickerProvider);
@@ -217,11 +219,11 @@ class EvidenceStrip extends ConsumerWidget {
           ],
         ),
         if (!enabled)
-          const Padding(
-            padding: EdgeInsets.only(top: 6),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
             child: Text(
-              'Pilih jawaban dulu sebelum menambah foto.',
-              style: TextStyle(fontSize: 12, color: AimsColors.muted),
+              disabledMessage ?? 'Pilih jawaban dulu sebelum menambah foto.',
+              style: const TextStyle(fontSize: 12, color: AimsColors.muted),
             ),
           ),
       ],

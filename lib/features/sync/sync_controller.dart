@@ -10,6 +10,7 @@ import '../../data/outbox/outbox_operation.dart';
 import '../../data/outbox/outbox_queue.dart';
 import '../../data/outbox/sync_engine.dart';
 import '../audits/checklist_controller.dart';
+import '../audits/item_controller.dart';
 import '../five_s/five_s_assessment_controller.dart';
 import '../five_s/widgets/five_s_evidence_strip.dart';
 import '../p3/p3_assessment_controller.dart';
@@ -345,10 +346,23 @@ class SyncController extends Notifier<SyncState> {
       if (cache != null) {
         final execution = await cache.loadExecution(operation.executionId);
         if (execution != null) {
-          await cache.saveExecution(execution.withoutResponse(operation.entityId));
+          final previous = operation.payload['previous_response'];
+          final restored = previous is Map
+              ? execution.withResponse(
+                  operation.entityId,
+                  AuditResponse.fromJson(Map<String, dynamic>.from(previous)),
+                )
+              : execution.withoutResponse(operation.entityId);
+          await cache.saveExecution(restored);
         }
       }
       ref.invalidate(checklistControllerProvider(operation.executionId));
+      ref.invalidate(
+        itemControllerProvider((
+          executionId: operation.executionId,
+          itemId: operation.entityId,
+        )),
+      );
     } else if (operation.kind == OutboxKind.evidence &&
         operation.mediaPath != null) {
       await media?.delete(operation.mediaPath!);

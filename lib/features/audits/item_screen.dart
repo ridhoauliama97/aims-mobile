@@ -9,6 +9,7 @@ import '../../data/models/audit_execution.dart';
 import '../../data/outbox/sync_engine.dart';
 import '../sync/sync_banner.dart';
 import '../sync/sync_controller.dart';
+import 'checklist_controller.dart';
 import 'finding_form_screen.dart';
 import 'item_controller.dart';
 import 'widgets/evidence_strip.dart';
@@ -96,6 +97,11 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
     });
     final value = ref.watch(itemControllerProvider(_key));
     final sync = ref.watch(syncControllerProvider);
+    final checklistStatus = ref
+        .watch(checklistControllerProvider(widget.executionId))
+        .value
+        ?.execution
+        .status;
 
     return Scaffold(
       appBar: AppBar(
@@ -114,6 +120,9 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
               onRetry: () => ref.invalidate(itemControllerProvider(_key)),
               builder: (state) {
                 final item = state.item;
+                final editable =
+                    state.editable &&
+                    (checklistStatus == null || checklistStatus == 'in_progress');
                 final pending = sync.pendingItemIds.contains(item.id);
                 final pendingRespond = sync.pendingRespondItemIds.contains(item.id);
                 final pendingFinding = sync.pendingFindingItemIds.contains(item.id);
@@ -157,10 +166,26 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                     const SizedBox(height: 20),
                     ResponseSelector(
                       value: item.response?.response,
+                      enabled: editable,
                       onSelected: (response) => ref
                           .read(itemControllerProvider(_key).notifier)
                           .selectResponse(response),
                     ),
+                    if (!editable) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const Icon(Icons.lock_outline, size: 15, color: AimsColors.muted),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Audit sudah selesai. Checklist hanya dapat dilihat.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     if (item.finding != null) ...[
                       const SizedBox(height: 10),
                       Row(
@@ -183,7 +208,8 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                       controller: _remarks,
                       focusNode: _focus,
                       maxLines: 3,
-                      onChanged: _remarksChanged,
+                      enabled: editable,
+                      onChanged: editable ? _remarksChanged : null,
                       decoration: const InputDecoration(
                         hintText: 'Tambahkan catatan untuk item ini.',
                       ),
@@ -192,7 +218,10 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                     EvidenceStrip(
                       executionId: widget.executionId,
                       itemId: item.id,
-                      enabled: item.response != null,
+                      enabled: editable && item.response != null,
+                      disabledMessage: editable
+                          ? null
+                          : 'Audit sudah selesai; bukti tidak dapat diubah.',
                     ),
                     const SizedBox(height: 20),
                     if (item.finding != null)
@@ -222,7 +251,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                           ],
                         ),
                       )
-                    else if (item.response?.response == 'non_comply')
+                    else if (item.response?.response == 'non_comply' && editable)
                       OutlinedButton.icon(
                         onPressed: pendingRespond || pendingFinding
                             ? null
