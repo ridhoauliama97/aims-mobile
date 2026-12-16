@@ -143,7 +143,7 @@ void main() {
     ];
 
     expect(filterUpcoming(plans).map((plan) => plan.id), ['a', 'b', 'f', 'g']);
-    expect(filterRunning(plans).map((plan) => plan.id), ['c', 'e', 'h']);
+    expect(filterRunning(plans).map((plan) => plan.id), ['c']);
     expect(filterDone(plans).map((plan) => plan.id), ['d', 'i']);
   });
 }

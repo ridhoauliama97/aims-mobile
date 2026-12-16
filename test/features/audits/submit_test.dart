@@ -62,7 +62,7 @@ void main() {
       actions: ['submit'],
     );
     api.submitResult = detailFixture(
-      status: 'submitted',
+      status: 'completed',
       withExecution: true,
       actions: [],
     );
@@ -75,7 +75,7 @@ void main() {
     expect(saved, isTrue);
     expect(api.submitCalls, 1);
     final state = container.read(auditDetailControllerProvider('p1')).value!;
-    expect(state.plan.summary.status, 'submitted');
+    expect(state.plan.summary.status, 'completed');
     expect(state.canSubmit, isFalse);
   });
 

@@ -43,7 +43,7 @@ HomeStatusBucket homeBucketFor(MobileModule module, String status) {
     },
   };
   final waiting = switch (module) {
-    MobileModule.audit ||
+    MobileModule.audit => const <String>{},
     MobileModule.fiveS ||
     MobileModule.p3 => const {'submitted', 'verification'},
     MobileModule.capa => const {'submitted_for_verification', 'verification'},

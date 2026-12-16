@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../session/session_controller.dart';
 import 'audit_home_screen.dart';
+import 'home_personal.dart';
 import 'home_providers.dart';
 import 'module_access.dart';
 import 'widgets/home_header.dart';
+import 'widgets/home_universal.dart';
 
 const _modules = [
   (
@@ -62,13 +64,14 @@ class HomeScreen extends ConsumerWidget {
         MobileModule.fiveS => roles.contains('FIVE_S_COORDINATOR'),
         MobileModule.p3 =>
           roles.contains('P3_COORDINATOR') || roles.contains('P3_VERIFIER'),
-        MobileModule.capa => roles.contains('CAPA_VERIFIER'),
+        MobileModule.capa =>
+          roles.contains('CAPA_VERIFIER') || roles.contains('AUDITOR'),
       };
     }
 
     int pendingCount(MobileModule module) {
       final pending = switch (module) {
-        MobileModule.audit => const {'submitted'},
+        MobileModule.audit => const {'completed'},
         MobileModule.fiveS => const {'score_calculation'},
         MobileModule.p3 => const {'submitted'},
         MobileModule.capa => const {'submitted_for_verification'},
@@ -81,7 +84,7 @@ class HomeScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('AIMS')),
+      appBar: AppBar(title: Text(modules.length == 1 ? 'Beranda' : 'AIMS')),
       body: visible.isEmpty
           ? const Center(
               child: Padding(
@@ -122,12 +125,32 @@ class HomeScreen extends ConsumerWidget {
                                 badgeCount: canAct(visible[index].module)
                                     ? pendingCount(visible[index].module)
                                     : 0,
-                                onTap: () =>
-                                    context.push(visible[index].module.route),
+                                onTap: () async {
+                                  final label = visible[index].title;
+                                  final route = visible[index].module.route;
+                                  await ref
+                                      .read(homePersonalProvider.notifier)
+                                      .recordRecent(label, route);
+                                  if (!context.mounted) {
+                                    return;
+                                  }
+                                  await context.push(route);
+                                  ref.invalidate(homeDashboardProvider);
+                                  ref.invalidate(homeWorkProvider);
+                                },
                               ),
                             ),
                         ],
                       );
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  child: HomeUniversalSections(
+                    onReturned: () async {
+                      ref.invalidate(homeDashboardProvider);
+                      ref.invalidate(homeWorkProvider);
                     },
                   ),
                 ),

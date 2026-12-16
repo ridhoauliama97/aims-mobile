@@ -274,7 +274,7 @@ class _PlanList extends StatelessWidget {
             child: AuditCard(
               plan: plan,
               needsVerification:
-                  canVerify && plan.status == 'submitted',
+                  canVerify && plan.status == 'completed',
               onTap: () => context.push('/audits/${plan.id}'),
             ),
           );

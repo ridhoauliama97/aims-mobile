@@ -5,6 +5,7 @@ import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/models/audit_home.dart';
 import 'package:aims_mobile/data/models/home_dashboard.dart';
+import 'package:aims_mobile/data/models/home_work.dart';
 import 'package:aims_mobile/data/models/mobile_module.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
 import 'package:aims_mobile/features/audits/audit_plan_draft_store.dart';
@@ -144,6 +145,7 @@ Future<void> pumpHome(
       GoRoute(path: '/five-s', builder: (_, _) => const Text('five-s')),
       GoRoute(path: '/p3', builder: (_, _) => const Text('p3')),
       GoRoute(path: '/capa', builder: (_, _) => const Text('capa')),
+      GoRoute(path: '/capa/:id', builder: (_, _) => const Text('capa detail')),
     ],
   );
   await tester.pumpWidget(
@@ -158,6 +160,7 @@ Future<void> pumpHome(
           }
           return snapshots;
         }),
+        homeWorkProvider.overrideWith((ref) async => const HomeWork()),
         auditHomeProvider.overrideWith((ref) async {
           if (auditHomeError != null) {
             throw auditHomeError;

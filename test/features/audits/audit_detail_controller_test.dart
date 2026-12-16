@@ -140,62 +140,44 @@ void main() {
     expect(autoSelectedVersion([templateFixture('a', versionId: null)]), isNull);
   });
 
-  test('a submitted audit offers only begin verification', () async {
-    api.detailResult = detailFixture(
-      status: 'submitted',
-      actions: ['begin_verification'],
-    );
-    final submitted = await container.read(
+  test('a draft plan exposes the plan approval action', () async {
+    api.detailResult = detailFixture(status: 'draft', actions: ['plan']);
+    final state = await container.read(
       auditDetailControllerProvider('p1').future,
     );
 
-    expect(submitted.canBeginVerification, isTrue);
-    expect(submitted.canVerify, isFalse);
-    expect(submitted.canReject, isFalse);
+    expect(state.canPlan, isTrue);
+    expect(state.canStart, isFalse);
   });
 
-  test('a verifying audit offers approve and reject', () async {
-    api.detailResult = detailFixture(
-      status: 'verification',
-      actions: ['verify', 'reject'],
-    );
-    final verifying = await container.read(
+  test('a completed audit exposes close only to close permission', () async {
+    api.detailResult = detailFixture(status: 'completed', actions: ['close']);
+    final state = await container.read(
       auditDetailControllerProvider('p1').future,
     );
 
-    expect(verifying.canBeginVerification, isFalse);
-    expect(verifying.canVerify, isTrue);
-    expect(verifying.canReject, isTrue);
-    expect(verifying.canClose, isFalse);
+    expect(state.canClose, isTrue);
+    expect(state.canSubmit, isFalse);
   });
 
   test('transition calls the API and refetches the detail', () async {
-    api.detailResult = detailFixture(
-      status: 'submitted',
-      actions: ['begin_verification'],
-    );
+    api.detailResult = detailFixture(status: 'draft', actions: ['plan']);
     await container.read(auditDetailControllerProvider('p1').future);
-    api.detailResult = detailFixture(
-      status: 'verification',
-      actions: ['verify', 'reject'],
-    );
+    api.detailResult = detailFixture(status: 'planned', actions: ['schedule']);
 
     final ok = await container
         .read(auditDetailControllerProvider('p1').notifier)
-        .transition('begin_verification');
+        .transition('plan');
 
     expect(ok, isTrue);
-    expect(api.transitions, ['begin_verification']);
+    expect(api.transitions, ['plan']);
     final state = container.read(auditDetailControllerProvider('p1')).value!;
-    expect(state.canVerify, isTrue);
+    expect(state.canSchedule, isTrue);
     expect(state.transitioning, isFalse);
   });
 
   test('a failed transition keeps the plan and exposes the server message', () async {
-    api.detailResult = detailFixture(
-      status: 'submitted',
-      actions: ['begin_verification'],
-    );
+    api.detailResult = detailFixture(status: 'draft', actions: ['plan']);
     await container.read(auditDetailControllerProvider('p1').future);
     api.transitionError = const AppFailure(
       message: 'Transisi tidak diizinkan.',
@@ -204,57 +186,12 @@ void main() {
 
     final ok = await container
         .read(auditDetailControllerProvider('p1').notifier)
-        .transition('begin_verification');
+        .transition('plan');
 
     expect(ok, isFalse);
     final state = container.read(auditDetailControllerProvider('p1')).value!;
-    expect(state.plan.summary.status, 'submitted');
+    expect(state.plan.summary.status, 'draft');
     expect(state.transitionError?.message, 'Transisi tidak diizinkan.');
-  });
-
-  test('approve chains begin_verification and verify', () async {
-    api.detailResult = detailFixture(
-      status: 'submitted',
-      actions: ['begin_verification'],
-    );
-    await container.read(auditDetailControllerProvider('p1').future);
-    api.detailResult = detailFixture(
-      status: 'verification',
-      actions: ['verify', 'reject'],
-    );
-
-    final ok = await container
-        .read(auditDetailControllerProvider('p1').notifier)
-        .approve();
-
-    expect(ok, isTrue);
-    expect(api.transitions, ['begin_verification', 'verify']);
-  });
-
-  test('a failed verify refreshes to the verification state', () async {
-    api.detailResult = detailFixture(
-      status: 'submitted',
-      actions: ['begin_verification'],
-    );
-    await container.read(auditDetailControllerProvider('p1').future);
-    api.detailResult = detailFixture(
-      status: 'verification',
-      actions: ['verify', 'reject'],
-    );
-    api.transitionErrors['verify'] = const AppFailure(
-      message: 'Server menolak verifikasi.',
-      statusCode: 400,
-    );
-
-    final ok = await container
-        .read(auditDetailControllerProvider('p1').notifier)
-        .approve();
-
-    expect(ok, isFalse);
-    final state = container.read(auditDetailControllerProvider('p1')).value!;
-    expect(state.plan.summary.status, 'verification');
-    expect(state.canVerify, isTrue);
-    expect(state.transitionError?.message, 'Server menolak verifikasi.');
   });
 
   test('a successful start refreshes the audit list', () async {

@@ -122,51 +122,6 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
     _report(await controller.transition(action, comment: comment));
   }
 
-  Future<void> _approve() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Selesaikan audit?'),
-        content: const Text('Status audit akan berubah menjadi Selesai.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Selesaikan'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) {
-      return;
-    }
-    final controller = ref.read(
-      auditDetailControllerProvider(widget.planId).notifier,
-    );
-    _report(await controller.approve());
-  }
-
-  Future<void> _reject() async {
-    final comment = await showDialog<String>(
-      context: context,
-      builder: (context) => const _CommentDialog(
-        title: 'Tolak audit',
-        message: 'Audit akan kembali ke status Berjalan.',
-        confirmLabel: 'Tolak',
-      ),
-    );
-    if (comment == null) {
-      return;
-    }
-    final controller = ref.read(
-      auditDetailControllerProvider(widget.planId).notifier,
-    );
-    _report(await controller.reject(comment));
-  }
-
   Future<void> _close() => _transition(
     'close',
     title: 'Tutup audit?',
@@ -247,6 +202,8 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
     final users = ref.watch(usersProvider).value ?? const <String, String>{};
     final detail = value.value;
     final extraActions = <PopupMenuEntry<String>>[
+      if (detail?.canPlan == true)
+        const PopupMenuItem(value: 'plan', child: Text('Setujui rencana')),
       if (detail?.canSchedule == true)
         const PopupMenuItem(value: 'schedule', child: Text('Buat jadwal')),
       if (detail?.canReschedule == true)
@@ -266,7 +223,13 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
             PopupMenuButton<String>(
               tooltip: 'Aksi audit',
               onSelected: (action) {
-                if (action == 'schedule') {
+                if (action == 'plan') {
+                  _transition(
+                    'plan',
+                    title: 'Setujui rencana audit?',
+                    message: 'Rencana akan ditetapkan dan siap dijadwalkan.',
+                  );
+                } else if (action == 'schedule') {
                   _scheduleAudit();
                 } else if (action == 'reschedule') {
                   _reschedule();
@@ -396,8 +359,6 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
               onStart: _startAudit,
               onOpen: () => context.push('/executions/${value.value!.plan.execution!.id}'),
               onSubmit: _submitAudit,
-              onApprove: _approve,
-              onReject: _reject,
               onClose: _close,
             ),
     );
@@ -507,8 +468,6 @@ class _ActionBar extends StatelessWidget {
     required this.onStart,
     required this.onOpen,
     required this.onSubmit,
-    required this.onApprove,
-    required this.onReject,
     required this.onClose,
   });
 
@@ -516,17 +475,11 @@ class _ActionBar extends StatelessWidget {
   final Future<void> Function() onStart;
   final VoidCallback onOpen;
   final VoidCallback onSubmit;
-  final Future<void> Function() onApprove;
-  final Future<void> Function() onReject;
   final Future<void> Function() onClose;
 
   @override
   Widget build(BuildContext context) {
     final plan = state.plan;
-    final status = plan.summary.status;
-    final canReview =
-        (status == 'submitted' || status == 'verification') &&
-        (state.canBeginVerification || state.canVerify || state.canReject);
     Widget? action;
     if (state.transitioning) {
       action = const Center(
@@ -535,24 +488,6 @@ class _ActionBar extends StatelessWidget {
           height: 22,
           child: CircularProgressIndicator(strokeWidth: 2),
         ),
-      );
-    } else if (canReview) {
-      action = Row(
-        children: [
-          Expanded(
-            child: OutlinedButton(
-              onPressed: onReject,
-              child: const Text('Tolak'),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: FilledButton(
-              onPressed: onApprove,
-              child: const Text('Selesaikan'),
-            ),
-          ),
-        ],
       );
     } else if (state.canClose) {
       action = FilledButton(

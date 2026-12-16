@@ -79,18 +79,6 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/home',
                 builder: (context, state) => const HomeScreen(),
-                redirect: (context, state) {
-                  final session = ref.read(sessionControllerProvider);
-                  if (session is! SessionAuthenticated) {
-                    return null;
-                  }
-                  final modules = mobileModulesFor(session.profile);
-                  if (modules.length == 1 &&
-                      modules.single != MobileModule.audit) {
-                    return modules.single.route;
-                  }
-                  return null;
-                },
               ),
               GoRoute(
                 path: '/audits',

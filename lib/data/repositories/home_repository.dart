@@ -2,6 +2,7 @@ import '../../core/http/app_failure.dart';
 import '../api/home_api.dart';
 import '../models/audit_home.dart';
 import '../models/home_dashboard.dart';
+import '../models/home_work.dart';
 import '../models/mobile_module.dart';
 
 class HomeRepository {
@@ -9,14 +10,49 @@ class HomeRepository {
 
   final HomeApi _api;
 
-  Future<AuditHome> fetchAuditHome() async {
+  Future<HomeWork> fetchHomeWork({bool? allAudit}) async {
     final json = await mapDioFailure(_api.myWork);
-    final audit = json['audit'];
-    if (audit is! Map) {
-      return AuditHome.empty;
+    final work = HomeWork.fromJson(json);
+    if (work.audit.progress.target > 0 || allAudit == null) {
+      return work;
     }
-    return AuditHome.fromJson(Map<String, dynamic>.from(audit));
+    try {
+      final plans = await _api.auditPlans(mine: !allAudit);
+      final active = plans
+          .where((row) => row['status'] != 'cancelled')
+          .toList(growable: false);
+      final actual = active
+          .where(
+            (row) =>
+                row['status'] == 'completed' || row['status'] == 'closed',
+          )
+          .length;
+      final target = active.length;
+      final progress = AuditHomeProgress(
+        target: target,
+        actual: actual,
+        percent: target > 0 ? (actual * 100 / target).round() : 0,
+      );
+      return HomeWork(
+        summary: work.summary,
+        tasks: work.tasks,
+        slaRiskTasks: work.slaRiskTasks,
+        approvals: work.approvals,
+        exceptions: work.exceptions,
+        targets: work.targets,
+        audit: AuditHome(
+          summary: work.audit.summary,
+          items: work.audit.items,
+          progress: progress,
+        ),
+      );
+    } catch (_) {
+      return work;
+    }
   }
+
+  Future<AuditHome> fetchAuditHome({bool? allAudit}) async =>
+      (await fetchHomeWork(allAudit: allAudit)).audit;
 
   Future<List<HomeModuleSnapshot>> fetch(
     List<MobileModule> modules,

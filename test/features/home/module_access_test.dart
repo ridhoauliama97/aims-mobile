@@ -23,7 +23,7 @@ UserProfile profileWith({
 );
 
 void main() {
-  test('audit roles map to audit only', () {
+  test('auditor maps to audit and CAPA verification', () {
     expect(
       mobileModulesFor(
         profileWith(
@@ -31,7 +31,7 @@ void main() {
           permissions: ['audit_plans:read', 'corrective_actions:read'],
         ),
       ),
-      [MobileModule.audit],
+      [MobileModule.audit, MobileModule.capa],
     );
   });
 
@@ -77,10 +77,10 @@ void main() {
     );
   });
 
-  test('home lands on Beranda for audit and on the module for others', () {
+  test('home lands on Beranda for all single-module users', () {
     expect(homeLandingLocation([MobileModule.audit]), '/home');
-    expect(homeLandingLocation([MobileModule.fiveS]), '/five-s');
-    expect(homeLandingLocation(MobileModule.values), isNull);
+    expect(homeLandingLocation([MobileModule.fiveS]), '/home');
+    expect(homeLandingLocation(MobileModule.values), '/home');
     expect(homeLandingLocation(const []), isNull);
   });
 

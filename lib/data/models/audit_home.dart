@@ -17,15 +17,27 @@ class AuditHomeItem {
 
   factory AuditHomeItem.fromJson(Map<String, dynamic> json) {
     final due = json['due_date'] as String?;
+    final dueDate = due == null ? null : DateTime.tryParse(due);
+    final overdue = json['overdue'] as bool? ?? false;
+    final terminal = const {
+      'completed',
+      'closed',
+      'cancelled',
+    }.contains(json['status']);
+    final fallbackSla =
+        !overdue &&
+        !terminal &&
+        dueDate != null &&
+        dueDate.difference(DateTime.now()).inDays <= 7;
     return AuditHomeItem(
       id: json['id'] as String? ?? '',
       code: json['code'] as String? ?? '',
       title: json['title'] as String? ?? '',
       status: json['status'] as String? ?? '',
-      dueDate: due == null ? null : DateTime.tryParse(due),
-      overdue: json['overdue'] as bool? ?? false,
-      slaRisk: json['sla_risk'] as bool? ?? false,
-      exception: json['exception'] as bool? ?? false,
+      dueDate: dueDate,
+      overdue: overdue,
+      slaRisk: json['sla_risk'] as bool? ?? fallbackSla,
+      exception: json['exception'] as bool? ?? overdue,
       nextAction: json['next_action'] as String? ?? '',
       bucket: json['bucket'] == 'waiting'
           ? AuditHomeBucket.waiting
@@ -107,17 +119,34 @@ class AuditHome {
     final summary = json['summary'];
     final items = json['items'];
     final progress = json['progress'];
+    final parsedItems = items is List
+        ? [
+            for (final item in items)
+              if (item is Map)
+                AuditHomeItem.fromJson(Map<String, dynamic>.from(item)),
+          ]
+        : const <AuditHomeItem>[];
+    final parsedSummary = summary is Map
+        ? Map<String, dynamic>.from(summary)
+        : const <String, dynamic>{};
+    final fallbackSla = parsedItems.where((item) => item.slaRisk).length;
+    final fallbackExceptions = parsedItems
+        .where((item) => item.exception)
+        .length;
     return AuditHome(
-      summary: summary is Map
-          ? AuditHomeSummary.fromJson(Map<String, dynamic>.from(summary))
-          : const AuditHomeSummary(todo: 0, waiting: 0, overdue: 0, total: 0),
-      items: items is List
-          ? [
-              for (final item in items)
-                if (item is Map)
-                  AuditHomeItem.fromJson(Map<String, dynamic>.from(item)),
-            ]
-          : const [],
+      summary: AuditHomeSummary(
+        todo: _int(parsedSummary['todo']),
+        waiting: _int(parsedSummary['waiting']),
+        overdue: _int(parsedSummary['overdue']),
+        slaRisk: parsedSummary.containsKey('sla_risk')
+            ? _int(parsedSummary['sla_risk'])
+            : fallbackSla,
+        exceptions: parsedSummary.containsKey('exceptions')
+            ? _int(parsedSummary['exceptions'])
+            : fallbackExceptions,
+        total: _int(parsedSummary['total']),
+      ),
+      items: parsedItems,
       progress: progress is Map
           ? AuditHomeProgress.fromJson(Map<String, dynamic>.from(progress))
           : const AuditHomeProgress(target: 0, actual: 0, percent: 0),

@@ -7,7 +7,7 @@ import '../../support/fixtures.dart';
 void main() {
   test('maps statuses to buckets per module', () {
     expect(homeBucketFor(MobileModule.audit, 'completed'), HomeStatusBucket.done);
-    expect(homeBucketFor(MobileModule.audit, 'submitted'), HomeStatusBucket.waiting);
+    expect(homeBucketFor(MobileModule.audit, 'in_progress'), HomeStatusBucket.active);
     expect(homeBucketFor(MobileModule.fiveS, 'score_calculation'), HomeStatusBucket.active);
     expect(homeBucketFor(MobileModule.p3, 'verification'), HomeStatusBucket.waiting);
     expect(homeBucketFor(MobileModule.capa, 'closed'), HomeStatusBucket.done);
@@ -18,7 +18,7 @@ void main() {
   test('counts all tasks into buckets', () {
     final counts = countsFor([
       homeTaskFixture(module: MobileModule.audit, status: 'completed'),
-      homeTaskFixture(module: MobileModule.audit, status: 'submitted'),
+      homeTaskFixture(module: MobileModule.p3, status: 'verification'),
       homeTaskFixture(module: MobileModule.audit, status: 'cancelled'),
     ]);
     expect(counts.done, 1);

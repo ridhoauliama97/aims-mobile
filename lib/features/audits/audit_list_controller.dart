@@ -110,7 +110,7 @@ class AuditListController extends AsyncNotifier<AuditListState> {
 }
 
 const _upcomingStatuses = {'draft', 'planned', 'scheduled', 'rescheduled'};
-const _runningStatuses = {'in_progress', 'submitted', 'verification'};
+const _runningStatuses = {'in_progress'};
 const _doneStatuses = {'completed', 'closed'};
 
 List<AuditPlanSummary> filterUpcoming(List<AuditPlanSummary> plans) =>

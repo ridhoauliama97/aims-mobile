@@ -38,7 +38,7 @@ const _moduleRoles = <MobileModule, Set<String>>{
     'P3_VERIFIER',
     'P3_LEADER',
   },
-  MobileModule.capa: {'CAPA_VERIFIER', 'FINDING_OWNER'},
+  MobileModule.capa: {'CAPA_VERIFIER', 'FINDING_OWNER', 'AUDITOR'},
 };
 
 const _moduleReadPermissions = <MobileModule, Set<String>>{
@@ -86,13 +86,8 @@ List<MobileModule> mobileModulesFor(UserProfile profile) {
   ];
 }
 
-String? homeLandingLocation(List<MobileModule> modules) {
-  if (modules.length != 1) {
-    return null;
-  }
-  final module = modules.single;
-  return module == MobileModule.audit ? '/home' : module.route;
-}
+String? homeLandingLocation(List<MobileModule> modules) =>
+    modules.isEmpty ? null : '/home';
 
 bool canReadReports(UserProfile profile) =>
     profile.permissions.contains('reports:read');

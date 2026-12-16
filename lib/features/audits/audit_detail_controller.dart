@@ -40,17 +40,11 @@ class AuditDetailState {
   bool get canCancel =>
       plan.actions.any((action) => action.actionCode == 'cancel');
 
+  bool get canPlan =>
+      plan.actions.any((action) => action.actionCode == 'plan');
+
   bool get canSubmit =>
       plan.execution != null && plan.actions.any((action) => action.actionCode == 'submit');
-
-  bool get canBeginVerification =>
-      plan.actions.any((action) => action.actionCode == 'begin_verification');
-
-  bool get canVerify =>
-      plan.actions.any((action) => action.actionCode == 'verify');
-
-  bool get canReject =>
-      plan.actions.any((action) => action.actionCode == 'reject');
 
   bool get canClose =>
       plan.actions.any((action) => action.actionCode == 'close');
@@ -238,22 +232,6 @@ class AuditDetailController extends AsyncNotifier<AuditDetailState> {
       );
       return false;
     }
-  }
-
-  Future<bool> approve() async {
-    final status = state.value?.plan.summary.status;
-    if (status == 'submitted' && !await transition('begin_verification')) {
-      return false;
-    }
-    return transition('verify');
-  }
-
-  Future<bool> reject(String comment) async {
-    final status = state.value?.plan.summary.status;
-    if (status == 'submitted' && !await transition('begin_verification')) {
-      return false;
-    }
-    return transition('reject', comment: comment);
   }
 
   void clearSubmitError() {

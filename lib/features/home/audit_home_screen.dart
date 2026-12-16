@@ -10,7 +10,9 @@ import '../../data/models/audit_home.dart';
 import '../audits/audit_plan_draft_store.dart';
 import '../auth/permissions.dart';
 import '../session/session_controller.dart';
+import 'home_personal.dart';
 import 'home_providers.dart';
+import 'widgets/home_universal.dart';
 
 enum _AuditFilter { all, todo, waiting, overdue, slaRisk, exception }
 
@@ -27,21 +29,30 @@ class _AuditHomeScreenState extends ConsumerState<AuditHomeScreen> {
   Future<void> _refresh() async {
     ref.invalidate(auditPlanDraftProvider);
     ref.invalidate(auditHomeProvider);
+    ref.invalidate(homeWorkProvider);
     try {
       await ref.read(auditHomeProvider.future);
     } catch (_) {}
   }
 
-  Future<void> _openRoute(String path) async {
+  Future<void> _openRoute(String path, {String? label}) async {
+    await ref
+        .read(homePersonalProvider.notifier)
+        .recordRecent(label ?? path, path);
+    if (!mounted) {
+      return;
+    }
     await context.push<void>(path);
     if (!mounted) {
       return;
     }
     ref.invalidate(auditHomeProvider);
     ref.invalidate(auditPlanDraftProvider);
+    ref.invalidate(homeWorkProvider);
   }
 
-  Future<void> _openWizard() => _openRoute('/audits/new');
+  Future<void> _openWizard() =>
+      _openRoute('/audits/new', label: 'Rencana audit baru');
 
   Future<void> _discardDraft() async {
     await ref.read(auditPlanDraftStoreProvider)?.clear();
@@ -152,7 +163,10 @@ class _AuditHomeScreenState extends ConsumerState<AuditHomeScreen> {
                   if (next != null) ...[
                     _NextBestActionCard(
                       item: next,
-                      onTap: () => _openRoute('/audits/${next.id}'),
+                      onTap: () => _openRoute(
+                        '/audits/${next.id}',
+                        label: '${next.code} ${next.title}',
+                      ),
                     ),
                     const SizedBox(height: 14),
                   ],
@@ -205,7 +219,10 @@ class _AuditHomeScreenState extends ConsumerState<AuditHomeScreen> {
                     for (final item in items) ...[
                       _AuditWorkCard(
                         item: item,
-                        onTap: () => _openRoute('/audits/${item.id}'),
+                        onTap: () => _openRoute(
+                          '/audits/${item.id}',
+                          label: '${item.code} ${item.title}',
+                        ),
                       ),
                       const SizedBox(height: 10),
                     ],
@@ -213,11 +230,21 @@ class _AuditHomeScreenState extends ConsumerState<AuditHomeScreen> {
                   Center(
                     child: TextButton(
                       key: const ValueKey('audit-see-all'),
-                      onPressed: () => _openRoute('/audits'),
+                      onPressed: () =>
+                          _openRoute('/audits', label: 'Semua audit'),
                       child: const Text('Lihat semua audit'),
                     ),
                   ),
                 ];
+              },
+            ),
+            const SizedBox(height: 18),
+            HomeUniversalSections(
+              showSummary: false,
+              showTarget: false,
+              onReturned: () async {
+                ref.invalidate(auditHomeProvider);
+                ref.invalidate(homeWorkProvider);
               },
             ),
           ],

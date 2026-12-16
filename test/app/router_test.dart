@@ -4,6 +4,7 @@ import 'package:aims_mobile/app/router.dart';
 import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/data/models/audit_home.dart';
 import 'package:aims_mobile/data/models/home_dashboard.dart';
+import 'package:aims_mobile/data/models/home_work.dart';
 import 'package:aims_mobile/features/audits/audit_list_controller.dart';
 import 'package:aims_mobile/features/five_s/five_s_list_controller.dart';
 import 'package:aims_mobile/features/home/home_providers.dart';
@@ -72,6 +73,7 @@ ProviderContainer _container({
         }
         return snapshots;
       }),
+      homeWorkProvider.overrideWith((ref) async => const HomeWork()),
       auditHomeProvider.overrideWith((ref) async => AuditHome.empty),
       auditPlanDraftProvider.overrideWith((ref) async => null),
     ],
@@ -147,7 +149,7 @@ void main() {
     expect(find.text('Audit Saya'), findsNothing);
   });
 
-  testWidgets('single-module 5S user keeps Beranda redirected to 5S', (
+  testWidgets('single-module 5S user lands on Beranda with the 5S module', (
     tester,
   ) async {
     final profile = profileWith(
@@ -161,8 +163,11 @@ void main() {
     await _pump(tester, container);
     container.read(routerProvider).go('/home');
     await tester.pumpAndSettle();
-    expect(find.text('5S'), findsOneWidget);
-    expect(find.text('Akan datang'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('Beranda')),
+      findsOneWidget,
+    );
+    expect(find.text('5S'), findsWidgets);
     expect(find.text('Audit Internal'), findsNothing);
   });
 
@@ -179,6 +184,7 @@ void main() {
         fiveSAreasProvider.overrideWith((ref) async => const []),
         syncControllerProvider.overrideWith(FakeSyncController.new),
         homeDashboardProvider.overrideWith((ref) async => const []),
+        homeWorkProvider.overrideWith((ref) async => const HomeWork()),
         auditHomeProvider.overrideWith((ref) async => AuditHome.empty),
         auditPlanDraftProvider.overrideWith((ref) async => null),
         brandingProvider.overrideWith((ref) async => brandingFixture),
