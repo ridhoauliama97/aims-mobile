@@ -23,6 +23,9 @@ class FindingRepository {
   Future<Finding> create(FindingDraft draft) =>
       mapDioFailure(() => _api.create(draft));
 
+  Future<Finding> update(String id, Map<String, dynamic> payload) =>
+      mapDioFailure(() => _api.update(id, payload));
+
   Future<FindingDetail> detail(String id) =>
       mapDioFailure(() => _api.detail(id));
 

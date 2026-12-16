@@ -82,6 +82,7 @@ class AuditDetailController extends AsyncNotifier<AuditDetailState> {
   AuditDetailController(this.planId);
 
   final String planId;
+  AuditScheduleDraft? _pendingSchedule;
 
   @override
   Future<AuditDetailState> build() async {
@@ -124,8 +125,13 @@ class AuditDetailController extends AsyncNotifier<AuditDetailState> {
       current.copyWith(transitioning: true, clearTransitionError: true),
     );
     try {
-      await repository.addSchedule(planId, schedule);
+      final pending = _pendingSchedule;
+      if (pending == null || !_sameSchedule(pending, schedule)) {
+        await repository.addSchedule(planId, schedule);
+        _pendingSchedule = schedule;
+      }
       await repository.transitionPlan(planId, 'schedule');
+      _pendingSchedule = null;
       final plan = await repository.detail(planId);
       state = AsyncData(AuditDetailState(plan: plan));
       await ref.read(auditListControllerProvider.notifier).refresh(silent: true);
@@ -241,6 +247,11 @@ class AuditDetailController extends AsyncNotifier<AuditDetailState> {
     }
   }
 }
+
+bool _sameSchedule(AuditScheduleDraft a, AuditScheduleDraft b) =>
+    a.scheduledStart == b.scheduledStart &&
+    a.scheduledEnd == b.scheduledEnd &&
+    (a.location?.trim() ?? '') == (b.location?.trim() ?? '');
 
 String? autoSelectedVersion(List<ChecklistTemplate> templates) {
   final eligible = templates

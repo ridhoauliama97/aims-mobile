@@ -140,10 +140,11 @@ void main() {
       planFixture('g', status: 'scheduled'),
       planFixture('h', status: 'submitted'),
       planFixture('i', status: 'completed'),
+      planFixture('j', status: 'cancelled'),
     ];
 
     expect(filterUpcoming(plans).map((plan) => plan.id), ['a', 'b', 'f', 'g']);
     expect(filterRunning(plans).map((plan) => plan.id), ['c']);
-    expect(filterDone(plans).map((plan) => plan.id), ['d', 'i']);
+    expect(filterDone(plans).map((plan) => plan.id), ['d', 'i', 'j']);
   });
 }

@@ -853,6 +853,7 @@ class FakeCapaApi implements CapaApi {
   int detailCalls = 0;
   int updateCalls = 0;
   int rootCauseCalls = 0;
+  int updateRootCauseCalls = 0;
   int deleteRootCauseCalls = 0;
   int dueDateCalls = 0;
   int transitionCalls = 0;
@@ -866,6 +867,8 @@ class FakeCapaApi implements CapaApi {
   final Map<String?, PageResult<CapaSummary>> pagesBySource = {};
   Map<String, dynamic>? lastUpdate;
   Map<String, dynamic>? lastRootCause;
+  String? lastUpdateRootCauseId;
+  Map<String, dynamic>? lastUpdateRootCause;
   String? lastTransition;
   String? createCapaFindingId;
   Map<String, dynamic>? lastCreateCapaPayload;
@@ -941,6 +944,28 @@ class FakeCapaApi implements CapaApi {
       throw rootCauseError!;
     }
     return rootCauseResult ?? capaRootCauseFixture();
+  }
+
+  @override
+  Future<CapaRootCause> updateRootCause(
+    String id,
+    String rootCauseId,
+    Map<String, dynamic> payload,
+  ) async {
+    updateRootCauseCalls += 1;
+    lastUpdateRootCauseId = rootCauseId;
+    lastUpdateRootCause = payload;
+    if (rootCauseError != null) {
+      throw rootCauseError!;
+    }
+    return CapaRootCause(
+      id: rootCauseId,
+      method: payload['method'] as String?,
+      causeDescription:
+          payload['cause_description'] as String? ?? 'Akar masalah',
+      isPrimary: payload['is_primary'] as bool? ?? false,
+      sequenceNo: null,
+    );
   }
 
   @override
@@ -1118,8 +1143,12 @@ class FakeFindingApi implements FindingApi {
   int myFindingsCalls = 0;
   int detailCalls = 0;
   int createCalls = 0;
+  int updateCalls = 0;
   int transitionCalls = 0;
   FindingDraft? lastCreate;
+  Map<String, dynamic>? lastUpdate;
+  Finding? updateResult;
+  Object? updateError;
   String? lastTransitionAction;
   String? lastComment;
   String? lastAssigneeUserId;
@@ -1156,6 +1185,25 @@ class FakeFindingApi implements FindingApi {
       throw error!;
     }
     return createResult ?? findingFixture(id: 'created');
+  }
+
+  @override
+  Future<Finding> update(
+    String id,
+    Map<String, dynamic> payload,
+  ) async {
+    updateCalls += 1;
+    lastUpdate = payload;
+    if (updateError != null) {
+      throw updateError!;
+    }
+    return updateResult ??
+        Finding(
+          id: id,
+          findingNo: 'FND-2026-0001',
+          status: 'assigned',
+          title: payload['title'] as String? ?? 'Temuan',
+        );
   }
 
   @override

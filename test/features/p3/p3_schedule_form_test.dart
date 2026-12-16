@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:aims_mobile/app/data_providers.dart';
+import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/p3_cache.dart';
 import 'package:aims_mobile/data/models/lookup_option.dart';
@@ -38,14 +39,35 @@ const incompleteLsw = LeaderStandardWorkRef(
   evidenceExpectation: 'Checklist shift.',
 );
 
+Map<String, dynamic> _templateDetail({int incomplete = 0}) => {
+  'selected_version': {
+    'status': 'published',
+    'criteria': [
+      {
+        'acceptance_criteria': 'Sesuai standar',
+        'evidence_required': true,
+        'evidence_guidance': 'Foto bukti',
+      },
+      if (incomplete > 0)
+        {
+          'acceptance_criteria': '',
+          'evidence_required': true,
+          'evidence_guidance': '',
+        },
+    ],
+  },
+};
+
 Future<FakeP3Api> pumpP3Form(
   WidgetTester tester, {
   required LeaderStandardWorkRef lsw,
+  Map<String, dynamic>? templateDetail,
 }) async {
   final dir = Directory.systemTemp.createTempSync('aims-p3-form');
   addTearDown(() => dir.delete(recursive: true));
   final api = FakeP3Api()..lswResult = lsw;
   final lookups = FakeLookupApi()
+    ..rawResult['tpl-1'] = templateDetail ?? _templateDetail()
     ..optionsResult['/leader-standard-work'] = [
       LookupOption(
         id: lsw.id,
@@ -161,5 +183,52 @@ void main() {
 
     expect(api.createCalls, 0);
     expect(api.scheduleCalls, 0);
+  });
+
+  testWidgets('blocks a template with incomplete criteria', (tester) async {
+    final api = await pumpP3Form(
+      tester,
+      lsw: completeLsw,
+      templateDetail: _templateDetail(incomplete: 1),
+    );
+
+    await selectLsw(tester);
+    await selectTemplate(tester);
+    await selectAssessor(tester);
+
+    expect(
+      find.textContaining('kriteria template belum memiliki'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(api.createCalls, 0);
+    expect(api.scheduleCalls, 0);
+  });
+
+  testWidgets('retries scheduling without creating a second schedule', (
+    tester,
+  ) async {
+    final api = (await pumpP3Form(tester, lsw: completeLsw))
+      ..scheduleError = const AppFailure(message: 'Jaringan putus');
+
+    await selectLsw(tester);
+    await selectTemplate(tester);
+    await selectAssessor(tester);
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(api.createCalls, 1);
+    expect(api.scheduleCalls, 1);
+    expect(find.text('Jadwalkan Ulang'), findsOneWidget);
+
+    api.scheduleError = null;
+    await tester.tap(find.text('Jadwalkan Ulang'));
+    await tester.pumpAndSettle();
+
+    expect(api.createCalls, 1);
+    expect(api.scheduleCalls, 2);
+    expect(find.text('Buka form'), findsOneWidget);
   });
 }

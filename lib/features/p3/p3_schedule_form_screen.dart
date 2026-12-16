@@ -11,6 +11,8 @@ import '../../core/widgets/scrollable_page.dart';
 import '../../core/widgets/sticky_action_bar.dart';
 import '../../data/models/lookup_option.dart';
 import '../../data/models/p3_schedule.dart';
+import '../../data/models/schedule_create_failure.dart';
+import '../../data/models/template_readiness.dart';
 
 class P3ScheduleFormScreen extends ConsumerStatefulWidget {
   const P3ScheduleFormScreen({super.key});
@@ -31,7 +33,10 @@ class _P3ScheduleFormScreenState extends ConsumerState<P3ScheduleFormScreen> {
   String? _lswContextError;
   String? _templateError;
   String? _assessorError;
+  String? _retryError;
+  String? _createdId;
   bool _loadingLsw = false;
+  bool _checkingTemplate = false;
   bool _saving = false;
 
   static DateTime _defaultStart() {
@@ -93,16 +98,47 @@ class _P3ScheduleFormScreenState extends ConsumerState<P3ScheduleFormScreen> {
   }
 
   Future<void> _pickTemplate() async {
+    if (_createdId != null) {
+      return;
+    }
     final option = await showLookupSheet(
       context,
       path: '/p3-templates',
       title: 'Pilih template P3',
     );
-    if (option != null && mounted) {
+    if (option == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _template = option;
+      _templateError = null;
+      _checkingTemplate = true;
+    });
+    try {
+      final detail = await ref
+          .read(lookupRepositoryProvider)
+          .raw('/p3-templates', option.id);
+      if (!mounted) {
+        return;
+      }
       setState(() {
-        _template = option;
-        _templateError = null;
+        _templateError = templateReadinessIssue(detail);
+        _checkingTemplate = false;
       });
+    } on AppFailure catch (failure) {
+      if (mounted) {
+        setState(() {
+          _templateError = failure.message;
+          _checkingTemplate = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _templateError = 'Tidak dapat memeriksa template P3.';
+          _checkingTemplate = false;
+        });
+      }
     }
   }
 
@@ -121,6 +157,9 @@ class _P3ScheduleFormScreenState extends ConsumerState<P3ScheduleFormScreen> {
   }
 
   Future<void> _pickSchedule() async {
+    if (_createdId != null) {
+      return;
+    }
     final date = await showDatePicker(
       context: context,
       initialDate: _scheduledStart,
@@ -158,70 +197,125 @@ class _P3ScheduleFormScreenState extends ConsumerState<P3ScheduleFormScreen> {
     if (lsw.organizationUnitId == null) {
       return 'Leader Standard Work belum menetapkan unit organisasi.';
     }
+    if (lsw.teachingObjective?.trim().isEmpty ?? true) {
+      return 'Leader Standard Work belum memiliki tujuan assessment.';
+    }
+    if (lsw.successCriteria?.trim().isEmpty ?? true) {
+      return 'Leader Standard Work belum memiliki kriteria keberhasilan.';
+    }
+    if (lsw.evidenceExpectation?.trim().isEmpty ?? true) {
+      return 'Leader Standard Work belum memiliki ekspektasi bukti.';
+    }
     return null;
   }
 
   Future<void> _save() async {
-    final lsw = _lsw;
-    final template = _template;
-    final assessor = _assessor;
-    setState(() {
-      _lswFieldError = lsw == null ? 'Leader Standard Work wajib dipilih' : null;
-      _templateError = template == null ? 'Template P3 wajib dipilih' : null;
-      _assessorError = assessor == null ? 'Assessor wajib dipilih' : null;
-    });
-    if (lsw == null || template == null || assessor == null) {
-      return;
-    }
-    final contextError = _missingContext(lsw);
-    if (contextError != null) {
-      setState(() => _lswContextError = contextError);
-      return;
-    }
-    final versionId = template.raw['current_version_id'] as String?;
-    if (versionId == null || versionId.isEmpty) {
-      setState(() => _templateError = 'Template belum memiliki versi terbit.');
+    if (_saving) {
       return;
     }
     final repository = ref.read(p3RepositoryProvider);
     if (repository == null) {
       return;
     }
-    setState(() => _saving = true);
-    try {
-      await repository.createSchedule(
-        P3ScheduleDraft(
-          leaderEmployeeId: lsw.employeeId!,
-          leaderStandardWorkId: lsw.id,
-          templateVersionId: versionId,
-          title: _titleController.text,
-          scheduledStart: _scheduledStart,
-          assessorUserId: assessor.id,
-          organizationUnitId: lsw.organizationUnitId,
-          qmsProfileId: lsw.qmsProfileId,
-          qmsOperationalControlId: lsw.qmsOperationalControlId,
-          assessmentObjective: lsw.teachingObjective,
-          successCriteria: lsw.successCriteria,
-          evidenceExpectation: lsw.evidenceExpectation,
-        ),
-      );
-      if (!mounted) {
+    final createdId = _createdId;
+    if (createdId == null) {
+      final lsw = _lsw;
+      final template = _template;
+      final assessor = _assessor;
+      setState(() {
+        _lswFieldError = lsw == null
+            ? 'Leader Standard Work wajib dipilih'
+            : null;
+        _templateError = template == null
+            ? 'Template P3 wajib dipilih'
+            : _templateError;
+        _assessorError = assessor == null ? 'Assessor wajib dipilih' : null;
+      });
+      if (lsw == null ||
+          template == null ||
+          assessor == null ||
+          _checkingTemplate ||
+          _templateError != null) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Jadwal P3 dibuat dan dijadwalkan.')),
-      );
-      Navigator.of(context).pop(true);
+      final contextError = _missingContext(lsw);
+      if (contextError != null) {
+        setState(() => _lswContextError = contextError);
+        return;
+      }
+      final versionId = template.raw['current_version_id'] as String?;
+      if (versionId == null || versionId.isEmpty) {
+        setState(
+          () => _templateError = 'Template belum memiliki versi terbit.',
+        );
+        return;
+      }
+      setState(() => _saving = true);
+      try {
+        await repository.createSchedule(
+          P3ScheduleDraft(
+            leaderEmployeeId: lsw.employeeId!,
+            leaderStandardWorkId: lsw.id,
+            templateVersionId: versionId,
+            title: _titleController.text,
+            scheduledStart: _scheduledStart,
+            assessorUserId: assessor.id,
+            organizationUnitId: lsw.organizationUnitId,
+            qmsProfileId: lsw.qmsProfileId,
+            qmsOperationalControlId: lsw.qmsOperationalControlId,
+            assessmentObjective: lsw.teachingObjective,
+            successCriteria: lsw.successCriteria,
+            evidenceExpectation: lsw.evidenceExpectation,
+          ),
+        );
+        _finish('Jadwal P3 dibuat dan dijadwalkan.');
+      } on ScheduleCreateFailure catch (failure) {
+        if (!mounted) {
+          return;
+        }
+        final cause = failure.cause;
+        final reason = cause is AppFailure
+            ? cause.message
+            : 'Jadwal P3 gagal dijadwalkan.';
+        setState(() {
+          _createdId = failure.scheduleId;
+          _retryError =
+              'Jadwal tersimpan sebagai draf, gagal dijadwalkan: $reason. Tekan Simpan untuk mencoba lagi.';
+        });
+      } on AppFailure catch (failure) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(failure.message)));
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Tidak dapat menyimpan jadwal P3.')),
+          );
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _saving = false);
+        }
+      }
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _retryError = null;
+    });
+    try {
+      await repository.schedule(createdId);
+      _finish('Jadwal P3 dijadwalkan.');
     } on AppFailure catch (failure) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(failure.message)));
+        setState(() => _retryError = failure.message);
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Tidak dapat menyimpan jadwal P3.')),
+        setState(
+          () => _retryError = 'Tidak dapat menjadwalkan jadwal P3.',
         );
       }
     } finally {
@@ -229,6 +323,16 @@ class _P3ScheduleFormScreenState extends ConsumerState<P3ScheduleFormScreen> {
         setState(() => _saving = false);
       }
     }
+  }
+
+  void _finish(String message) {
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+    Navigator.of(context).pop(true);
   }
 
   @override
@@ -255,12 +359,16 @@ class _P3ScheduleFormScreenState extends ConsumerState<P3ScheduleFormScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (_retryError != null) ...[
+                          _Warning(text: _retryError!),
+                          const SizedBox(height: 12),
+                        ],
                         _PickerField(
                           label: 'Leader Standard Work',
                           hint: 'Pilih Leader Standard Work',
                           value: _lswOption?.label,
                           error: _lswFieldError,
-                          onTap: _pickLsw,
+                          onTap: _createdId == null ? _pickLsw : null,
                         ),
                         if (_loadingLsw) ...[
                           const SizedBox(height: 6),
@@ -276,11 +384,16 @@ class _P3ScheduleFormScreenState extends ConsumerState<P3ScheduleFormScreen> {
                           hint: 'Pilih template P3',
                           value: _template?.label,
                           error: _templateError,
-                          onTap: _pickTemplate,
+                          onTap: _createdId == null ? _pickTemplate : null,
                         ),
+                        if (_checkingTemplate) ...[
+                          const SizedBox(height: 6),
+                          const LinearProgressIndicator(minHeight: 2),
+                        ],
                         const SizedBox(height: 14),
                         TextField(
                           controller: _titleController,
+                          enabled: _createdId == null,
                           textInputAction: TextInputAction.next,
                           decoration: _decoration(
                             label: 'Judul (opsional)',
@@ -292,7 +405,7 @@ class _P3ScheduleFormScreenState extends ConsumerState<P3ScheduleFormScreen> {
                           label: 'Jadwal mulai',
                           hint: 'Pilih tanggal dan waktu',
                           value: formatDateTime(_scheduledStart),
-                          onTap: _pickSchedule,
+                          onTap: _createdId == null ? _pickSchedule : null,
                         ),
                         const SizedBox(height: 14),
                         _PickerField(
@@ -300,7 +413,7 @@ class _P3ScheduleFormScreenState extends ConsumerState<P3ScheduleFormScreen> {
                           hint: 'Pilih assessor',
                           value: _assessor?.label,
                           error: _assessorError,
-                          onTap: _pickAssessor,
+                          onTap: _createdId == null ? _pickAssessor : null,
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -328,14 +441,16 @@ class _P3ScheduleFormScreenState extends ConsumerState<P3ScheduleFormScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: FilledButton(
-                    onPressed: _saving || _loadingLsw ? null : _save,
+                    onPressed: _saving || _loadingLsw || _checkingTemplate
+                        ? null
+                        : _save,
                     child: _saving
                         ? const SizedBox(
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('Simpan'),
+                        : Text(_createdId == null ? 'Simpan' : 'Jadwalkan Ulang'),
                   ),
                 ),
               ],
@@ -413,7 +528,7 @@ class _PickerField extends StatelessWidget {
   final String hint;
   final String? value;
   final String? error;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

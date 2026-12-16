@@ -92,6 +92,32 @@ void main() {
     );
   });
 
+  test('updateRootCause calls the API and refreshes the detail', () async {
+    await cache.saveDetail(capaDetailFixture(withRootCause: true));
+    final api = FakeCapaApi()
+      ..detailResult = capaDetailFixture(withRootCause: true);
+    container = makeContainer(api);
+    await container.read(capaDetailControllerProvider('c1').future);
+
+    final ok = await container
+        .read(capaDetailControllerProvider('c1').notifier)
+        .updateRootCause(
+          'r1',
+          'Akar masalah baru',
+          method: 'Fishbone',
+          isPrimary: true,
+        );
+
+    expect(ok, isTrue);
+    expect(api.updateRootCauseCalls, 1);
+    expect(api.lastUpdateRootCauseId, 'r1');
+    expect(api.lastUpdateRootCause, {
+      'cause_description': 'Akar masalah baru',
+      'method': 'Fishbone',
+      'is_primary': true,
+    });
+  });
+
   testWidgets('add dialog validates and returns the root cause', (tester) async {
     final added = <String>[];
     await tester.pumpWidget(
@@ -122,6 +148,43 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(added, ['Tidak ada PIC']);
+  });
+
+  testWidgets('edit asks for a new cause and returns the changes', (
+    tester,
+  ) async {
+    final edited = <({String id, String description, String? method, bool primary})>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CapaRootCausesCard(
+            rootCauses: [capaRootCauseFixture()],
+            enabled: true,
+            onAdd: (_, {method, isPrimary = false}) async => true,
+            onEdit: (id, description, {method, isPrimary = false}) async {
+              edited.add((
+                id: id,
+                description: description,
+                method: method,
+                primary: isPrimary,
+              ));
+              return true;
+            },
+            onDelete: (_) async => true,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byTooltip('Ubah akar masalah'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Akar masalah baru');
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(edited.single.id, 'r1');
+    expect(edited.single.description, 'Akar masalah baru');
+    expect(edited.single.primary, isTrue);
   });
 
   testWidgets('delete asks for confirmation', (tester) async {

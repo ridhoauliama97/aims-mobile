@@ -23,6 +23,7 @@ class FiveSScheduleState {
   final AppFailure? refreshError;
 
   bool get canStart => schedule.canStart;
+  bool get canSchedule => schedule.canSchedule;
   bool get canComplete => schedule.canComplete;
   bool get canEvaluateGaps => schedule.canEvaluateGaps;
 
@@ -104,6 +105,29 @@ class FiveSScheduleController extends AsyncNotifier<FiveSScheduleState> {
     } on AppFailure catch (failure) {
       state = AsyncData(current.copyWith(starting: false, startError: failure));
       return null;
+    }
+  }
+
+  Future<bool> scheduleNow() async {
+    final current = state.value;
+    final repository = ref.read(fiveSRepositoryProvider);
+    if (current == null || repository == null || !current.canSchedule) {
+      return false;
+    }
+    state = AsyncData(
+      current.copyWith(transitioning: true, clearTransitionError: true),
+    );
+    try {
+      await repository.schedule(scheduleId);
+      final fresh = await repository.refreshSchedule(scheduleId);
+      state = AsyncData(FiveSScheduleState(schedule: fresh));
+      ref.invalidate(fiveSListControllerProvider);
+      return true;
+    } on AppFailure catch (failure) {
+      state = AsyncData(
+        current.copyWith(transitioning: false, transitionError: failure),
+      );
+      return false;
     }
   }
 

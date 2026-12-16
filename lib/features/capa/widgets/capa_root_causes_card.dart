@@ -17,6 +17,7 @@ class CapaRootCausesCard extends StatelessWidget {
     required this.enabled,
     required this.onAdd,
     required this.onDelete,
+    this.onEdit,
     this.disabledMessage,
   });
 
@@ -24,17 +25,40 @@ class CapaRootCausesCard extends StatelessWidget {
   final bool enabled;
   final CapaRootCauseAdd onAdd;
   final Future<bool> Function(String rootCauseId) onDelete;
+  final Future<bool> Function(
+    String rootCauseId,
+    String description, {
+    String? method,
+    bool isPrimary,
+  })?
+  onEdit;
   final String? disabledMessage;
 
   Future<void> _add(BuildContext context) async {
     final result = await showDialog<({String description, String? method, bool isPrimary})>(
       context: context,
-      builder: (context) => const _AddRootCauseDialog(),
+      builder: (context) => const _RootCauseDialog(),
     );
     if (result == null) {
       return;
     }
     await onAdd(
+      result.description,
+      method: result.method,
+      isPrimary: result.isPrimary,
+    );
+  }
+
+  Future<void> _edit(BuildContext context, CapaRootCause cause) async {
+    final result = await showDialog<({String description, String? method, bool isPrimary})>(
+      context: context,
+      builder: (context) => _RootCauseDialog(existing: cause),
+    );
+    if (result == null) {
+      return;
+    }
+    await onEdit?.call(
+      cause.id,
       result.description,
       method: result.method,
       isPrimary: result.isPrimary,
@@ -130,6 +154,12 @@ class CapaRootCausesCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (enabled && onEdit != null)
+                  IconButton(
+                    tooltip: 'Ubah akar masalah',
+                    onPressed: () => _edit(context, cause),
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                  ),
                 if (enabled)
                   IconButton(
                     tooltip: 'Hapus akar masalah',
@@ -144,18 +174,30 @@ class CapaRootCausesCard extends StatelessWidget {
   }
 }
 
-class _AddRootCauseDialog extends StatefulWidget {
-  const _AddRootCauseDialog();
+class _RootCauseDialog extends StatefulWidget {
+  const _RootCauseDialog({this.existing});
+
+  final CapaRootCause? existing;
 
   @override
-  State<_AddRootCauseDialog> createState() => _AddRootCauseDialogState();
+  State<_RootCauseDialog> createState() => _RootCauseDialogState();
 }
 
-class _AddRootCauseDialogState extends State<_AddRootCauseDialog> {
-  final _description = TextEditingController();
-  final _method = TextEditingController();
-  bool _primary = false;
+class _RootCauseDialogState extends State<_RootCauseDialog> {
+  late final TextEditingController _description;
+  late final TextEditingController _method;
+  late bool _primary;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _description = TextEditingController(
+      text: widget.existing?.causeDescription ?? '',
+    );
+    _method = TextEditingController(text: widget.existing?.method ?? '');
+    _primary = widget.existing?.isPrimary ?? false;
+  }
 
   @override
   void dispose() {
@@ -180,7 +222,7 @@ class _AddRootCauseDialogState extends State<_AddRootCauseDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Tambah akar masalah'),
+      title: Text(widget.existing == null ? 'Tambah akar masalah' : 'Ubah akar masalah'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

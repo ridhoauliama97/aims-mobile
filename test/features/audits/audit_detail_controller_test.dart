@@ -97,6 +97,33 @@ void main() {
     );
   });
 
+  test('a failed schedule transition retries without adding a duplicate schedule', () async {
+    api.detailResult = detailFixture(status: 'planned', actions: ['schedule']);
+    await container.read(auditDetailControllerProvider('p1').future);
+    final draft = AuditScheduleDraft(
+      scheduledStart: DateTime(2026, 12, 17, 8),
+      scheduledEnd: DateTime(2026, 12, 17, 12),
+    );
+    api.transitionErrors['schedule'] = const AppFailure(
+      message: 'Jadwal gagal dikonfirmasi.',
+    );
+
+    final first = await container
+        .read(auditDetailControllerProvider('p1').notifier)
+        .schedule(draft);
+    expect(first, isFalse);
+    expect(api.schedules, 1);
+
+    api.transitionErrors.remove('schedule');
+    api.detailResult = detailFixture(status: 'scheduled', actions: ['start']);
+    final retry = await container
+        .read(auditDetailControllerProvider('p1').notifier)
+        .schedule(draft);
+    expect(retry, isTrue);
+    expect(api.schedules, 1);
+    expect(api.transitions, ['schedule', 'schedule']);
+  });
+
   test('start calls the API, refetches detail, and returns the execution id', () async {
     api.detailResult = detailFixture();
     api.startResult = detailFixture(

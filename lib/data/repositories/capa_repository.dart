@@ -80,6 +80,12 @@ class CapaRepository {
     Map<String, dynamic> payload,
   ) => mapDioFailure(() => _api.addRootCause(id, payload));
 
+  Future<CapaRootCause> updateRootCause(
+    String id,
+    String rootCauseId,
+    Map<String, dynamic> payload,
+  ) => mapDioFailure(() => _api.updateRootCause(id, rootCauseId, payload));
+
   Future<void> deleteRootCause(String id, String rootCauseId) =>
       mapDioFailure(() => _api.deleteRootCause(id, rootCauseId));
 

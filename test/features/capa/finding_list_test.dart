@@ -69,6 +69,10 @@ Future<void> pumpTabs(
         path: '/capa/findings/:findingId/capa/new',
         builder: (_, _) => const Text('capa create'),
       ),
+      GoRoute(
+        path: '/capa/findings/:findingId/edit',
+        builder: (_, _) => const Text('finding edit'),
+      ),
       GoRoute(path: '/capa/:id', builder: (_, _) => const Text('capa')),
     ],
   );
@@ -207,6 +211,31 @@ void main() {
     expect(findings.transitionCalls, 1);
     expect(findings.lastTransitionAction, 'assign');
     expect(findings.lastAssigneeUserId, 'user-owner');
+  });
+
+  testWidgets('an editable finding exposes the edit action with permission', (
+    tester,
+  ) async {
+    final profile = profileWith(
+      roles: const ['FINDING_OWNER'],
+      permissions: const [
+        'findings:read',
+        'findings:update',
+        'corrective_actions:read',
+        'corrective_actions:create',
+      ],
+    );
+    final findings = FakeFindingApi()
+      ..myFindingsResult = [findingFixture(status: 'in_progress')]
+      ..detailResult = findingDetailFixture(status: 'in_progress');
+
+    await pumpTabs(tester, findings: findings, profile: profile);
+    await tester.tap(find.text('FND-2026-0001'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Ubah temuan'));
+    await tester.pumpAndSettle();
+    expect(find.text('finding edit'), findsOneWidget);
   });
 
   testWidgets('other readers see the full findings list', (tester) async {

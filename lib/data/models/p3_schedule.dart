@@ -214,6 +214,8 @@ class P3ScheduleDetail {
   bool get canStart =>
       summary.status == 'scheduled' &&
       actions.any((action) => action.actionCode == 'start');
+  bool get canSchedule =>
+      actions.any((action) => action.actionCode == 'schedule');
 
   bool get canBeginVerification =>
       actions.any((action) => action.actionCode == 'begin_verification');

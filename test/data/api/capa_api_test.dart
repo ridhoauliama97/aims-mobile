@@ -71,6 +71,17 @@ void main() {
     expect(root.isPrimary, isTrue);
     expect(adapter.lastRequest!.path, '/corrective-actions/c1/root-causes');
 
+    await api.updateRootCause('c1', 'r1', {
+      'cause_description': 'Tidak ada PIC',
+      'method': '5 Why',
+      'is_primary': true,
+    });
+    expect(adapter.lastRequest!.method, 'PATCH');
+    expect(
+      adapter.lastRequest!.path,
+      '/corrective-actions/c1/root-causes/r1',
+    );
+
     final due = FakeAdapter()
       ..respond = ResponseBody.fromString(
         '{"id":"c1","action_no":"CAPA-1","finding_id":"f1","title":"Log","status":"open","due_date":"2026-12-20"}',

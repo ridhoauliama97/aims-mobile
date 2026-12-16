@@ -90,5 +90,15 @@ void main() {
     expect(CapaFieldUpdate.description('Baru').toJson(), {
       'description': 'Baru',
     });
+    expect(
+      CapaFieldUpdate.effectivenessReviewRequired(true).toJson(),
+      {'effectiveness_review_required': true},
+    );
+    expect(
+      CapaFieldUpdate.effectivenessReviewRequired(true)
+          .applyTo(detail)
+          .effectivenessReviewRequired,
+      isTrue,
+    );
   });
 }

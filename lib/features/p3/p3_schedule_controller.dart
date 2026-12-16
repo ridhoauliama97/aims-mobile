@@ -25,6 +25,7 @@ class P3ScheduleState {
   final AppFailure? refreshError;
 
   bool get canStart => schedule.canStart && !startedUnknown;
+  bool get canSchedule => schedule.canSchedule;
   bool get canBeginVerification => schedule.canBeginVerification;
   bool get canVerify => schedule.canVerify;
   bool get canReject => schedule.canReject;
@@ -92,6 +93,29 @@ class P3ScheduleController extends AsyncNotifier<P3ScheduleState> {
       }
     } catch (_) {
       // Keep the cached schedule when a local write fails.
+    }
+  }
+
+  Future<bool> scheduleNow() async {
+    final current = state.value;
+    final repository = ref.read(p3RepositoryProvider);
+    if (current == null || repository == null || !current.canSchedule) {
+      return false;
+    }
+    state = AsyncData(
+      current.copyWith(transitioning: true, clearTransitionError: true),
+    );
+    try {
+      await repository.schedule(scheduleId);
+      final fresh = await repository.refreshSchedule(scheduleId);
+      state = AsyncData(P3ScheduleState(schedule: fresh));
+      ref.invalidate(p3ListControllerProvider);
+      return true;
+    } on AppFailure catch (failure) {
+      state = AsyncData(
+        current.copyWith(transitioning: false, transitionError: failure),
+      );
+      return false;
     }
   }
 

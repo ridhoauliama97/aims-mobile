@@ -220,6 +220,23 @@ class _CapaPlanFormState extends State<CapaPlanForm> {
             ),
           ),
         ),
+        const SizedBox(height: 4),
+        Material(
+          color: Colors.transparent,
+          child: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: widget.detail.effectivenessReviewRequired,
+            onChanged: widget.editable
+                ? (value) => widget.onChanged(
+                    CapaFieldUpdate.effectivenessReviewRequired(value),
+                  )
+                : null,
+            title: const Text('Perlu review efektivitas'),
+            subtitle: const Text(
+              'Verifikator mencatat review efektivitas sebelum menutup CAPA.',
+            ),
+          ),
+        ),
       ],
     );
   }

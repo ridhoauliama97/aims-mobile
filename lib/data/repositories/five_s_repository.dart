@@ -5,6 +5,7 @@ import '../models/five_s_assessment.dart';
 import '../models/five_s_item.dart';
 import '../models/five_s_schedule.dart';
 import '../models/page_result.dart';
+import '../models/schedule_create_failure.dart';
 
 class FiveSRepository {
   FiveSRepository(this._api, this._cache);
@@ -41,9 +42,16 @@ class FiveSRepository {
 
   Future<FiveSScheduleSummary> createSchedule(FiveSScheduleDraft draft) async {
     final summary = await mapDioFailure(() => _api.createSchedule(draft));
-    await mapDioFailure(() => _api.schedule(summary.id));
+    try {
+      await schedule(summary.id);
+    } catch (error) {
+      throw ScheduleCreateFailure(scheduleId: summary.id, cause: error);
+    }
     return summary;
   }
+
+  Future<void> schedule(String scheduleId) =>
+      mapDioFailure(() => _api.schedule(scheduleId));
 
   Future<FiveSScheduleDetail> refreshSchedule(String id) async {
     final schedule = await mapDioFailure(() => _api.detail(id));

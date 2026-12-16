@@ -12,6 +12,7 @@ import '../features/capa/capa_create_screen.dart';
 import '../features/capa/capa_detail_screen.dart';
 import '../features/capa/capa_list_screen.dart';
 import '../features/capa/finding_detail_screen.dart';
+import '../features/capa/finding_edit_screen.dart';
 import '../features/five_s/five_s_assessment_screen.dart';
 import '../features/five_s/five_s_list_screen.dart';
 import '../features/five_s/five_s_schedule_form_screen.dart';
@@ -174,6 +175,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/capa/findings/:findingId',
         builder: (context, state) => FindingDetailScreen(
+          findingId: state.pathParameters['findingId']!,
+        ),
+      ),
+      GoRoute(
+        path: '/capa/findings/:findingId/edit',
+        builder: (context, state) => FindingEditScreen(
           findingId: state.pathParameters['findingId']!,
         ),
       ),

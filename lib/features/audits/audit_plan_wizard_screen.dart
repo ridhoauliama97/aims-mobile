@@ -408,7 +408,9 @@ class _AuditPlanWizardScreenState
     if (_programme == null) missing.add('programme');
     if (_title.text.trim().isEmpty) missing.add('judul');
     if (_objective.text.trim().length < 20) missing.add('tujuan (min. 20)');
-    if (_auditType.text.trim().isEmpty) missing.add('jenis audit');
+    if (_auditType.text.trim().length < 3) {
+      missing.add('jenis audit (min. 3)');
+    }
     if (_riskBasis.text.trim().length < 20) {
       missing.add('dasar risiko (min. 20)');
     }
@@ -1262,14 +1264,17 @@ class _AuditorSheetState extends State<_AuditorSheet> {
   void _add() {
     final user = _user;
     final employee = _employee;
+    final role = _role.text.trim();
+    final statement = _statement.text.trim();
+    final competence = _competence.text.trim();
     if (user == null ||
         employee == null ||
-        _role.text.trim().isEmpty ||
-        _statement.text.trim().isEmpty ||
-        _competence.text.trim().isEmpty) {
+        role.length < 3 ||
+        statement.length < 20 ||
+        competence.length < 20) {
       setState(
         () => _error =
-            'Pengguna, employee, peran, pernyataan independensi, dan dasar kompetensi wajib diisi.',
+            'Pengguna, employee, peran (min. 3), pernyataan independensi (min. 20), dan dasar kompetensi (min. 20) wajib diisi.',
       );
       return;
     }
@@ -1284,11 +1289,11 @@ class _AuditorSheetState extends State<_AuditorSheet> {
         draft: AuditAuditorDraft(
           userId: user.id,
           employeeId: employee.id,
-          auditorRole: _role.text.trim(),
+          auditorRole: role,
           isLead: false,
           independenceConfirmed: _confirmed,
-          independenceStatement: _statement.text.trim(),
-          competenceBasis: _competence.text.trim(),
+          independenceStatement: statement,
+          competenceBasis: competence,
         ),
       ),
     );

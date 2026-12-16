@@ -218,6 +218,7 @@ class FiveSScheduleDetail {
   String get status => summary.status;
 
   bool get canStart => actions.any((action) => action.actionCode == 'start');
+  bool get canSchedule => actions.any((action) => action.actionCode == 'schedule');
   bool get canAssess => actions.any((action) => action.actionCode == 'assess');
   bool get canCalculate => actions.any((action) => action.actionCode == 'calculate');
   bool get canComplete => actions.any((action) => action.actionCode == 'complete');

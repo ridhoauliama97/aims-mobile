@@ -271,6 +271,15 @@ FiveSScheduleDetail fiveSScheduleFixture({
   String? assessmentId,
 }) {
   final actions = switch (status) {
+    'planned' => [
+      const WorkflowAction(
+        actionCode: 'schedule',
+        name: 'Jadwalkan',
+        toStateCode: 'scheduled',
+        requiresComment: false,
+        requiresEvidence: false,
+      ),
+    ],
     'scheduled' => [
       const WorkflowAction(
         actionCode: 'start',
@@ -582,6 +591,7 @@ CapaDetail capaDetailFixture({
   bool effectivenessReviewRequired = false,
   List<CapaVerification> verifications = const [],
   List<CapaEffectivenessReview> effectivenessReviews = const [],
+  List<WorkflowAction>? actions,
 }) => CapaDetail(
   id: 'c1',
   actionNo: 'CAPA-2026-0001',
@@ -608,70 +618,72 @@ CapaDetail capaDetailFixture({
   verifications: verifications,
   effectivenessReviews: effectivenessReviews,
   dueDateHistory: const [],
-  actions: switch (status) {
-    'open' => const [
-      WorkflowAction(
-        actionCode: 'analyze',
-        name: 'Analyze',
-        toStateCode: 'root_cause_analysis',
-        requiresComment: false,
-        requiresEvidence: false,
-      ),
-    ],
-    'root_cause_analysis' => const [
-      WorkflowAction(
-        actionCode: 'plan',
-        name: 'Plan',
-        toStateCode: 'action_planned',
-        requiresComment: false,
-        requiresEvidence: false,
-      ),
-    ],
-    'action_planned' => const [
-      WorkflowAction(
-        actionCode: 'implement',
-        name: 'Implement',
-        toStateCode: 'implementation',
-        requiresComment: false,
-        requiresEvidence: false,
-      ),
-    ],
-    'implementation' => const [
-      WorkflowAction(
-        actionCode: 'submit',
-        name: 'Submit',
-        toStateCode: 'submitted_for_verification',
-        requiresComment: false,
-        requiresEvidence: true,
-      ),
-    ],
-    'submitted_for_verification' => const [
-      WorkflowAction(
-        actionCode: 'begin_verification',
-        name: 'Mulai Verifikasi',
-        toStateCode: 'verification',
-        requiresComment: false,
-        requiresEvidence: false,
-      ),
-    ],
-    'verification' => const [
-      WorkflowAction(
-        actionCode: 'close',
-        name: 'Tutup CAPA',
-        toStateCode: 'closed',
-        requiresComment: false,
-        requiresEvidence: false,
-      ),
-      WorkflowAction(
-        actionCode: 'reject',
-        name: 'Tolak',
-        toStateCode: 'rejected',
-        requiresComment: true,
-        requiresEvidence: false,
-      ),
-    ],
-    _ => const [],
-  },
+  actions:
+      actions ??
+      switch (status) {
+        'open' => const [
+          WorkflowAction(
+            actionCode: 'analyze',
+            name: 'Analyze',
+            toStateCode: 'root_cause_analysis',
+            requiresComment: false,
+            requiresEvidence: false,
+          ),
+        ],
+        'root_cause_analysis' => const [
+          WorkflowAction(
+            actionCode: 'plan',
+            name: 'Plan',
+            toStateCode: 'action_planned',
+            requiresComment: false,
+            requiresEvidence: false,
+          ),
+        ],
+        'action_planned' => const [
+          WorkflowAction(
+            actionCode: 'implement',
+            name: 'Implement',
+            toStateCode: 'implementation',
+            requiresComment: false,
+            requiresEvidence: false,
+          ),
+        ],
+        'implementation' => const [
+          WorkflowAction(
+            actionCode: 'submit',
+            name: 'Submit',
+            toStateCode: 'submitted_for_verification',
+            requiresComment: false,
+            requiresEvidence: true,
+          ),
+        ],
+        'submitted_for_verification' => const [
+          WorkflowAction(
+            actionCode: 'begin_verification',
+            name: 'Mulai Verifikasi',
+            toStateCode: 'verification',
+            requiresComment: false,
+            requiresEvidence: false,
+          ),
+        ],
+        'verification' => const [
+          WorkflowAction(
+            actionCode: 'close',
+            name: 'Tutup CAPA',
+            toStateCode: 'closed',
+            requiresComment: false,
+            requiresEvidence: false,
+          ),
+          WorkflowAction(
+            actionCode: 'reject',
+            name: 'Tolak',
+            toStateCode: 'rejected',
+            requiresComment: true,
+            requiresEvidence: false,
+          ),
+        ],
+        _ => const [],
+      },
 );
 
 HomeTask homeTaskFixture({

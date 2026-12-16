@@ -46,6 +46,26 @@ class _P3ScheduleScreenState extends ConsumerState<P3ScheduleScreen> {
     }
   }
 
+  Future<void> _schedule() async {
+    final ok = await ref
+        .read(p3ScheduleControllerProvider(widget.scheduleId).notifier)
+        .scheduleNow();
+    if (!mounted) {
+      return;
+    }
+    final failure = ref
+        .read(p3ScheduleControllerProvider(widget.scheduleId))
+        .value
+        ?.transitionError;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok ? 'Jadwal P3 dijadwalkan.' : (failure?.message ?? 'Jadwal P3 gagal dijadwalkan.'),
+        ),
+      ),
+    );
+  }
+
   Future<void> _verify() async {
     final result = await showDialog<({String summary, String result})>(
       context: context,
@@ -271,7 +291,22 @@ class _P3ScheduleScreenState extends ConsumerState<P3ScheduleScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (canStart)
+                        if (state.canSchedule)
+                          FilledButton(
+                            onPressed: offline || state.transitioning
+                                ? null
+                                : _schedule,
+                            child: state.transitioning
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Jadwalkan'),
+                          )
+                        else if (canStart)
                           FilledButton(
                             onPressed: offline || state.starting
                                 ? null
@@ -335,7 +370,11 @@ class _P3ScheduleScreenState extends ConsumerState<P3ScheduleScreen> {
                               color: AimsColors.muted,
                             ),
                           ),
-                        if (offline && (canStart || canVerify || state.canReject))
+                        if (offline &&
+                            (state.canSchedule ||
+                                canStart ||
+                                canVerify ||
+                                state.canReject))
                           const Padding(
                             padding: EdgeInsets.only(top: 6),
                             child: Text(

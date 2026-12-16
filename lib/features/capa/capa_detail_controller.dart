@@ -173,6 +173,50 @@ class CapaDetailController extends AsyncNotifier<CapaDetailState> {
     }
   }
 
+  Future<bool> updateRootCause(
+    String rootCauseId,
+    String description, {
+    String? method,
+    bool isPrimary = false,
+  }) async {
+    final repository = ref.read(capaRepositoryProvider);
+    final current = state.value;
+    if (repository == null || current == null) {
+      return false;
+    }
+    if (pendingCount() > 0) {
+      state = AsyncData(
+        current.copyWith(
+          actionError: const AppFailure(
+            message: 'Sinkronkan dulu sebelum melanjutkan.',
+          ),
+        ),
+      );
+      return false;
+    }
+    try {
+      await repository.updateRootCause(capaId, rootCauseId, {
+        'cause_description': description,
+        'method': method,
+        'is_primary': isPrimary,
+      });
+      await refresh();
+      return true;
+    } on AppFailure catch (failure) {
+      state = AsyncData(current.copyWith(actionError: failure));
+      return false;
+    } catch (_) {
+      state = AsyncData(
+        current.copyWith(
+          actionError: const AppFailure(
+            message: 'Gagal mengubah akar masalah.',
+          ),
+        ),
+      );
+      return false;
+    }
+  }
+
   Future<bool> deleteRootCause(String rootCauseId) async {
     final repository = ref.read(capaRepositoryProvider);
     final current = state.value;

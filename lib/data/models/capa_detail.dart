@@ -89,6 +89,7 @@ class CapaDetail {
   bool get isEditable => capaEditableStatuses.contains(status);
   bool get canBeginVerification =>
       actions.any((action) => action.actionCode == 'begin_verification');
+  bool get canCancel => actions.any((action) => action.actionCode == 'cancel');
   bool get canClose => actions.any((action) => action.actionCode == 'close');
   bool get canReject => actions.any((action) => action.actionCode == 'reject');
   bool get hasEffectiveReview =>
@@ -334,6 +335,8 @@ class CapaFieldUpdate {
   CapaFieldUpdate.actionType(String? value) : this._({'action_type': value});
   CapaFieldUpdate.plannedStart(DateTime? value)
     : this._({'planned_start': value == null ? null : _dateOnly(value)});
+  CapaFieldUpdate.effectivenessReviewRequired(bool value)
+    : this._({'effectiveness_review_required': value});
 
   final Map<String, dynamic> _fields;
 
@@ -359,7 +362,11 @@ class CapaFieldUpdate {
           : detail.plannedStart,
       dueDate: detail.dueDate,
       completedAt: detail.completedAt,
-      effectivenessReviewRequired: detail.effectivenessReviewRequired,
+      effectivenessReviewRequired:
+          _fields.containsKey('effectiveness_review_required')
+          ? (_fields['effectiveness_review_required'] as bool? ??
+                detail.effectivenessReviewRequired)
+          : detail.effectivenessReviewRequired,
       finding: detail.finding,
       assignment: detail.assignment,
       rootCauses: detail.rootCauses,

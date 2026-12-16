@@ -1,0 +1,94 @@
+import 'package:aims_mobile/app/data_providers.dart';
+import 'package:aims_mobile/data/repositories/finding_repository.dart';
+import 'package:aims_mobile/features/capa/finding_edit_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/fakes.dart';
+import '../../support/fixtures.dart';
+
+Future<FakeFindingApi> pumpEdit(WidgetTester tester) async {
+  final api = FakeFindingApi()
+    ..detailResult = findingDetailFixture()
+    ..updateResult = findingFixture(title: 'Judul baru');
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [findingRepositoryProvider.overrideWithValue(FindingRepository(api))],
+      child: MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const FindingEditScreen(findingId: 'f1'),
+                  ),
+                ),
+                child: const Text('Buka edit'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Buka edit'));
+  await tester.pumpAndSettle();
+  return api;
+}
+
+void main() {
+  testWidgets('edits a finding and clears empty optional fields to null', (
+    tester,
+  ) async {
+    final api = await pumpEdit(tester);
+
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('finding-edit-title'))).controller!.text,
+      'Log shift belum lengkap',
+    );
+    await tester.enterText(
+      find.byKey(const Key('finding-edit-title')),
+      'Judul baru',
+    );
+    await tester.enterText(
+      find.byKey(const Key('finding-edit-description')),
+      'Deskripsi baru',
+    );
+    await tester.enterText(find.byType(TextField).at(2), '');
+    await tester.enterText(find.byType(TextField).at(3), '');
+    await tester.enterText(find.byType(TextField).at(4), '');
+    await tester.enterText(find.byType(TextField).at(5), '');
+    await tester.enterText(find.byType(TextField).at(6), '');
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(api.updateCalls, 1);
+    expect(api.lastUpdate!['title'], 'Judul baru');
+    expect(api.lastUpdate!['description'], 'Deskripsi baru');
+    expect(api.lastUpdate!['condition_found'], isNull);
+    expect(api.lastUpdate!['criteria'], isNull);
+    expect(api.lastUpdate!['cause_summary'], isNull);
+    expect(api.lastUpdate!['impact'], isNull);
+    expect(api.lastUpdate!['recommendation'], isNull);
+    expect(api.lastUpdate!['due_date'], '2026-12-20');
+    expect(find.text('Buka edit'), findsOneWidget);
+  });
+
+  testWidgets('requires a title and description before updating', (
+    tester,
+  ) async {
+    final api = await pumpEdit(tester);
+
+    await tester.enterText(
+      find.byKey(const Key('finding-edit-title')),
+      '',
+    );
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(api.updateCalls, 0);
+    expect(find.text('Judul dan deskripsi wajib diisi.'), findsOneWidget);
+  });
+}

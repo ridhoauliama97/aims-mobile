@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:aims_mobile/app/data_providers.dart';
+import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/capa_cache.dart';
 import 'package:aims_mobile/data/repositories/capa_repository.dart';
@@ -110,5 +111,39 @@ void main() {
       find.text('Judul dan jenis tindakan wajib diisi.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('retries a failed root cause without creating a second CAPA', (
+    tester,
+  ) async {
+    final result = await pumpCreate(tester);
+    result.api.rootCauseError = const AppFailure(
+      message: 'Jaringan putus',
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('capa-title')),
+      'Perbaiki log shift',
+    );
+    await tester.enterText(
+      find.byKey(const Key('capa-root-cause')),
+      'Standar belum diperbarui.',
+    );
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(result.api.createCapaCalls, 1);
+    expect(result.api.rootCauseCalls, 1);
+    expect(find.textContaining('CAPA sudah dibuat'), findsOneWidget);
+    expect(find.text('Coba Lagi'), findsOneWidget);
+
+    result.api.rootCauseError = null;
+    await tester.tap(find.text('Coba Lagi'));
+    await tester.pumpAndSettle();
+
+    expect(result.api.createCapaCalls, 1);
+    expect(result.api.rootCauseCalls, 2);
+    expect(result.controller.refreshCalls, 1);
+    expect(find.text('Buka form'), findsOneWidget);
   });
 }

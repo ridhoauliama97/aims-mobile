@@ -84,6 +84,40 @@ void main() {
     );
   });
 
+  test('schedule transitions a planned schedule and refreshes it', () async {
+    final api = FakeP3Api()
+      ..detailResult = p3ScheduleDetailFixture(
+        status: 'planned',
+        actions: const [
+          WorkflowAction(
+            actionCode: 'schedule',
+            name: 'Jadwalkan',
+            toStateCode: 'scheduled',
+            requiresComment: false,
+            requiresEvidence: false,
+          ),
+        ],
+      );
+    final repository = P3Repository(api, cache);
+    final container = ProviderContainer(
+      overrides: [p3RepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(container.dispose);
+    await container.read(p3ScheduleControllerProvider('s1').future);
+    api.detailResult = p3ScheduleDetailFixture(status: 'scheduled');
+
+    final ok = await container
+        .read(p3ScheduleControllerProvider('s1').notifier)
+        .scheduleNow();
+
+    expect(ok, isTrue);
+    expect(api.scheduleCalls, 1);
+    expect(
+      container.read(p3ScheduleControllerProvider('s1')).value!.schedule.summary.status,
+      'scheduled',
+    );
+  });
+
   test('verify chains begin_verification and refreshes a submitted schedule', () async {
     final api = FakeP3Api()
       ..detailResult = p3ScheduleDetailFixture(

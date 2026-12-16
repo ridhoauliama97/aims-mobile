@@ -18,7 +18,7 @@ import '../auth/permissions.dart';
 import '../session/session_controller.dart';
 import 'finding_list_view.dart';
 
-final _findingDetailProvider =
+final findingDetailProvider =
     FutureProvider.autoDispose.family<FindingDetail, String>(
       (ref, id) => ref.watch(findingRepositoryProvider).detail(id),
     );
@@ -35,6 +35,17 @@ class FindingDetailScreen extends ConsumerStatefulWidget {
 class _FindingDetailScreenState extends ConsumerState<FindingDetailScreen> {
   bool _acting = false;
   String? _error;
+
+  Future<void> _editFinding() async {
+    final updated = await context.push<bool>(
+      '/capa/findings/${widget.findingId}/edit',
+    );
+    if (updated == true && mounted) {
+      ref.invalidate(findingDetailProvider(widget.findingId));
+      ref.invalidate(findingListProvider);
+      await ref.read(findingDetailProvider(widget.findingId).future);
+    }
+  }
 
   Future<void> _runAction(WorkflowAction action) async {
     if (_acting) {
@@ -102,10 +113,10 @@ class _FindingDetailScreenState extends ConsumerState<FindingDetailScreen> {
             assigneeEmployeeId: employeeId,
             assigneeOrganizationUnitId: unitId,
           );
-      ref.invalidate(_findingDetailProvider(widget.findingId));
+      ref.invalidate(findingDetailProvider(widget.findingId));
       ref.invalidate(findingListProvider);
       if (mounted) {
-        await ref.read(_findingDetailProvider(widget.findingId).future);
+        await ref.read(findingDetailProvider(widget.findingId).future);
       }
     } on AppFailure catch (failure) {
       if (mounted) {
@@ -176,15 +187,29 @@ class _FindingDetailScreenState extends ConsumerState<FindingDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final value = ref.watch(_findingDetailProvider(widget.findingId));
+    final value = ref.watch(findingDetailProvider(widget.findingId));
     final profile = ref.watch(currentUserProfileProvider);
     final online = ref.watch(connectivityOnlineProvider).value ?? true;
+    final canEdit =
+        profile != null &&
+        can(profile, 'findings:update') &&
+        (value.value?.isEditable ?? false);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Detail Temuan')),
+      appBar: AppBar(
+        title: const Text('Detail Temuan'),
+        actions: [
+          if (canEdit)
+            IconButton(
+              tooltip: 'Ubah temuan',
+              onPressed: _editFinding,
+              icon: const Icon(Icons.edit_outlined),
+            ),
+        ],
+      ),
       body: AsyncView<FindingDetail>(
         value: value,
-        onRetry: () => ref.invalidate(_findingDetailProvider(widget.findingId)),
+        onRetry: () => ref.invalidate(findingDetailProvider(widget.findingId)),
         builder: (detail) {
           final canCreate =
               profile != null &&

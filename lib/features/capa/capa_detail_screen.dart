@@ -190,6 +190,24 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
     }
   }
 
+  Future<void> _cancelCapa() async {
+    final comment = await showDialog<String>(
+      context: context,
+      builder: (context) => const _CapaRejectDialog(
+        title: 'Batalkan CAPA',
+        message: 'CAPA akan dibatalkan dan tidak bisa dilanjutkan.',
+        confirmLabel: 'Batalkan',
+        fieldKey: Key('capa-cancel-comment'),
+      ),
+    );
+    if (comment == null || !mounted) {
+      return;
+    }
+    await ref
+        .read(capaDetailControllerProvider(widget.capaId).notifier)
+        .transition('cancel', comment: comment);
+  }
+
   Future<void> _rejectCapa() async {
     final comment = await showDialog<String>(
       context: context,
@@ -229,7 +247,23 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
     final employees = ref.watch(employeesProvider).value ?? const {};
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Detail CAPA')),
+      appBar: AppBar(
+        title: const Text('Detail CAPA'),
+        actions: [
+          if (value.value?.detail.canCancel == true)
+            PopupMenuButton<String>(
+              tooltip: 'Aksi CAPA',
+              onSelected: (action) {
+                if (action == 'cancel') {
+                  _cancelCapa();
+                }
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(value: 'cancel', child: Text('Batalkan CAPA')),
+              ],
+            ),
+        ],
+      ),
       body: AsyncView<CapaDetailState>(
         value: value,
         onRetry: () => ref
@@ -403,6 +437,18 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
                             : null,
                         onAdd: (description, {method, isPrimary = false}) =>
                             controller.addRootCause(
+                              description,
+                              method: method,
+                              isPrimary: isPrimary,
+                            ),
+                        onEdit:
+                            (
+                              rootCauseId,
+                              description, {
+                              method,
+                              isPrimary = false,
+                            }) => controller.updateRootCause(
+                              rootCauseId,
                               description,
                               method: method,
                               isPrimary: isPrimary,
@@ -928,7 +974,18 @@ class _EffectivenessDialogState extends State<_EffectivenessDialog> {
 }
 
 class _CapaRejectDialog extends StatefulWidget {
-  const _CapaRejectDialog();
+  const _CapaRejectDialog({
+    this.title = 'Tolak CAPA',
+    this.message =
+        'CAPA akan dikembalikan ke pemilik untuk diperbaiki.',
+    this.confirmLabel = 'Tolak',
+    this.fieldKey = const Key('capa-reject-comment'),
+  });
+
+  final String title;
+  final String message;
+  final String confirmLabel;
+  final Key fieldKey;
 
   @override
   State<_CapaRejectDialog> createState() => _CapaRejectDialogState();
@@ -956,15 +1013,15 @@ class _CapaRejectDialogState extends State<_CapaRejectDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Tolak CAPA'),
+      title: Text(widget.title),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('CAPA akan dikembalikan ke pemilik untuk diperbaiki.'),
+          Text(widget.message),
           const SizedBox(height: 12),
           TextField(
-            key: const Key('capa-reject-comment'),
+            key: widget.fieldKey,
             controller: _comment,
             autofocus: true,
             maxLines: 3,
@@ -980,7 +1037,10 @@ class _CapaRejectDialogState extends State<_CapaRejectDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Batal'),
         ),
-        FilledButton(onPressed: _submit, child: const Text('Tolak')),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(widget.confirmLabel),
+        ),
       ],
     );
   }

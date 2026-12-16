@@ -47,6 +47,26 @@ class _FiveSScheduleScreenState extends ConsumerState<FiveSScheduleScreen> {
     }
   }
 
+  Future<void> _schedule() async {
+    final ok = await ref
+        .read(fiveSScheduleControllerProvider(widget.scheduleId).notifier)
+        .scheduleNow();
+    if (!mounted) {
+      return;
+    }
+    final failure = ref
+        .read(fiveSScheduleControllerProvider(widget.scheduleId))
+        .value
+        ?.transitionError;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok ? 'Jadwal 5S dijadwalkan.' : (failure?.message ?? 'Jadwal 5S gagal dijadwalkan.'),
+        ),
+      ),
+    );
+  }
+
   Future<void> _complete() async {
     final result = await showDialog<({String summary, String result})>(
       context: context,
@@ -308,7 +328,22 @@ class _FiveSScheduleScreenState extends ConsumerState<FiveSScheduleScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (canStart)
+                        if (state.canSchedule)
+                          FilledButton(
+                            onPressed: offline || state.transitioning
+                                ? null
+                                : _schedule,
+                            child: state.transitioning
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Jadwalkan'),
+                          )
+                        else if (canStart)
                           FilledButton(
                             onPressed: offline || state.starting
                                 ? null
@@ -363,7 +398,8 @@ class _FiveSScheduleScreenState extends ConsumerState<FiveSScheduleScreen> {
                             ),
                           ),
                         if (offline &&
-                            (canStart ||
+                            (state.canSchedule ||
+                                canStart ||
                                 state.canComplete ||
                                 state.canEvaluateGaps))
                           const Padding(

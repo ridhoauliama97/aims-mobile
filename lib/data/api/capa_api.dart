@@ -24,6 +24,12 @@ abstract interface class CapaApi {
 
   Future<CapaRootCause> addRootCause(String id, Map<String, dynamic> payload);
 
+  Future<CapaRootCause> updateRootCause(
+    String id,
+    String rootCauseId,
+    Map<String, dynamic> payload,
+  );
+
   Future<void> deleteRootCause(String id, String rootCauseId);
 
   Future<CapaSummary> changeDueDate(String id, DateTime dueDate, String reason);
@@ -119,6 +125,19 @@ class HttpCapaApi implements CapaApi {
   ) async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/corrective-actions/$id/root-causes',
+      data: payload,
+    );
+    return CapaRootCause.fromJson(response.data!);
+  }
+
+  @override
+  Future<CapaRootCause> updateRootCause(
+    String id,
+    String rootCauseId,
+    Map<String, dynamic> payload,
+  ) async {
+    final response = await _dio.patch<Map<String, dynamic>>(
+      '/corrective-actions/$id/root-causes/$rootCauseId',
       data: payload,
     );
     return CapaRootCause.fromJson(response.data!);

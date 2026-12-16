@@ -1,6 +1,7 @@
 import 'package:aims_mobile/app/data_providers.dart';
 import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/data/models/capa_detail.dart';
+import 'package:aims_mobile/data/models/workflow_action.dart';
 import 'package:aims_mobile/features/capa/capa_detail_controller.dart';
 import 'package:aims_mobile/features/capa/capa_detail_screen.dart';
 import 'package:aims_mobile/features/capa/widgets/capa_evidence_strip.dart';
@@ -18,6 +19,8 @@ class _FakeCapaDetailController extends CapaDetailController {
 
   final CapaDetailState detailState;
   int transitionCalls = 0;
+  String? lastAction;
+  String? lastComment;
   bool evidence = true;
 
   @override
@@ -32,6 +35,8 @@ class _FakeCapaDetailController extends CapaDetailController {
   @override
   Future<bool> transition(String action, {String? comment}) async {
     transitionCalls += 1;
+    lastAction = action;
+    lastComment = comment;
     return false;
   }
 }
@@ -157,6 +162,54 @@ void main() {
     await tester.pump();
     expect(find.text('Review efektivitas diperlukan'), findsOneWidget);
     expect(controller.transitionCalls, 0);
+  });
+
+  testWidgets('shows the cancel action and requires a comment', (tester) async {
+    final controller = _FakeCapaDetailController(
+      'c1',
+      CapaDetailState(
+        detail: capaDetailFixture(
+          status: 'open',
+          actions: const [
+            WorkflowAction(
+              actionCode: 'analyze',
+              name: 'Analyze',
+              toStateCode: 'root_cause_analysis',
+              requiresComment: false,
+              requiresEvidence: false,
+            ),
+            WorkflowAction(
+              actionCode: 'cancel',
+              name: 'Cancel',
+              toStateCode: 'cancelled',
+              requiresComment: true,
+              requiresEvidence: false,
+            ),
+          ],
+        ),
+      ),
+    );
+    await pumpScreen(tester, controller);
+
+    await tester.tap(find.byTooltip('Aksi CAPA'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Batalkan CAPA'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Batalkan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Komentar wajib diisi.'), findsOneWidget);
+    expect(controller.transitionCalls, 0);
+
+    await tester.enterText(
+      find.byKey(const Key('capa-cancel-comment')),
+      'Duplikat tindakan.',
+    );
+    await tester.tap(find.text('Batalkan'));
+    await tester.pumpAndSettle();
+
+    expect(controller.transitionCalls, 1);
+    expect(controller.lastAction, 'cancel');
+    expect(controller.lastComment, 'Duplikat tindakan.');
   });
 
   testWidgets('shows verification and effectiveness metadata', (tester) async {

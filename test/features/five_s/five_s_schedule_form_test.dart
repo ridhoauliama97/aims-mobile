@@ -14,11 +14,39 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fakes.dart';
 
-Future<FakeFiveSApi> pumpForm(WidgetTester tester) async {
+Map<String, dynamic> _templateDetail() => {
+  'selected_version': {
+    'status': 'published',
+    'criteria': [
+      {
+        'acceptance_criteria': 'Sesuai standar',
+        'evidence_required': true,
+        'evidence_guidance': 'Foto bukti',
+      },
+    ],
+  },
+};
+
+Map<String, dynamic> _areaRaw() => {
+  'qms_profile_id': 'qms-1',
+  'qms_operational_control_id': 'ctl-1',
+  'owner_employee_id': 'emp-owner',
+  'assessment_objective': 'Menjaga area tetap tertata.',
+  'success_criteria': 'Skor minimal 4.',
+  'evidence_expectation': 'Foto sebelum sesudah.',
+  'five_s_template_id': 'tpl-5s',
+};
+
+Future<FakeFiveSApi> pumpForm(
+  WidgetTester tester, {
+  Map<String, dynamic>? areaRaw,
+}) async {
   final dir = Directory.systemTemp.createTempSync('aims-5s-form');
   addTearDown(() => dir.delete(recursive: true));
   final api = FakeFiveSApi();
   final lookups = FakeLookupApi()
+    ..rawResult['area-1'] = areaRaw ?? _areaRaw()
+    ..rawResult['tpl-5s'] = _templateDetail()
     ..optionsResult['/five-s-areas'] = const [
       LookupOption(
         id: 'area-1',
@@ -113,5 +141,46 @@ void main() {
     expect(api.scheduleCalls, 0);
     expect(find.text('Server menolak jadwal.'), findsOneWidget);
     expect(find.text('Jadwal 5S baru'), findsOneWidget);
+  });
+
+  testWidgets('blocks an area without complete QMS defaults', (tester) async {
+    final api = await pumpForm(
+      tester,
+      areaRaw: {..._areaRaw(), 'assessment_objective': ''},
+    );
+
+    await selectArea(tester);
+    await selectAssessor(tester);
+
+    expect(find.text('Area belum memiliki konteks QMS lengkap.'), findsOneWidget);
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(api.createCalls, 0);
+    expect(api.scheduleCalls, 0);
+  });
+
+  testWidgets('retries scheduling without creating a second schedule', (
+    tester,
+  ) async {
+    final api = (await pumpForm(tester))
+      ..scheduleError = const AppFailure(message: 'Jaringan putus');
+
+    await selectArea(tester);
+    await selectAssessor(tester);
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(api.createCalls, 1);
+    expect(api.scheduleCalls, 1);
+    expect(find.text('Jadwalkan Ulang'), findsOneWidget);
+
+    api.scheduleError = null;
+    await tester.tap(find.text('Jadwalkan Ulang'));
+    await tester.pumpAndSettle();
+
+    expect(api.createCalls, 1);
+    expect(api.scheduleCalls, 2);
+    expect(find.text('Buka form'), findsOneWidget);
   });
 }

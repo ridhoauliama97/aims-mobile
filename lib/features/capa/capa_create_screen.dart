@@ -25,6 +25,7 @@ class _CapaCreateScreenState extends ConsumerState<CapaCreateScreen> {
   final _rootCause = TextEditingController();
   late DateTime _plannedStart = _today();
   late DateTime _dueDate = _today().add(const Duration(days: 7));
+  String? _createdCapaId;
   String? _error;
   bool _saving = false;
 
@@ -67,13 +68,16 @@ class _CapaCreateScreenState extends ConsumerState<CapaCreateScreen> {
     }
     final title = _title.text.trim();
     final actionType = _actionType.text.trim();
-    if (title.isEmpty || actionType.isEmpty) {
-      setState(() => _error = 'Judul dan jenis tindakan wajib diisi.');
-      return;
-    }
-    if (_dueDate.isBefore(_plannedStart)) {
-      setState(() => _error = 'Tanggal selesai harus setelah tanggal mulai.');
-      return;
+    final createdCapaId = _createdCapaId;
+    if (createdCapaId == null) {
+      if (title.isEmpty || actionType.isEmpty) {
+        setState(() => _error = 'Judul dan jenis tindakan wajib diisi.');
+        return;
+      }
+      if (_dueDate.isBefore(_plannedStart)) {
+        setState(() => _error = 'Tanggal selesai harus setelah tanggal mulai.');
+        return;
+      }
     }
     final repository = ref.read(capaRepositoryProvider);
     if (repository == null) {
@@ -84,15 +88,20 @@ class _CapaCreateScreenState extends ConsumerState<CapaCreateScreen> {
       _error = null;
     });
     try {
-      final capa = await repository.createCapa(widget.findingId, {
-        'title': title,
-        'action_type': actionType,
-        'planned_start': _isoDate(_plannedStart),
-        'due_date': _isoDate(_dueDate),
-      });
+      var capaId = createdCapaId;
+      if (capaId == null) {
+        final capa = await repository.createCapa(widget.findingId, {
+          'title': title,
+          'action_type': actionType,
+          'planned_start': _isoDate(_plannedStart),
+          'due_date': _isoDate(_dueDate),
+        });
+        capaId = capa.id;
+        _createdCapaId = capaId;
+      }
       final cause = _rootCause.text.trim();
       if (cause.isNotEmpty) {
-        await repository.addRootCause(capa.id, {
+        await repository.addRootCause(capaId, {
           'cause_description': cause,
           'is_primary': true,
         });
@@ -113,11 +122,19 @@ class _CapaCreateScreenState extends ConsumerState<CapaCreateScreen> {
       Navigator.of(context).pop(true);
     } on AppFailure catch (failure) {
       if (mounted) {
-        setState(() => _error = failure.message);
+        setState(
+          () => _error = _createdCapaId == null
+              ? failure.message
+              : 'CAPA sudah dibuat, tetapi akar masalah gagal disimpan: ${failure.message} Tekan Simpan untuk mencoba lagi.',
+        );
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Tidak dapat menyimpan CAPA.');
+        setState(
+          () => _error = _createdCapaId == null
+              ? 'Tidak dapat menyimpan CAPA.'
+              : 'CAPA sudah dibuat, tetapi akar masalah gagal disimpan. Tekan Simpan untuk mencoba lagi.',
+        );
       }
     } finally {
       if (mounted) {
@@ -160,6 +177,7 @@ class _CapaCreateScreenState extends ConsumerState<CapaCreateScreen> {
                         TextField(
                           key: const Key('capa-title'),
                           controller: _title,
+                          enabled: _createdCapaId == null,
                           textInputAction: TextInputAction.next,
                           decoration: _decoration(
                             label: 'Judul',
@@ -170,6 +188,7 @@ class _CapaCreateScreenState extends ConsumerState<CapaCreateScreen> {
                         TextField(
                           key: const Key('capa-action-type'),
                           controller: _actionType,
+                          enabled: _createdCapaId == null,
                           textInputAction: TextInputAction.next,
                           decoration: _decoration(
                             label: 'Jenis tindakan',
@@ -183,7 +202,9 @@ class _CapaCreateScreenState extends ConsumerState<CapaCreateScreen> {
                               child: _DateField(
                                 label: 'Rencana mulai',
                                 value: _plannedStart,
-                                onTap: () => _pickDate(start: true),
+                                onTap: _createdCapaId == null
+                                    ? () => _pickDate(start: true)
+                                    : null,
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -191,7 +212,9 @@ class _CapaCreateScreenState extends ConsumerState<CapaCreateScreen> {
                               child: _DateField(
                                 label: 'Jatuh tempo',
                                 value: _dueDate,
-                                onTap: () => _pickDate(start: false),
+                                onTap: _createdCapaId == null
+                                    ? () => _pickDate(start: false)
+                                    : null,
                               ),
                             ),
                           ],
@@ -234,7 +257,9 @@ class _CapaCreateScreenState extends ConsumerState<CapaCreateScreen> {
                             height: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('Simpan'),
+                        : Text(
+                            _createdCapaId == null ? 'Simpan' : 'Coba Lagi',
+                          ),
                   ),
                 ),
               ],
@@ -255,7 +280,7 @@ class _DateField extends StatelessWidget {
 
   final String label;
   final DateTime value;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

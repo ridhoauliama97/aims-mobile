@@ -66,6 +66,23 @@ void main() {
     );
   });
 
+  test('scheduleNow transitions a planned schedule and refreshes it', () async {
+    api.detailResult = fiveSScheduleFixture(status: 'planned');
+    await container.read(fiveSScheduleControllerProvider('s1').future);
+    expect(
+      container.read(fiveSScheduleControllerProvider('s1')).value!.canSchedule,
+      isTrue,
+    );
+    api.detailResult = fiveSScheduleFixture(status: 'scheduled');
+
+    final ok = await container
+        .read(fiveSScheduleControllerProvider('s1').notifier)
+        .scheduleNow();
+
+    expect(ok, isTrue);
+    expect(api.scheduleCalls, 1);
+  });
+
   test('complete sends verification fields and refreshes the schedule', () async {
     api.detailResult = fiveSScheduleFixture(
       status: 'score_calculation',

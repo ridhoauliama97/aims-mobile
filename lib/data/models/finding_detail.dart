@@ -8,6 +8,15 @@ const _capaAcceptingStatuses = {
   'rejected',
 };
 
+const _editableStatuses = {
+  'open',
+  'assigned',
+  'action_planned',
+  'in_progress',
+  'rejected',
+  'reopened',
+};
+
 class FindingDetail {
   const FindingDetail({
     required this.summary,
@@ -47,6 +56,8 @@ class FindingDetail {
   String get id => summary.id;
 
   bool get canAddCapa => _capaAcceptingStatuses.contains(summary.status);
+
+  bool get isEditable => _editableStatuses.contains(summary.status);
 }
 
 List<T> _list<T>(Object? value, T Function(Map<String, dynamic>) parse) {

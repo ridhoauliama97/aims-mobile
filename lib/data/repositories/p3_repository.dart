@@ -5,6 +5,7 @@ import '../models/p3_assessment.dart';
 import '../models/p3_item.dart';
 import '../models/p3_schedule.dart';
 import '../models/page_result.dart';
+import '../models/schedule_create_failure.dart';
 
 class P3Repository {
   P3Repository(this._api, this._cache);
@@ -38,9 +39,15 @@ class P3Repository {
 
   Future<P3ScheduleSummary> createSchedule(P3ScheduleDraft draft) async {
     final summary = await mapDioFailure(() => _api.createSchedule(draft));
-    await mapDioFailure(() => _api.schedule(summary.id));
+    try {
+      await schedule(summary.id);
+    } catch (error) {
+      throw ScheduleCreateFailure(scheduleId: summary.id, cause: error);
+    }
     return summary;
   }
+
+  Future<void> schedule(String id) => mapDioFailure(() => _api.schedule(id));
 
   Future<LeaderStandardWorkRef> leaderStandardWork(String id) =>
       mapDioFailure(() => _api.leaderStandardWork(id));
