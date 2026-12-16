@@ -569,10 +569,13 @@ class _QuickCaptureCardState extends ConsumerState<_QuickCaptureCard> {
                 ),
               ),
               const SizedBox(width: 8),
-              FilledButton(
-                key: const Key('home-quick-capture-add'),
-                onPressed: _add,
-                child: const Text('Tambah'),
+              SizedBox(
+                width: 112,
+                child: FilledButton(
+                  key: const Key('home-quick-capture-add'),
+                  onPressed: _add,
+                  child: const Text('Tambah'),
+                ),
               ),
             ],
           ),

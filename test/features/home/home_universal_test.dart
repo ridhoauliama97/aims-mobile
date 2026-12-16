@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:aims_mobile/app/data_providers.dart';
+import 'package:aims_mobile/app/theme.dart';
 import 'package:aims_mobile/core/storage/user_storage.dart';
 import 'package:aims_mobile/data/models/audit_home.dart';
 import 'package:aims_mobile/data/models/home_work.dart';
@@ -134,8 +135,9 @@ void main() {
           ),
           homeWorkProvider.overrideWith((ref) async => _work),
         ],
-        child: const MaterialApp(
-          home: Scaffold(
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const Scaffold(
             body: SingleChildScrollView(
               padding: EdgeInsets.all(16),
               child: HomeUniversalSections(),
