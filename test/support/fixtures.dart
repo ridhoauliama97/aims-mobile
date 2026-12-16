@@ -7,6 +7,7 @@ import 'package:aims_mobile/data/models/five_s_assessment.dart';
 import 'package:aims_mobile/data/models/five_s_item.dart';
 import 'package:aims_mobile/data/models/finding.dart';
 import 'package:aims_mobile/data/models/finding_detail.dart';
+import 'package:aims_mobile/data/models/workflow_action.dart';
 import 'package:aims_mobile/data/models/five_s_schedule.dart';
 import 'package:aims_mobile/data/models/p3_assessment.dart';
 import 'package:aims_mobile/data/models/p3_item.dart';
@@ -14,7 +15,6 @@ import 'package:aims_mobile/data/models/home_dashboard.dart';
 import 'package:aims_mobile/data/models/mobile_module.dart';
 import 'package:aims_mobile/data/models/p3_schedule.dart';
 import 'package:aims_mobile/data/models/report_center.dart';
-import 'package:aims_mobile/data/models/workflow_action.dart';
 import 'package:aims_mobile/data/models/branding.dart';
 import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
@@ -493,9 +493,10 @@ FindingDetail findingDetailFixture({
   Finding? summary,
   String description = 'Catatan shift belum diisi lengkap.',
   String status = 'assigned',
+  List<WorkflowAction> actions = const [],
 }) => FindingDetail(
   summary: summary ?? findingFixture(status: status),
-  actions: const [],
+  actions: actions,
   description: description,
   conditionFound: 'Log shift kosong.',
   criteria: 'Standar shift 8.1',

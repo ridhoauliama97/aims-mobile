@@ -4,10 +4,13 @@ import 'package:aims_mobile/app/data_providers.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/capa_cache.dart';
 import 'package:aims_mobile/data/models/finding.dart';
+import 'package:aims_mobile/data/models/lookup_option.dart';
 import 'package:aims_mobile/data/models/page_result.dart';
+import 'package:aims_mobile/data/models/workflow_action.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
 import 'package:aims_mobile/data/repositories/capa_repository.dart';
 import 'package:aims_mobile/data/repositories/finding_repository.dart';
+import 'package:aims_mobile/data/repositories/lookup_repository.dart';
 import 'package:aims_mobile/features/capa/capa_list_controller.dart';
 import 'package:aims_mobile/features/capa/capa_list_screen.dart';
 import 'package:aims_mobile/features/capa/finding_detail_screen.dart';
@@ -48,6 +51,10 @@ Future<void> pumpTabs(
   final dir = Directory.systemTemp.createTempSync('aims-findings');
   addTearDown(() => dir.delete(recursive: true));
   final capaApi = FakeCapaApi();
+  final lookups = FakeLookupApi()
+    ..optionsResult['/users'] = const [
+      LookupOption(id: 'user-owner', label: 'demo.owner — Pemilik', raw: {}),
+    ];
   final router = GoRouter(
     initialLocation: '/',
     routes: [
@@ -83,6 +90,7 @@ Future<void> pumpTabs(
         findingRepositoryProvider.overrideWithValue(
           FindingRepository(findings),
         ),
+        lookupRepositoryProvider.overrideWithValue(LookupRepository(lookups)),
         capaRepositoryProvider.overrideWithValue(
           CapaRepository(capaApi, CapaCache(LocalStore(dir))),
         ),
@@ -125,6 +133,80 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('capa create'), findsOneWidget);
+  });
+
+  testWidgets('a reject action requires a comment before transition', (
+    tester,
+  ) async {
+    final findings = FakeFindingApi()
+      ..myFindingsResult = [findingFixture()]
+      ..detailResult = findingDetailFixture(
+        status: 'waiting_verification',
+        actions: const [
+          WorkflowAction(
+            actionCode: 'reject',
+            name: 'Reject',
+            toStateCode: 'rejected',
+            requiresComment: true,
+            requiresEvidence: false,
+          ),
+        ],
+      );
+
+    await pumpTabs(tester, findings: findings, profile: _ownerProfile);
+    await tester.tap(find.text('FND-2026-0001'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tolak'), findsOneWidget);
+    await tester.tap(find.text('Tolak'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kirim'));
+    await tester.pumpAndSettle();
+    expect(find.text('Komentar wajib diisi.'), findsOneWidget);
+    expect(findings.transitionCalls, 0);
+
+    await tester.enterText(
+      find.byKey(const Key('finding-comment')),
+      'Bukti belum cukup.',
+    );
+    await tester.tap(find.text('Kirim'));
+    await tester.pumpAndSettle();
+
+    expect(findings.transitionCalls, 1);
+    expect(findings.lastTransitionAction, 'reject');
+    expect(findings.lastComment, 'Bukti belum cukup.');
+  });
+
+  testWidgets('an assign action sends the selected user', (tester) async {
+    final findings = FakeFindingApi()
+      ..myFindingsResult = [findingFixture(status: 'open')]
+      ..detailResult = findingDetailFixture(
+        status: 'open',
+        actions: const [
+          WorkflowAction(
+            actionCode: 'assign',
+            name: 'Assign',
+            toStateCode: 'assigned',
+            requiresComment: false,
+            requiresEvidence: false,
+          ),
+        ],
+      );
+
+    await pumpTabs(tester, findings: findings, profile: _ownerProfile);
+    await tester.tap(find.text('FND-2026-0001'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tugaskan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengguna'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('demo.owner — Pemilik'));
+    await tester.pumpAndSettle();
+
+    expect(findings.transitionCalls, 1);
+    expect(findings.lastTransitionAction, 'assign');
+    expect(findings.lastAssigneeUserId, 'user-owner');
   });
 
   testWidgets('other readers see the full findings list', (tester) async {

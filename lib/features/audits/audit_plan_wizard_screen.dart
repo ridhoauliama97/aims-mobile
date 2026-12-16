@@ -53,7 +53,6 @@ class _AuditPlanWizardScreenState
   int _step = 1;
   LookupOption? _programme;
   LookupOption? _unit;
-  LookupOption? _lead;
   String? _isoVersionId;
   late DateTime _plannedStart;
   late DateTime _plannedEnd;
@@ -136,7 +135,6 @@ class _AuditPlanWizardScreenState
     }
     if (_programme != null ||
         _unit != null ||
-        _lead != null ||
         _isoVersionId != null ||
         _findingDueDate != null ||
         _auditors.isNotEmpty ||
@@ -179,7 +177,7 @@ class _AuditPlanWizardScreenState
     findingDescription: _findingDescription.text,
     programme: _programme,
     unit: _unit,
-    lead: _lead,
+    lead: null,
     isoVersionId: _isoVersionId,
     plannedStart: _plannedStart,
     plannedEnd: _plannedEnd,
@@ -231,7 +229,6 @@ class _AuditPlanWizardScreenState
       _findingDescription.text = restored.findingDescription;
       _programme = restored.programme;
       _unit = restored.unit;
-      _lead = restored.lead;
       _isoVersionId = restored.isoVersionId;
       _plannedStart = restored.plannedStart;
       _plannedEnd = restored.plannedEnd;
@@ -304,7 +301,6 @@ class _AuditPlanWizardScreenState
       _draftRestored = false;
       _programme = null;
       _unit = null;
-      _lead = null;
       _isoVersionId = null;
       _findingDueDate = null;
       _title.clear();
@@ -432,7 +428,6 @@ class _AuditPlanWizardScreenState
       missing.add('kriteria audit (min. 20)');
     }
     if (_unit == null) missing.add('unit organisasi');
-    if (_lead == null) missing.add('lead auditor');
     if (!_plannedEnd.isAfter(_plannedStart)) missing.add('tanggal selesai');
     return missing;
   }
@@ -446,10 +441,6 @@ class _AuditPlanWizardScreenState
     }
     if (_auditors.isEmpty) {
       return 'Tambahkan minimal satu auditor.';
-    }
-    final leadId = _lead!.id;
-    if (!_auditors.any((entry) => entry.draft.userId == leadId)) {
-      return 'Auditor lead harus ada di tim.';
     }
     return null;
   }
@@ -477,7 +468,7 @@ class _AuditPlanWizardScreenState
       organizationUnitId: _unit!.id,
       plannedStart: _plannedStart,
       plannedEnd: _plannedEnd,
-      leadAuditorUserId: _lead!.id,
+      leadAuditorUserId: _auditors.first.draft.userId,
       riskBasis: _riskBasis.text.trim(),
       processImportance: _processImportance.text.trim(),
       previousResultsSummary: _previousResults.text.trim(),
@@ -497,15 +488,15 @@ class _AuditPlanWizardScreenState
   }
 
   List<AuditAuditorDraft> _auditorDrafts() => [
-    for (final entry in _auditors)
+    for (var index = 0; index < _auditors.length; index++)
       AuditAuditorDraft(
-        userId: entry.draft.userId,
-        employeeId: entry.draft.employeeId,
-        auditorRole: entry.draft.auditorRole,
-        isLead: entry.draft.userId == _lead!.id,
+        userId: _auditors[index].draft.userId,
+        employeeId: _auditors[index].draft.employeeId,
+        auditorRole: _auditors[index].draft.auditorRole,
+        isLead: index == 0,
         independenceConfirmed: true,
-        independenceStatement: entry.draft.independenceStatement,
-        competenceBasis: entry.draft.competenceBasis,
+        independenceStatement: _auditors[index].draft.independenceStatement,
+        competenceBasis: _auditors[index].draft.competenceBasis,
       ),
   ];
 
@@ -619,21 +610,6 @@ class _AuditPlanWizardScreenState
     if (option != null && mounted) {
       setState(() {
         _unit = option;
-        _stepError = null;
-      });
-      _scheduleDraftSave();
-    }
-  }
-
-  Future<void> _pickLead() async {
-    final option = await showLookupSheet(
-      context,
-      path: '/users',
-      title: 'Pilih lead auditor',
-    );
-    if (option != null && mounted) {
-      setState(() {
-        _lead = option;
         _stepError = null;
       });
       _scheduleDraftSave();
@@ -931,13 +907,6 @@ class _AuditPlanWizardScreenState
           ],
         ),
         const SizedBox(height: 14),
-        _PickerField(
-          label: 'Lead auditor',
-          hint: 'Pilih lead auditor',
-          value: _lead?.label,
-          onTap: _pickLead,
-        ),
-        const SizedBox(height: 14),
         _textField(
           _riskBasis,
           'Dasar risiko (min. 20 karakter)',
@@ -1004,7 +973,7 @@ class _AuditPlanWizardScreenState
         ),
         if (_auditors.isEmpty)
           Text(
-            'Belum ada auditor. Lead auditor wajib ada di tim.',
+            'Belum ada auditor. Tambahkan minimal satu auditor.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         for (var index = 0; index < _auditors.length; index++) ...[
@@ -1016,17 +985,9 @@ class _AuditPlanWizardScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _auditors[index].userLabel,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ),
-                          if (_auditors[index].draft.userId == _lead?.id)
-                            const _LeadChip(),
-                        ],
+                      Text(
+                        _auditors[index].userLabel,
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -1117,8 +1078,6 @@ class _AuditPlanWizardScreenState
           child: Column(
             children: [
               _SummaryRow('Programme', _programme?.label ?? '-'),
-              const Divider(height: 16),
-              _SummaryRow('Lead auditor', _lead?.label ?? '-'),
               const Divider(height: 16),
               _SummaryRow('Tim', '${_auditors.length} auditor'),
               const Divider(height: 16),
@@ -1615,27 +1574,6 @@ class _EntryCard extends StatelessWidget {
         border: Border.all(color: AimsColors.border),
       ),
       child: child,
-    );
-  }
-}
-
-class _LeadChip extends StatelessWidget {
-  const _LeadChip();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: AimsColors.navy.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        'Lead',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: AimsColors.navy,
-        ),
-      ),
     );
   }
 }

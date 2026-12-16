@@ -1118,7 +1118,13 @@ class FakeFindingApi implements FindingApi {
   int myFindingsCalls = 0;
   int detailCalls = 0;
   int createCalls = 0;
+  int transitionCalls = 0;
   FindingDraft? lastCreate;
+  String? lastTransitionAction;
+  String? lastComment;
+  String? lastAssigneeUserId;
+  String? lastAssigneeEmployeeId;
+  String? lastAssigneeUnitId;
 
   @override
   Future<PageResult<Finding>> list({
@@ -1159,6 +1165,27 @@ class FakeFindingApi implements FindingApi {
       throw detailError!;
     }
     return detailResult!;
+  }
+
+  @override
+  Future<Finding> transition(
+    String id,
+    String action, {
+    String? comment,
+    String? assigneeUserId,
+    String? assigneeEmployeeId,
+    String? assigneeOrganizationUnitId,
+  }) async {
+    transitionCalls += 1;
+    lastTransitionAction = action;
+    lastComment = comment;
+    lastAssigneeUserId = assigneeUserId;
+    lastAssigneeEmployeeId = assigneeEmployeeId;
+    lastAssigneeUnitId = assigneeOrganizationUnitId;
+    if (error != null) {
+      throw error!;
+    }
+    return findingFixture(status: 'rejected');
   }
 }
 

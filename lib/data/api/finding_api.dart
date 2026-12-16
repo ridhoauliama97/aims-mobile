@@ -16,6 +16,15 @@ abstract interface class FindingApi {
   Future<Finding> create(FindingDraft draft);
 
   Future<FindingDetail> detail(String id);
+
+  Future<Finding> transition(
+    String id,
+    String action, {
+    String? comment,
+    String? assigneeUserId,
+    String? assigneeEmployeeId,
+    String? assigneeOrganizationUnitId,
+  });
 }
 
 class HttpFindingApi implements FindingApi {
@@ -73,5 +82,26 @@ class HttpFindingApi implements FindingApi {
   Future<FindingDetail> detail(String id) async {
     final response = await _dio.get<Map<String, dynamic>>('/findings/$id');
     return FindingDetail.fromJson(response.data!);
+  }
+
+  @override
+  Future<Finding> transition(
+    String id,
+    String action, {
+    String? comment,
+    String? assigneeUserId,
+    String? assigneeEmployeeId,
+    String? assigneeOrganizationUnitId,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/findings/$id/transitions/$action',
+      data: {
+        'comment': ?comment,
+        'assignee_user_id': ?assigneeUserId,
+        'assignee_employee_id': ?assigneeEmployeeId,
+        'assignee_organization_unit_id': ?assigneeOrganizationUnitId,
+      },
+    );
+    return Finding.fromJson(response.data!);
   }
 }

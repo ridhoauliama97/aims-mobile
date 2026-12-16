@@ -5,35 +5,186 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/data_providers.dart';
 import '../../app/theme.dart';
 import '../../core/format/date_format.dart';
+import '../../core/http/app_failure.dart';
 import '../../core/widgets/async_view.dart';
+import '../../core/widgets/lookup_sheet.dart';
 import '../../core/widgets/mobile_page_header.dart';
 import '../../core/widgets/scrollable_page.dart';
 import '../../core/widgets/status_badge.dart';
 import '../../core/widgets/sticky_action_bar.dart';
 import '../../data/models/finding_detail.dart';
+import '../../data/models/workflow_action.dart';
 import '../auth/permissions.dart';
 import '../session/session_controller.dart';
+import 'finding_list_view.dart';
 
 final _findingDetailProvider =
     FutureProvider.autoDispose.family<FindingDetail, String>(
       (ref, id) => ref.watch(findingRepositoryProvider).detail(id),
     );
 
-class FindingDetailScreen extends ConsumerWidget {
+class FindingDetailScreen extends ConsumerStatefulWidget {
   const FindingDetailScreen({super.key, required this.findingId});
 
   final String findingId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final value = ref.watch(_findingDetailProvider(findingId));
+  ConsumerState<FindingDetailScreen> createState() => _FindingDetailScreenState();
+}
+
+class _FindingDetailScreenState extends ConsumerState<FindingDetailScreen> {
+  bool _acting = false;
+  String? _error;
+
+  Future<void> _runAction(WorkflowAction action) async {
+    if (_acting) {
+      return;
+    }
+    String? comment;
+    String? userId;
+    String? employeeId;
+    String? unitId;
+    if (action.actionCode == 'assign') {
+      final assignee = await _pickAssignee();
+      if (assignee == null || !mounted) {
+        return;
+      }
+      userId = assignee.userId;
+      employeeId = assignee.employeeId;
+      unitId = assignee.unitId;
+    }
+    if (action.requiresComment) {
+      comment = await showDialog<String>(
+        context: context,
+        builder: (_) => _FindingCommentDialog(
+          title: findingActionLabel(action.actionCode),
+        ),
+      );
+      if (comment == null || !mounted) {
+        return;
+      }
+    } else if (action.actionCode != 'assign') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Lanjutkan aksi?'),
+          content: Text(
+            'Status temuan akan diubah lewat aksi "${findingActionLabel(action.actionCode)}".',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Lanjutkan'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) {
+        return;
+      }
+    }
+    setState(() {
+      _acting = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(findingRepositoryProvider)
+          .transition(
+            widget.findingId,
+            action.actionCode,
+            comment: comment,
+            assigneeUserId: userId,
+            assigneeEmployeeId: employeeId,
+            assigneeOrganizationUnitId: unitId,
+          );
+      ref.invalidate(_findingDetailProvider(widget.findingId));
+      ref.invalidate(findingListProvider);
+      if (mounted) {
+        await ref.read(_findingDetailProvider(widget.findingId).future);
+      }
+    } on AppFailure catch (failure) {
+      if (mounted) {
+        setState(() => _error = failure.message);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Aksi gagal. Coba lagi.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _acting = false);
+      }
+    }
+  }
+
+  Future<({String? userId, String? employeeId, String? unitId})?>
+  _pickAssignee() async {
+    final kind = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AimsColors.surface,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(title: Text('Tugaskan temuan ke')),
+            ListTile(
+              leading: const Icon(Icons.person_outline),
+              title: const Text('Pengguna'),
+              onTap: () => Navigator.of(context).pop('user'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.badge_outlined),
+              title: const Text('Employee'),
+              onTap: () => Navigator.of(context).pop('employee'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.apartment_outlined),
+              title: const Text('Unit organisasi'),
+              onTap: () => Navigator.of(context).pop('unit'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (kind == null || !mounted) {
+      return null;
+    }
+    final (path, title) = switch (kind) {
+      'employee' => ('/employees', 'Pilih employee'),
+      'unit' => ('/organization-units', 'Pilih unit organisasi'),
+      _ => ('/users', 'Pilih pengguna'),
+    };
+    final option = await showLookupSheet(
+      context,
+      path: path,
+      title: title,
+    );
+    if (option == null) {
+      return null;
+    }
+    return (
+      userId: kind == 'user' ? option.id : null,
+      employeeId: kind == 'employee' ? option.id : null,
+      unitId: kind == 'unit' ? option.id : null,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = ref.watch(_findingDetailProvider(widget.findingId));
     final profile = ref.watch(currentUserProfileProvider);
+    final online = ref.watch(connectivityOnlineProvider).value ?? true;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Detail Temuan')),
       body: AsyncView<FindingDetail>(
         value: value,
-        onRetry: () => ref.invalidate(_findingDetailProvider(findingId)),
+        onRetry: () => ref.invalidate(_findingDetailProvider(widget.findingId)),
         builder: (detail) {
           final canCreate =
               profile != null &&
@@ -106,6 +257,16 @@ class FindingDetailScreen extends ConsumerWidget {
                                 label: 'Rekomendasi',
                                 value: detail.recommendation!,
                               ),
+                            if (_error != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                _error!,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AimsColors.nonComply,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -113,20 +274,123 @@ class FindingDetailScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (canCreate)
+              if (canCreate || detail.actions.isNotEmpty)
                 StickyActionBar(
-                  child: FilledButton.icon(
-                    onPressed: () => context.push(
-                      '/capa/findings/$findingId/capa/new',
-                    ),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Buat CAPA'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (detail.actions.isNotEmpty)
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final action in detail.actions)
+                              OutlinedButton(
+                                onPressed: _acting || !online
+                                    ? null
+                                    : () => _runAction(action),
+                                child: Text(
+                                  findingActionLabel(action.actionCode),
+                                ),
+                              ),
+                          ],
+                        ),
+                      if (detail.actions.isNotEmpty && canCreate)
+                        const SizedBox(height: 8),
+                      if (canCreate)
+                        FilledButton.icon(
+                          onPressed: () => context.push(
+                            '/capa/findings/${widget.findingId}/capa/new',
+                          ),
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Buat CAPA'),
+                        ),
+                      if (detail.actions.isNotEmpty && !online)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 6),
+                          child: Text(
+                            'Butuh koneksi untuk melanjutkan.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AimsColors.pending,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
             ],
           );
         },
       ),
+    );
+  }
+}
+
+String findingActionLabel(String code) => switch (code) {
+  'assign' => 'Tugaskan',
+  'plan_action' => 'Rencanakan tindakan',
+  'start' => 'Mulai tindakan',
+  'submit' => 'Ajukan verifikasi',
+  'verify' => 'Verifikasi',
+  'reject' => 'Tolak',
+  'resume' => 'Lanjutkan',
+  'close' => 'Tutup temuan',
+  'reopen' => 'Buka kembali',
+  'cancel' => 'Batalkan temuan',
+  _ => code,
+};
+
+class _FindingCommentDialog extends StatefulWidget {
+  const _FindingCommentDialog({required this.title});
+
+  final String title;
+
+  @override
+  State<_FindingCommentDialog> createState() => _FindingCommentDialogState();
+}
+
+class _FindingCommentDialogState extends State<_FindingCommentDialog> {
+  final _comment = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final text = _comment.text.trim();
+    if (text.isEmpty) {
+      setState(() => _error = 'Komentar wajib diisi.');
+      return;
+    }
+    Navigator.of(context).pop(text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        key: const Key('finding-comment'),
+        controller: _comment,
+        maxLines: 3,
+        autofocus: true,
+        decoration: InputDecoration(
+          labelText: 'Komentar',
+          errorText: _error,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Kirim')),
+      ],
     );
   }
 }

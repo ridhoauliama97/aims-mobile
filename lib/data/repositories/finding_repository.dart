@@ -25,4 +25,22 @@ class FindingRepository {
 
   Future<FindingDetail> detail(String id) =>
       mapDioFailure(() => _api.detail(id));
+
+  Future<Finding> transition(
+    String id,
+    String action, {
+    String? comment,
+    String? assigneeUserId,
+    String? assigneeEmployeeId,
+    String? assigneeOrganizationUnitId,
+  }) => mapDioFailure(
+    () => _api.transition(
+      id,
+      action,
+      comment: comment,
+      assigneeUserId: assigneeUserId,
+      assigneeEmployeeId: assigneeEmployeeId,
+      assigneeOrganizationUnitId: assigneeOrganizationUnitId,
+    ),
+  );
 }

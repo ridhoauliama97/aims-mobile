@@ -218,11 +218,6 @@ Future<void> fillStepOne(WidgetTester tester) async {
     'Memastikan proses produksi sesuai ISO 9001.',
   );
   await pick(tester, 'Pilih unit organisasi', 'Produksi Inject');
-  await pick(
-    tester,
-    'Pilih lead auditor',
-    'demo.audit.head — Demo User - Kepala Audit',
-  );
   await fill(tester, 'audit-risk-basis', 'Risiko proses produksi tinggi.');
   await fill(tester, 'audit-process-importance', 'Proses inti produksi.');
   await fill(
