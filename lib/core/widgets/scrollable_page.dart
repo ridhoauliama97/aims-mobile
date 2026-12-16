@@ -24,6 +24,7 @@ class _ScrollablePageState extends State<ScrollablePage> {
   late final ScrollController _controller =
       widget.controller ?? ScrollController();
   late final bool _ownsController = widget.controller == null;
+  final _scrollKey = GlobalKey();
   bool _overflowing = false;
   bool _atTop = true;
 
@@ -62,12 +63,15 @@ class _ScrollablePageState extends State<ScrollablePage> {
   @override
   Widget build(BuildContext context) {
     final scrollView = SingleChildScrollView(
+      key: _scrollKey,
       controller: _controller,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: widget.padding,
       child: widget.child,
     );
 
+    // The keyed scroll view survives the Scrollbar wrapper toggling while the
+    // keyboard shrinks the viewport, so focused fields keep their state.
     final body = NotificationListener<ScrollMetricsNotification>(
       onNotification: (notification) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
