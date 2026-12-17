@@ -5,9 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../app/data_providers.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/config/api_config.dart';
+import '../../core/widgets/notification_badge.dart';
 import '../../data/outbox/sync_engine.dart';
 import '../auth/permissions.dart';
 import '../home/module_access.dart';
@@ -101,6 +103,8 @@ class ProfileScreen extends ConsumerWidget {
     final profile = session.profile;
     final avatar = ref.watch(avatarProvider).value;
     final sync = ref.watch(syncControllerProvider);
+    final unreadNotifications =
+        ref.watch(notificationSummaryProvider).value?.unreadCount ?? 0;
     final version = ref.watch(appVersionProvider).value ?? '-';
     final canReplayTutorial = ref.watch(accessibleModulesProvider).isNotEmpty;
     final textTheme = Theme.of(context).textTheme;
@@ -187,7 +191,20 @@ class ProfileScreen extends ConsumerWidget {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.notifications_none),
             title: const Text('Notifikasi'),
-            trailing: const Icon(Icons.chevron_right, size: 18),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (unreadNotifications > 0) ...[
+                  NotificationCountBadge(
+                    key: const Key('profile-notifications-badge'),
+                    count: unreadNotifications,
+                    showNotch: true,
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                const Icon(Icons.chevron_right, size: 18),
+              ],
+            ),
             onTap: () => context.push('/notifications'),
           ),
           ListTile(

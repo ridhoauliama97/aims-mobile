@@ -137,6 +137,17 @@ void main() {
 
     expect(find.text('1 CAPA menunggu verifikasi'), findsOneWidget);
     expect(find.text('1 belum dibaca'), findsOneWidget);
+    expect(
+      find.byKey(const Key('notifications-header-badge')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('notifications-header-badge')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const Key('notification-r1')));
     await tester.pumpAndSettle();
     expect(api.readCalls, ['r1']);

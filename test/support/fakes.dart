@@ -11,7 +11,9 @@ import 'package:aims_mobile/data/models/user_profile.dart';
 import 'package:aims_mobile/data/api/audit_api.dart';
 import 'package:aims_mobile/data/api/audit_checklist_api.dart';
 import 'package:aims_mobile/data/api/comment_api.dart';
+import 'package:aims_mobile/data/api/notification_api.dart';
 import 'package:aims_mobile/data/models/comment.dart';
+import 'package:aims_mobile/data/models/notification.dart';
 import 'package:aims_mobile/data/api/finding_api.dart';
 import 'package:aims_mobile/data/api/five_s_api.dart';
 import 'package:aims_mobile/data/api/capa_api.dart';
@@ -99,6 +101,28 @@ class EmptyCommentApi implements CommentApi {
     authorUsername: 'demo',
     createdAt: DateTime.utc(2026, 12, 17),
   );
+}
+
+class FakeNotificationApi implements NotificationApi {
+  NotificationSummaryData data = const NotificationSummaryData(
+    unreadCount: 0,
+    items: [],
+  );
+  int markReadCalls = 0;
+  int markAllReadCalls = 0;
+
+  @override
+  Future<NotificationSummaryData> summary() async => data;
+
+  @override
+  Future<void> markRead(String recipientId) async {
+    markReadCalls += 1;
+  }
+
+  @override
+  Future<void> markAllRead() async {
+    markAllReadCalls += 1;
+  }
 }
 
 class FakeAdapter implements HttpClientAdapter {

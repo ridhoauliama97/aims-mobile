@@ -3,10 +3,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:showcaseview/showcaseview.dart';
 
+import '../core/widgets/notification_badge.dart';
 import '../features/tutorial/tutorial_content.dart';
 import '../features/tutorial/tutorial_controller.dart';
 import '../features/tutorial/tutorial_keys.dart';
 import '../features/tutorial/widgets/tutorial_card.dart';
+import 'data_providers.dart';
 import 'theme.dart';
 
 class AppShell extends ConsumerStatefulWidget {
@@ -58,14 +60,16 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 }
 
-class _AimsBottomBar extends StatelessWidget {
+class _AimsBottomBar extends ConsumerWidget {
   const _AimsBottomBar({required this.shell, required this.keys});
 
   final StatefulNavigationShell shell;
   final TutorialKeys keys;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unreadNotifications =
+        ref.watch(notificationSummaryProvider).value?.unreadCount ?? 0;
     final items = [
       (
         label: 'Beranda',
@@ -73,6 +77,8 @@ class _AimsBottomBar extends StatelessWidget {
         selectedIcon: Icons.home,
         key: keys.beranda,
         step: tutorialSteps[0],
+        badgeCount: 0,
+        badgeKey: null,
       ),
       (
         label: 'Laporan',
@@ -80,6 +86,8 @@ class _AimsBottomBar extends StatelessWidget {
         selectedIcon: Icons.bar_chart,
         key: keys.laporan,
         step: tutorialSteps[3],
+        badgeCount: 0,
+        badgeKey: null,
       ),
       (
         label: 'Profil',
@@ -87,6 +95,8 @@ class _AimsBottomBar extends StatelessWidget {
         selectedIcon: Icons.person,
         key: keys.profil,
         step: tutorialSteps[4],
+        badgeCount: unreadNotifications,
+        badgeKey: const Key('profile-tab-notifications-badge'),
       ),
     ];
 
@@ -118,6 +128,8 @@ class _AimsBottomBar extends StatelessWidget {
                     icon: items[index].icon,
                     selectedIcon: items[index].selectedIcon,
                     active: shell.currentIndex == index,
+                    badgeCount: items[index].badgeCount,
+                    badgeKey: items[index].badgeKey,
                     onTap: () => shell.goBranch(
                       index,
                       initialLocation: index == shell.currentIndex,
@@ -139,6 +151,8 @@ class _BottomBarItem extends StatelessWidget {
     required this.selectedIcon,
     required this.active,
     required this.onTap,
+    this.badgeCount = 0,
+    this.badgeKey,
   });
 
   final String label;
@@ -146,6 +160,8 @@ class _BottomBarItem extends StatelessWidget {
   final IconData selectedIcon;
   final bool active;
   final VoidCallback onTap;
+  final int badgeCount;
+  final Key? badgeKey;
 
   @override
   Widget build(BuildContext context) {
@@ -173,7 +189,30 @@ class _BottomBarItem extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(active ? selectedIcon : icon, size: 22, color: color),
+                  SizedBox(
+                    width: 44,
+                    height: 24,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.center,
+                      children: [
+                        Icon(
+                          active ? selectedIcon : icon,
+                          size: 22,
+                          color: color,
+                        ),
+                        if (badgeCount > 0)
+                          Positioned(
+                            right: 0,
+                            top: -2,
+                            child: NotificationCountBadge(
+                              key: badgeKey,
+                              count: badgeCount,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     label,

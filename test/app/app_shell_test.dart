@@ -1,10 +1,14 @@
 import 'package:aims_mobile/app/app_shell.dart';
+import 'package:aims_mobile/app/data_providers.dart';
+import 'package:aims_mobile/data/models/notification.dart';
 import 'package:aims_mobile/features/tutorial/tutorial_keys.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:showcaseview/showcaseview.dart';
+
+import '../support/fakes.dart';
 
 void main() {
   testWidgets('switches branches and preserves state', (tester) async {
@@ -42,12 +46,23 @@ void main() {
         ),
       ],
     );
+    final notifications = FakeNotificationApi()
+      ..data = const NotificationSummaryData(unreadCount: 3, items: []);
     await tester.pumpWidget(
       ProviderScope(
+        overrides: [notificationApiProvider.overrideWithValue(notifications)],
         child: MaterialApp.router(routerConfig: router),
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('profile-tab-notifications-badge')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('profile-tab-notifications-badge')),
+        matching: find.text('3'),
+      ),
+      findsOneWidget,
+    );
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(AppShell)),

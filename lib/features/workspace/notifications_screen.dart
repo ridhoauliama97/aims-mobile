@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import '../../core/format/date_format.dart';
 import '../../core/http/app_failure.dart';
 import '../../core/widgets/async_view.dart';
+import '../../core/widgets/notification_badge.dart';
 import '../../data/models/notification.dart';
 
 class NotificationsScreen extends ConsumerStatefulWidget {
@@ -89,9 +90,23 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(notificationSummaryProvider);
+    final unread = value.value?.unreadCount ?? 0;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notifikasi'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Notifikasi'),
+            if (unread > 0) ...[
+              const SizedBox(width: 8),
+              NotificationCountBadge(
+                key: const Key('notifications-header-badge'),
+                count: unread,
+                showNotch: true,
+              ),
+            ],
+          ],
+        ),
         actions: [
           value.value?.unreadCount != null && value.value!.unreadCount > 0
               ? TextButton(
