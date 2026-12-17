@@ -38,13 +38,22 @@ Legend: `[x]` done and verified, `[~]` partial / basic version, `[ ]` not yet.
 - [x] Laporan NCR/CAPA — `CapaSummaryScreen`: ringkasan/aging + register temuan/NCR (total/terbuka/terlambat/selesai + daftar); export/PDF butuh endpoint backend yang belum ada
 
 ## Lintas modul
-- [~] Dashboard & KPI/ratio — 5S, P3, Audit, CAPA ringkasan sudah; KPI/ratio & executive dashboard belum
-- [ ] Report Center native (tab Laporan masih eksternal, terblokir report-service)
-- [ ] Notifikasi, persetujuan pusat, global search, saved views, export/print, komentar/mention, audit trail, bulk action, administrasi
-- [x] Role & permission untuk fitur baru (dashboard & template checklist) + enforcement backend
+- [x] Dashboard & KPI/ratio — Dashboard Eksekutif (`/reports/executive` dari `/reports/executive-summary`) + KPI & Rasio (`/reports/kpi` dari ringkasan eksekutif + rasio modul yang boleh diakses); endpoint KPI detail butuh izin `kpi_*` yang tidak dimiliki akun demo (403)
+- [x] Report Center — tetap katalog eksternal via `report-service` (disepakati dibedakan, bukan gap mobile)
+- [x] Notifikasi — `NotificationsScreen` (`/notifications`): daftar, jumlah belum dibaca, tandai dibaca & tandai semua
+- [x] Pusat persetujuan — `ApprovalCenterScreen` (`/approvals`) dari `/home/my-work` approvals
+- [x] Global search — `GlobalSearchScreen` (`/search`) dari `/search?q=`, hasil bisa dibuka ke modul mobile
+- [x] Saved views & favorit — `SavedViewsScreen` (`/workspace`): favorit list/hapus, tampilan tersimpan per modul simpan/hapus
+- [x] Export/print — unduh & buka PDF ringkasan eksekutif (`/reports/executive-summary/export/pdf`)
+- [x] Audit trail — `AuditTrailScreen` (`/audit-trail`) dari `/audit-logs`, hanya muncul untuk permission `audit_logs:read` (akun demo tidak memilikinya)
+- [ ] Komentar/mention — backend hanya menyediakan komentar modul kasus (`/cases/:id/comments`), tidak ada untuk modul mobile (audit/5S/P3/CAPA)
+- [ ] Bulk action — belum ada endpoint backend
+- [ ] Administrasi — tetap web-only (di luar field-capture slice)
+- [x] Role & permission untuk fitur baru + enforcement backend
 - [x] Offline-first + outbox per user, tutorial
 
 ## Slice log
+- Lintas modul: Dashboard Eksekutif + export PDF, KPI & Rasio, Notifikasi, Pusat Persetujuan, Pencarian Global, Tersimpan & Favorit, Audit Trail (permission-gated).
 - P3: Laporan P3 (ringkasan, pemimpin, jadwal + LSW terlewat, gap/repeat gap, coaching/masalah, notice privasi), Tren vs tahun lalu, Coaching P3 (list/create/edit/detail/complete follow-up), jadwal berulang LSW (set/edit/delete + generate) di detail jadwal.
 - 5S: Laporan 5S (ringkasan, jadwal, gap/improvement terbuka-terlambat, repeat issue), Tren vs tahun lalu di Dashboard 5S, Template 5S (versi, kriteria/bobot, scoring config, draft/publish).
 - Internal Audit: Program Audit (`audits/programs`), Laporan & Universe Audit (`audits/report`), advisory cek konflik jadwal auditor, metadata item checklist (bukti diharapkan, aktivitas, wajib).

@@ -5,8 +5,13 @@ import '../core/connectivity/connectivity_monitor.dart';
 import '../core/connectivity/connectivity_plus_monitor.dart';
 import '../data/api/audit_api.dart';
 import '../data/api/audit_checklist_api.dart';
+import '../data/api/audit_log_api.dart';
 import '../data/api/audit_program_api.dart';
+import '../data/api/executive_api.dart';
 import '../data/api/five_s_template_api.dart';
+import '../data/api/notification_api.dart';
+import '../data/api/search_api.dart';
+import '../data/api/workspace_api.dart';
 import '../data/api/module_dashboard_api.dart';
 import '../data/api/p3_record_api.dart';
 import '../data/api/five_s_api.dart';
@@ -34,16 +39,26 @@ import '../data/media/media_picker.dart';
 import '../data/media/media_storage.dart';
 import '../data/outbox/sync_engine.dart';
 import '../data/repositories/evidence_repository.dart';
+import '../data/models/audit_log.dart';
 import '../data/models/audit_program.dart';
 import '../data/models/checklist_template.dart';
+import '../data/models/executive_summary.dart';
+import '../data/models/notification.dart';
+import '../data/models/search.dart';
+import '../data/models/workspace.dart';
 import '../data/models/five_s_template.dart';
 import '../data/models/module_dashboard.dart';
 import '../data/models/p3_records.dart';
 import '../data/models/five_s_schedule.dart';
 import '../data/models/lookup_option.dart';
 import '../data/repositories/audit_checklist_repository.dart';
+import '../data/repositories/audit_log_repository.dart';
 import '../data/repositories/audit_program_repository.dart';
+import '../data/repositories/executive_repository.dart';
 import '../data/repositories/five_s_template_repository.dart';
+import '../data/repositories/notification_repository.dart';
+import '../data/repositories/search_repository.dart';
+import '../data/repositories/workspace_repository.dart';
 import '../data/repositories/module_dashboard_repository.dart';
 import '../data/repositories/p3_record_repository.dart';
 import '../data/repositories/audit_execution_repository.dart';
@@ -206,6 +221,78 @@ final checklistAdminTemplatesProvider =
     FutureProvider.autoDispose<List<ChecklistTemplate>>(
       (ref) => ref.watch(auditChecklistRepositoryProvider).templates(),
     );
+
+final auditLogApiProvider = Provider<AuditLogApi>(
+  (ref) => HttpAuditLogApi(ref.watch(apiClientProvider).dio),
+);
+
+final auditLogRepositoryProvider = Provider<AuditLogRepository>(
+  (ref) => AuditLogRepository(ref.watch(auditLogApiProvider)),
+);
+
+final auditLogListProvider = FutureProvider.autoDispose<List<AuditLogEntry>>(
+  (ref) => ref.watch(auditLogRepositoryProvider).listAll(),
+);
+
+final executiveApiProvider = Provider<ExecutiveApi>(
+  (ref) => HttpExecutiveApi(ref.watch(apiClientProvider).dio),
+);
+
+final executiveRepositoryProvider = Provider<ExecutiveRepository>(
+  (ref) => ExecutiveRepository(ref.watch(executiveApiProvider)),
+);
+
+final executiveSummaryProvider =
+    FutureProvider.autoDispose.family<ExecutiveSummary, int>((ref, year) {
+      final repository = ref.watch(executiveRepositoryProvider);
+      return repository.summary(
+        periodStart: '$year-01-01',
+        periodEnd: '$year-12-31',
+      );
+    });
+
+final notificationApiProvider = Provider<NotificationApi>(
+  (ref) => HttpNotificationApi(ref.watch(apiClientProvider).dio),
+);
+
+final notificationRepositoryProvider = Provider<NotificationRepository>(
+  (ref) => NotificationRepository(ref.watch(notificationApiProvider)),
+);
+
+final notificationSummaryProvider =
+    FutureProvider.autoDispose<NotificationSummaryData>(
+      (ref) => ref.watch(notificationRepositoryProvider).summary(),
+    );
+
+final searchApiProvider = Provider<SearchApi>(
+  (ref) => HttpSearchApi(ref.watch(apiClientProvider).dio),
+);
+
+final searchRepositoryProvider = Provider<SearchRepository>(
+  (ref) => SearchRepository(ref.watch(searchApiProvider)),
+);
+
+final searchQueryProvider = FutureProvider.autoDispose
+    .family<List<AppSearchGroup>, String>(
+      (ref, query) => ref.watch(searchRepositoryProvider).search(query),
+    );
+
+final workspaceApiProvider = Provider<WorkspaceApi>(
+  (ref) => HttpWorkspaceApi(ref.watch(apiClientProvider).dio),
+);
+
+final workspaceRepositoryProvider = Provider<WorkspaceRepository>(
+  (ref) => WorkspaceRepository(ref.watch(workspaceApiProvider)),
+);
+
+final savedViewsProvider = FutureProvider.autoDispose
+    .family<List<SavedView>, String>(
+      (ref, scope) => ref.watch(workspaceRepositoryProvider).savedViews(scope),
+    );
+
+final favoritesProvider = FutureProvider.autoDispose<List<WorkspaceFavorite>>(
+  (ref) => ref.watch(workspaceRepositoryProvider).favorites(),
+);
 
 final fiveSTemplateApiProvider = Provider<FiveSTemplateApi>(
   (ref) => HttpFiveSTemplateApi(ref.watch(apiClientProvider).dio),

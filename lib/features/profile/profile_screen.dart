@@ -9,6 +9,7 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/config/api_config.dart';
 import '../../data/outbox/sync_engine.dart';
+import '../auth/permissions.dart';
 import '../home/module_access.dart';
 import '../session/session_controller.dart';
 import '../sync/sync_controller.dart';
@@ -178,6 +179,62 @@ class ProfileScreen extends ConsumerWidget {
             icon: const Icon(Icons.sync, size: 18),
             label: const Text('Sinkron sekarang'),
           ),
+          const SizedBox(height: 20),
+          const Divider(),
+          const SizedBox(height: 12),
+          Text('Layanan', style: textTheme.titleMedium),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.notifications_none),
+            title: const Text('Notifikasi'),
+            trailing: const Icon(Icons.chevron_right, size: 18),
+            onTap: () => context.push('/notifications'),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.fact_check_outlined),
+            title: const Text('Pusat Persetujuan'),
+            trailing: const Icon(Icons.chevron_right, size: 18),
+            onTap: () => context.push('/approvals'),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.search),
+            title: const Text('Pencarian Global'),
+            trailing: const Icon(Icons.chevron_right, size: 18),
+            onTap: () => context.push('/search'),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.bookmark_border),
+            title: const Text('Tersimpan & Favorit'),
+            trailing: const Icon(Icons.chevron_right, size: 18),
+            onTap: () => context.push('/workspace'),
+          ),
+          if (can(profile, 'audit_logs:read'))
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.history),
+              title: const Text('Audit Trail'),
+              trailing: const Icon(Icons.chevron_right, size: 18),
+              onTap: () => context.push('/audit-trail'),
+            ),
+          if (can(profile, 'reports:read')) ...[
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.dashboard_outlined),
+              title: const Text('Dashboard Eksekutif'),
+              trailing: const Icon(Icons.chevron_right, size: 18),
+              onTap: () => context.push('/reports/executive'),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.speed_outlined),
+              title: const Text('KPI & Rasio'),
+              trailing: const Icon(Icons.chevron_right, size: 18),
+              onTap: () => context.push('/reports/kpi'),
+            ),
+          ],
           const SizedBox(height: 20),
           const Divider(),
           const SizedBox(height: 12),

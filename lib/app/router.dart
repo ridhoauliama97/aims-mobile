@@ -36,9 +36,16 @@ import '../features/p3/p3_report_screen.dart';
 import '../features/p3/p3_schedule_form_screen.dart';
 import '../features/p3/p3_schedule_screen.dart';
 import '../features/profile/profile_screen.dart';
+import '../features/reports/executive_dashboard_screen.dart';
+import '../features/reports/kpi_ratio_screen.dart';
 import '../features/reports/report_screen.dart';
 import '../features/session/session_controller.dart';
 import '../features/splash/splash_screen.dart';
+import '../features/workspace/approval_center_screen.dart';
+import '../features/workspace/audit_trail_screen.dart';
+import '../features/workspace/global_search_screen.dart';
+import '../features/workspace/notifications_screen.dart';
+import '../features/workspace/saved_views_screen.dart';
 import 'app_shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -128,6 +135,34 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: '/reports/executive',
+        builder: (context, state) => const ExecutiveDashboardScreen(),
+      ),
+      GoRoute(
+        path: '/reports/kpi',
+        builder: (context, state) => const KpiRatioScreen(),
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (context, state) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: '/approvals',
+        builder: (context, state) => const ApprovalCenterScreen(),
+      ),
+      GoRoute(
+        path: '/search',
+        builder: (context, state) => const GlobalSearchScreen(),
+      ),
+      GoRoute(
+        path: '/workspace',
+        builder: (context, state) => const SavedViewsScreen(),
+      ),
+      GoRoute(
+        path: '/audit-trail',
+        builder: (context, state) => const AuditTrailScreen(),
       ),
       GoRoute(
         path: '/audits/new',
