@@ -9,6 +9,7 @@ import '../../core/http/app_failure.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/status_badge.dart';
 import '../../data/models/p3_schedule.dart';
+import '../collaboration/comments_section.dart';
 import '../auth/permissions.dart';
 import '../session/session_controller.dart';
 import '../sync/sync_banner.dart';
@@ -578,6 +579,11 @@ class _P3ScheduleScreenState extends ConsumerState<P3ScheduleScreen> {
                         ),
                       ),
                     ],
+                    const SizedBox(height: 12),
+                    CommentsSection(
+                      entityType: 'p3_schedule',
+                      entityId: widget.scheduleId,
+                    ),
                   ],
                 ),
               ),

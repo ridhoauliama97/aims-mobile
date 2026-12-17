@@ -10,6 +10,8 @@ import 'package:aims_mobile/data/api/lookup_api.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
 import 'package:aims_mobile/data/api/audit_api.dart';
 import 'package:aims_mobile/data/api/audit_checklist_api.dart';
+import 'package:aims_mobile/data/api/comment_api.dart';
+import 'package:aims_mobile/data/models/comment.dart';
 import 'package:aims_mobile/data/api/finding_api.dart';
 import 'package:aims_mobile/data/api/five_s_api.dart';
 import 'package:aims_mobile/data/api/capa_api.dart';
@@ -73,6 +75,30 @@ class InMemorySessionStore implements SessionStore {
   Future<void> clearProfile() async {
     _profile = null;
   }
+}
+
+class EmptyCommentApi implements CommentApi {
+  @override
+  Future<List<EntityComment>> list({
+    required String entityType,
+    required String entityId,
+  }) async => const [];
+
+  @override
+  Future<EntityComment> create({
+    required String entityType,
+    required String entityId,
+    required String body,
+  }) async => EntityComment(
+    id: 'comment',
+    entityType: entityType,
+    entityId: entityId,
+    body: body,
+    authorUserId: 'user-1',
+    authorName: 'Demo User',
+    authorUsername: 'demo',
+    createdAt: DateTime.utc(2026, 12, 17),
+  );
 }
 
 class FakeAdapter implements HttpClientAdapter {

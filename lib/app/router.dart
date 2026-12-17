@@ -18,6 +18,7 @@ import '../features/audits/checklist_template_detail_screen.dart';
 import '../features/audits/checklist_templates_screen.dart';
 import '../features/audits/item_screen.dart';
 import '../features/auth/login_screen.dart';
+import '../features/capa/bulk_action_screen.dart';
 import '../features/capa/capa_create_screen.dart';
 import '../features/capa/capa_detail_screen.dart';
 import '../features/capa/capa_list_screen.dart';
@@ -333,6 +334,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/capa/summary',
         builder: (context, state) => const CapaSummaryScreen(),
+      ),
+      GoRoute(
+        path: '/capa/bulk-actions',
+        builder: (context, state) => const BulkActionScreen(),
       ),
       GoRoute(
         path: '/capa/:id',

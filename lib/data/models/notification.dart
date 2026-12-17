@@ -63,3 +63,17 @@ class NotificationSummaryData {
 
 DateTime? _date(Object? value) =>
     value is String ? DateTime.tryParse(value) : null;
+
+String? routeForNotificationSource(String? sourceType, String? sourceId) {
+  if (sourceId == null || sourceId.isEmpty) {
+    return null;
+  }
+  return switch (sourceType) {
+    'finding' => '/capa/findings/$sourceId',
+    'corrective_action' => '/capa/$sourceId',
+    'audit_plan' => '/audits/$sourceId',
+    'five_s_schedule' => '/five-s/schedules/$sourceId',
+    'p3_schedule' => '/p3/schedules/$sourceId',
+    _ => null,
+  };
+}

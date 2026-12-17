@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import '../../core/format/date_format.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/status_badge.dart';
+import '../collaboration/comments_section.dart';
 import '../sync/sync_banner.dart';
 import '../sync/sync_controller.dart';
 import 'five_s_schedule_controller.dart';
@@ -319,6 +320,11 @@ class _FiveSScheduleScreenState extends ConsumerState<FiveSScheduleScreen> {
                         ),
                       ),
                     ],
+                    const SizedBox(height: 12),
+                    CommentsSection(
+                      entityType: 'five_s_schedule',
+                      entityId: widget.scheduleId,
+                    ),
                   ],
                 ),
               ),

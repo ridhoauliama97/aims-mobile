@@ -8,6 +8,7 @@ import '../../core/http/app_failure.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/status_badge.dart';
 import '../../data/models/capa_detail.dart';
+import '../collaboration/comments_section.dart';
 import '../session/session_controller.dart';
 import '../sync/sync_banner.dart';
 import '../sync/sync_controller.dart';
@@ -605,6 +606,11 @@ class _CapaDetailScreenState extends ConsumerState<CapaDetailScreen> {
                         ),
                       ),
                     ],
+                    const SizedBox(height: 12),
+                    CommentsSection(
+                      entityType: 'corrective_action',
+                      entityId: widget.capaId,
+                    ),
                   ],
                 ),
               ),

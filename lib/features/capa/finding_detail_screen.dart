@@ -16,6 +16,7 @@ import '../../data/models/finding_detail.dart';
 import '../../data/models/lookup_option.dart';
 import '../../data/models/workflow_action.dart';
 import '../auth/permissions.dart';
+import '../collaboration/comments_section.dart';
 import '../session/session_controller.dart';
 import 'finding_list_view.dart';
 import 'widgets/finding_evidence_strip.dart';
@@ -416,6 +417,11 @@ class _FindingDetailScreenState extends ConsumerState<FindingDetailScreen> {
                                 findingId: detail.id,
                                 enabled: canEdit,
                               ),
+                            ),
+                            const SizedBox(height: 12),
+                            CommentsSection(
+                              entityType: 'finding',
+                              entityId: widget.findingId,
                             ),
                           ],
                         ),

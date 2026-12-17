@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import '../../core/format/date_format.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/status_badge.dart';
+import '../collaboration/comments_section.dart';
 import 'audit_detail_controller.dart';
 import '../sync/sync_banner.dart';
 import 'schedule_audit_sheet.dart';
@@ -421,6 +422,11 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
                             ),
                           ),
                         ),
+                      const SizedBox(height: 16),
+                      CommentsSection(
+                        entityType: 'audit_plan',
+                        entityId: widget.planId,
+                      ),
                     ],
                   ),
                 );

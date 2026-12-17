@@ -61,6 +61,7 @@ void main() {
           capaEvidenceListProvider.overrideWith(
             (ref, capaId) async => const [],
           ),
+          commentApiProvider.overrideWithValue(EmptyCommentApi()),
           capaDetailControllerProvider.overrideWith2((id) => controller),
         ],
         child: const MaterialApp(

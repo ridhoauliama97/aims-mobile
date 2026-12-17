@@ -5,6 +5,8 @@ import '../core/connectivity/connectivity_monitor.dart';
 import '../core/connectivity/connectivity_plus_monitor.dart';
 import '../data/api/admin_api.dart';
 import '../data/api/audit_api.dart';
+import '../data/api/bulk_action_api.dart';
+import '../data/api/comment_api.dart';
 import '../data/api/audit_checklist_api.dart';
 import '../data/api/audit_log_api.dart';
 import '../data/api/audit_program_api.dart';
@@ -42,6 +44,7 @@ import '../data/outbox/sync_engine.dart';
 import '../data/repositories/evidence_repository.dart';
 import '../data/models/admin.dart';
 import '../data/models/audit_log.dart';
+import '../data/models/comment.dart';
 import '../data/models/audit_program.dart';
 import '../data/models/checklist_template.dart';
 import '../data/models/executive_summary.dart';
@@ -56,6 +59,8 @@ import '../data/models/lookup_option.dart';
 import '../data/models/page_result.dart';
 import '../data/repositories/admin_repository.dart';
 import '../data/repositories/audit_checklist_repository.dart';
+import '../data/repositories/bulk_action_repository.dart';
+import '../data/repositories/comment_repository.dart';
 import '../data/repositories/audit_log_repository.dart';
 import '../data/repositories/audit_program_repository.dart';
 import '../data/repositories/executive_repository.dart';
@@ -338,6 +343,29 @@ final adminAllOrgUnitsProvider =
       (ref) async =>
           (await ref.watch(adminRepositoryProvider).orgUnits()).items,
     );
+
+final commentApiProvider = Provider<CommentApi>(
+  (ref) => HttpCommentApi(ref.watch(apiClientProvider).dio),
+);
+
+final commentRepositoryProvider = Provider<CommentRepository>(
+  (ref) => CommentRepository(ref.watch(commentApiProvider)),
+);
+
+final commentsProvider = FutureProvider.autoDispose
+    .family<List<EntityComment>, ({String entityType, String entityId})>(
+      (ref, key) => ref
+          .watch(commentRepositoryProvider)
+          .list(entityType: key.entityType, entityId: key.entityId),
+    );
+
+final bulkActionApiProvider = Provider<BulkActionApi>(
+  (ref) => HttpBulkActionApi(ref.watch(apiClientProvider).dio),
+);
+
+final bulkActionRepositoryProvider = Provider<BulkActionRepository>(
+  (ref) => BulkActionRepository(ref.watch(bulkActionApiProvider)),
+);
 
 final fiveSTemplateApiProvider = Provider<FiveSTemplateApi>(
   (ref) => HttpFiveSTemplateApi(ref.watch(apiClientProvider).dio),

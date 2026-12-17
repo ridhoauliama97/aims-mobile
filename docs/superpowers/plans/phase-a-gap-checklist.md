@@ -46,13 +46,14 @@ Legend: `[x]` done and verified, `[~]` partial / basic version, `[ ]` not yet.
 - [x] Saved views & favorit — `SavedViewsScreen` (`/workspace`): favorit list/hapus, tampilan tersimpan per modul simpan/hapus
 - [x] Export/print — unduh & buka PDF ringkasan eksekutif (`/reports/executive-summary/export/pdf`)
 - [x] Audit trail — `AuditTrailScreen` (`/audit-trail`) dari `/audit-logs`, hanya muncul untuk permission `audit_logs:read` (akun demo tidak memilikinya)
-- [ ] Komentar/mention — backend hanya menyediakan komentar modul kasus (`/cases/:id/comments`), tidak ada untuk modul mobile (audit/5S/P3/CAPA)
-- [ ] Bulk action — belum ada endpoint backend
+- [x] Komentar/mention — backend `GET/POST /comments` untuk `finding`, `corrective_action`, `audit_plan`, `five_s_schedule`, `p3_schedule` (akses mengikuti izin+scope modul, `@username` membuat notifikasi `mention`; email bukan mention); mobile `CommentsSection` di 5 detail + notifikasi mention bisa di-tap ke entitas
+- [x] Bulk action — `POST /findings/bulk-cancel` dan `POST /corrective-actions/bulk-cancel` (ids max 50, alasan wajib, tiap item memakai workflow `perform` → aturan state/SoD/audit tetap; hasil per item); mobile `/capa/bulk-actions` dari menu Profil → Aksi Massal / ikon Temuan & CAPA
 - [x] Administrasi — `AdminScreen` (`/admin`, menu Profil → Layanan): Pengguna (daftar/cari/filter status/detail/tambah/ubah/reset password) dan Unit Organisasi (daftar/cari/detail/tambah/ubah) sesuai izin `users:*` / `organization_units:*`; tidak ada hapus (backend tidak menyediakan), peran/izin/scope & master data lain tetap web-only
 - [x] Role & permission untuk fitur baru + enforcement backend
 - [x] Offline-first + outbox per user, tutorial
 
 ## Slice log
+- Kolaborasi & aksi massal: backend `comments` + migrasi `entity_comments` + notifikasi mention; endpoint bulk cancel temuan/CAPA; mobile `CommentsSection` di detail temuan/CAPA/audit/5S/P3, tap notifikasi mention ke detail, layar Aksi Massal (`/capa/bulk-actions`).
 - Administrasi: `/admin` Pengguna & Unit Organisasi (daftar/cari/filter/detail/tambah/ubah/reset password sesuai izin; hapus tidak tersedia di backend).
 - Lintas modul: Dashboard Eksekutif + export PDF, KPI & Rasio, Notifikasi, Pusat Persetujuan, Pencarian Global, Tersimpan & Favorit, Audit Trail (permission-gated).
 - P3: Laporan P3 (ringkasan, pemimpin, jadwal + LSW terlewat, gap/repeat gap, coaching/masalah, notice privasi), Tren vs tahun lalu, Coaching P3 (list/create/edit/detail/complete follow-up), jadwal berulang LSW (set/edit/delete + generate) di detail jadwal.

@@ -43,6 +43,25 @@ class _CapaListScreenState extends ConsumerState<CapaListScreen> {
         appBar: AppBar(
           title: const Text('Temuan & CAPA'),
           actions: [
+            if (profile != null &&
+                (can(profile, 'findings:cancel') ||
+                    can(profile, 'corrective_actions:cancel')))
+              IconButton(
+                key: const Key('bulk-action-entry'),
+                tooltip: 'Aksi massal',
+                onPressed: () async {
+                  await context.push<void>('/capa/bulk-actions');
+                  if (!mounted) {
+                    return;
+                  }
+                  ref.invalidate(findingListProvider);
+                  await ref
+                      .read(capaListControllerProvider.notifier)
+                      .refresh(silent: true);
+                  ref.invalidate(homeDashboardProvider);
+                },
+                icon: const Icon(Icons.checklist_outlined),
+              ),
             if (profile != null && can(profile, 'corrective_actions:read'))
               IconButton(
                 key: const Key('capa-summary-entry'),

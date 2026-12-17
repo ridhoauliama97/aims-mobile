@@ -96,6 +96,7 @@ Future<void> pumpTabs(
           FindingRepository(findings),
         ),
         findingEvidenceApiProvider.overrideWithValue(FakeFindingEvidenceApi()),
+        commentApiProvider.overrideWithValue(EmptyCommentApi()),
         appSupportDirProvider.overrideWithValue(dir),
         lookupRepositoryProvider.overrideWithValue(LookupRepository(lookups)),
         capaRepositoryProvider.overrideWithValue(

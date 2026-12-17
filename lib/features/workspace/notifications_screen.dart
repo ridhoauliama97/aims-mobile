@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/data_providers.dart';
@@ -40,6 +41,19 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       if (mounted) {
         setState(() => _busy = false);
       }
+    }
+  }
+
+  Future<void> _open(AppNotification item) async {
+    if (item.isUnread) {
+      await _markRead(item);
+    }
+    if (!mounted) {
+      return;
+    }
+    final route = routeForNotificationSource(item.sourceType, item.sourceId);
+    if (route != null) {
+      await context.push<void>(route);
     }
   }
 
@@ -164,7 +178,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                               ),
                           ],
                         ),
-                        onTap: () => _markRead(item),
+                        onTap: () => _open(item),
                       ),
                     ),
               ],

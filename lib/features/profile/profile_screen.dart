@@ -220,6 +220,15 @@ class ProfileScreen extends ConsumerWidget {
               trailing: const Icon(Icons.chevron_right, size: 18),
               onTap: () => context.push('/admin'),
             ),
+          if (can(profile, 'findings:cancel') ||
+              can(profile, 'corrective_actions:cancel'))
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.checklist_outlined),
+              title: const Text('Aksi Massal'),
+              trailing: const Icon(Icons.chevron_right, size: 18),
+              onTap: () => context.push('/capa/bulk-actions'),
+            ),
           if (can(profile, 'audit_logs:read'))
             ListTile(
               contentPadding: EdgeInsets.zero,
