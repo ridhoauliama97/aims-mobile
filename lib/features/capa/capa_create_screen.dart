@@ -23,6 +23,7 @@ class _CapaCreateScreenState extends ConsumerState<CapaCreateScreen> {
   final _title = TextEditingController();
   final _actionType = TextEditingController(text: 'Corrective');
   final _rootCause = TextEditingController();
+  final _rootCauseMethod = TextEditingController();
   late DateTime _plannedStart = _today();
   late DateTime _dueDate = _today().add(const Duration(days: 7));
   String? _createdCapaId;
@@ -39,6 +40,7 @@ class _CapaCreateScreenState extends ConsumerState<CapaCreateScreen> {
     _title.dispose();
     _actionType.dispose();
     _rootCause.dispose();
+    _rootCauseMethod.dispose();
     super.dispose();
   }
 
@@ -101,8 +103,10 @@ class _CapaCreateScreenState extends ConsumerState<CapaCreateScreen> {
       }
       final cause = _rootCause.text.trim();
       if (cause.isNotEmpty) {
+        final method = _rootCauseMethod.text.trim();
         await repository.addRootCause(capaId, {
           'cause_description': cause,
+          if (method.isNotEmpty) 'method': method,
           'is_primary': true,
         });
       }
@@ -227,6 +231,15 @@ class _CapaCreateScreenState extends ConsumerState<CapaCreateScreen> {
                           decoration: _decoration(
                             label: 'Akar masalah (opsional)',
                             hint: 'Mis. Standar shift belum diperbarui.',
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        TextField(
+                          key: const Key('capa-root-cause-method'),
+                          controller: _rootCauseMethod,
+                          decoration: _decoration(
+                            label: 'Metode RCA (opsional)',
+                            hint: '5 Why / Fishbone / A3',
                           ),
                         ),
                       ],

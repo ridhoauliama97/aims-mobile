@@ -5,8 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/data_providers.dart';
 import '../../app/theme.dart';
 import '../../core/format/date_format.dart';
+import '../../core/http/app_failure.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/status_badge.dart';
+import '../../data/models/p3_schedule.dart';
+import '../auth/permissions.dart';
+import '../session/session_controller.dart';
 import '../sync/sync_banner.dart';
 import '../sync/sync_controller.dart';
 import 'p3_schedule_controller.dart';
@@ -112,6 +116,177 @@ class _P3ScheduleScreenState extends ConsumerState<P3ScheduleScreen> {
     );
   }
 
+  Future<void> _refreshSchedule() async {
+    await ref
+        .read(p3ScheduleControllerProvider(widget.scheduleId).notifier)
+        .refresh();
+  }
+
+  Future<void> _openRecurrenceSheet(
+    P3ScheduleDetail schedule,
+    P3ScheduleRecurrence? existing,
+  ) async {
+    final result = await showModalBottomSheet<
+      ({String rule, DateTime startsOn, DateTime? endsOn})
+    >(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AimsColors.paper,
+      builder: (context) => _P3RecurrenceSheet(
+        existing: existing,
+        defaultStart: schedule.summary.scheduledStart ?? DateTime.now(),
+      ),
+    );
+    if (result == null || !mounted) {
+      return;
+    }
+    try {
+      final repo = ref.read(p3RecordRepositoryProvider);
+      if (existing == null) {
+        final payload = <String, dynamic>{
+          'p3_schedule_id': widget.scheduleId,
+          'recurrence_rule': result.rule,
+          'starts_on': _isoDate(result.startsOn),
+          'timezone': 'Asia/Jakarta',
+        };
+        if (result.endsOn != null) {
+          payload['ends_on'] = _isoDate(result.endsOn!);
+        }
+        await repo.createRecurrence(payload);
+      } else {
+        await repo.updateRecurrence(existing.id, {
+          'recurrence_rule': result.rule,
+          'starts_on': _isoDate(result.startsOn),
+          'ends_on': result.endsOn == null ? null : _isoDate(result.endsOn!),
+          'timezone': existing.timezone,
+        });
+      }
+      await _refreshSchedule();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Jadwal berulang disimpan.')),
+        );
+      }
+    } on AppFailure catch (failure) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AimsColors.nonComply,
+            content: Text(failure.message),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: AimsColors.nonComply,
+            content: Text('Gagal menyimpan jadwal berulang.'),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteRecurrence(P3ScheduleRecurrence recurrence) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus jadwal berulang?'),
+        content: Text(recurrence.recurrenceRule),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    try {
+      await ref
+          .read(p3RecordRepositoryProvider)
+          .deleteRecurrence(recurrence.id);
+      await _refreshSchedule();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Jadwal berulang dihapus.')),
+        );
+      }
+    } on AppFailure catch (failure) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AimsColors.nonComply,
+            content: Text(failure.message),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _generateSchedule(P3ScheduleDetail schedule) async {
+    if (schedule.recurrences.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Atur jadwal berulang terlebih dahulu.')),
+      );
+      return;
+    }
+    final now = DateTime.now();
+    final until = await showDatePicker(
+      context: context,
+      initialDate: now.add(const Duration(days: 30)),
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 2, 12, 31),
+    );
+    if (until == null || !mounted) {
+      return;
+    }
+    try {
+      final result = await ref
+          .read(p3RecordRepositoryProvider)
+          .generateSchedule(widget.scheduleId, _isoDate(until));
+      await _refreshSchedule();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${result.generated} jadwal dibuat, ${result.skipped} dilewati.',
+            ),
+          ),
+        );
+      }
+    } on AppFailure catch (failure) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AimsColors.nonComply,
+            content: Text(failure.message),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: AimsColors.nonComply,
+            content: Text('Gagal membuat jadwal berulang.'),
+          ),
+        );
+      }
+    }
+  }
+
+  String _isoDate(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(
@@ -119,6 +294,11 @@ class _P3ScheduleScreenState extends ConsumerState<P3ScheduleScreen> {
     );
     final online = ref.watch(connectivityOnlineProvider).value ?? true;
     final employees = ref.watch(p3EmployeesProvider).value ?? const {};
+    final profile = ref.watch(currentUserProfileProvider);
+    final canCreateSchedule =
+        profile != null && can(profile, 'p3_schedules:create');
+    final canUpdateSchedule =
+        profile != null && can(profile, 'p3_schedules:update');
 
     return Scaffold(
       appBar: AppBar(title: const Text('Detail Jadwal P3')),
@@ -212,6 +392,14 @@ class _P3ScheduleScreenState extends ConsumerState<P3ScheduleScreen> {
                             label: 'Konteks risiko',
                             value: schedule.riskContext,
                           ),
+                          if (schedule.confidentialityLevel != null &&
+                              schedule.confidentialityLevel!.trim().isNotEmpty) ...[
+                            const Divider(height: 20),
+                            _InfoBlock(
+                              label: 'Tingkat kerahasiaan',
+                              value: schedule.confidentialityLevel,
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -272,6 +460,114 @@ class _P3ScheduleScreenState extends ConsumerState<P3ScheduleScreen> {
                         ),
                       ),
                     ],
+                    const SizedBox(height: 12),
+                    _Card(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Jadwal berulang (LSW)',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 6),
+                          if (schedule.recurrences.isEmpty)
+                            const Text(
+                              'Belum diatur. Atur pola berulang untuk membuat jadwal LSW berikutnya.',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AimsColors.muted,
+                              ),
+                            )
+                          else ...[
+                            for (final recurrence in schedule.recurrences)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            recurrence.recurrenceRule,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          Text(
+                                            [
+                                              if (recurrence.startsOn != null)
+                                                'Mulai ${formatDate(recurrence.startsOn!)}',
+                                              if (recurrence.endsOn != null)
+                                                's.d. ${formatDate(recurrence.endsOn!)}',
+                                              recurrence.timezone,
+                                            ].join(' · '),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AimsColors.muted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (canUpdateSchedule)
+                                      IconButton(
+                                        tooltip: 'Ubah pola',
+                                        onPressed: () => _openRecurrenceSheet(
+                                          schedule,
+                                          recurrence,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          size: 18,
+                                        ),
+                                      ),
+                                    if (canCreateSchedule)
+                                      IconButton(
+                                        tooltip: 'Hapus pola',
+                                        onPressed: () =>
+                                            _deleteRecurrence(recurrence),
+                                        icon: const Icon(
+                                          Icons.delete_outline,
+                                          size: 18,
+                                          color: AimsColors.nonComply,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            if (schedule.generatedCount > 0)
+                              Text(
+                                '${schedule.generatedCount} jadwal sudah dibuat dari pola ini.',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AimsColors.muted,
+                                ),
+                              ),
+                          ],
+                          if (canCreateSchedule &&
+                              schedule.recurrences.isEmpty)
+                            OutlinedButton.icon(
+                              key: const Key('p3-add-recurrence'),
+                              onPressed: () =>
+                                  _openRecurrenceSheet(schedule, null),
+                              icon: const Icon(Icons.repeat),
+                              label: const Text('Atur jadwal berulang'),
+                            ),
+                          if (canCreateSchedule &&
+                              schedule.recurrences.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            FilledButton.tonalIcon(
+                              key: const Key('p3-generate-schedule'),
+                              onPressed: () => _generateSchedule(schedule),
+                              icon: const Icon(Icons.event_repeat),
+                              label: const Text('Generate jadwal'),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                     if (state.refreshError != null) ...[
                       const SizedBox(height: 12),
                       Text(
@@ -439,6 +735,180 @@ class _P3ScheduleScreenState extends ConsumerState<P3ScheduleScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _P3RecurrenceSheet extends StatefulWidget {
+  const _P3RecurrenceSheet({required this.existing, required this.defaultStart});
+
+  final P3ScheduleRecurrence? existing;
+  final DateTime defaultStart;
+
+  @override
+  State<_P3RecurrenceSheet> createState() => _P3RecurrenceSheetState();
+}
+
+class _P3RecurrenceSheetState extends State<_P3RecurrenceSheet> {
+  static const _frequencies = ['DAILY', 'WEEKLY', 'MONTHLY'];
+  String _frequency = 'WEEKLY';
+  late final TextEditingController _interval;
+  late DateTime _startsOn;
+  DateTime? _endsOn;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existing;
+    if (existing != null && existing.recurrenceRule.contains('FREQ=')) {
+      for (final part in existing.recurrenceRule.split(';')) {
+        final segments = part.split('=');
+        if (segments.length == 2 && segments[0].trim().toUpperCase() == 'FREQ') {
+          final value = segments[1].trim().toUpperCase();
+          if (_frequencies.contains(value)) {
+            _frequency = value;
+          }
+        }
+      }
+    }
+    var intervalText = '1';
+    if (existing != null && existing.recurrenceRule.contains('INTERVAL=')) {
+      for (final part in existing.recurrenceRule.split(';')) {
+        final segments = part.split('=');
+        if (segments.length == 2 &&
+            segments[0].trim().toUpperCase() == 'INTERVAL') {
+          intervalText = segments[1].trim();
+        }
+      }
+    }
+    _interval = TextEditingController(text: intervalText);
+    final start = existing?.startsOn ?? widget.defaultStart;
+    _startsOn = DateTime(start.year, start.month, start.day);
+    _endsOn = existing?.endsOn;
+  }
+
+  @override
+  void dispose() {
+    _interval.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickEnd() async {
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _endsOn ?? _startsOn.add(const Duration(days: 90)),
+      firstDate: _startsOn,
+      lastDate: DateTime(now.year + 3, 12, 31),
+    );
+    if (date != null && mounted) {
+      setState(() => _endsOn = date);
+    }
+  }
+
+  void _submit() {
+    final interval = int.tryParse(_interval.text.trim());
+    if (interval == null || interval < 1) {
+      setState(() => _error = 'Interval harus bilangan bulat ≥ 1.');
+      return;
+    }
+    Navigator.of(context).pop((
+      rule: 'FREQ=$_frequency;INTERVAL=$interval',
+      startsOn: _startsOn,
+      endsOn: _endsOn,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Jadwal berulang',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                key: const Key('p3-recurrence-frequency'),
+                initialValue: _frequency,
+                decoration: const InputDecoration(labelText: 'Frekuensi'),
+                items: const [
+                  DropdownMenuItem(value: 'DAILY', child: Text('Harian')),
+                  DropdownMenuItem(value: 'WEEKLY', child: Text('Mingguan')),
+                  DropdownMenuItem(value: 'MONTHLY', child: Text('Bulanan')),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() => _frequency = value);
+                  }
+                },
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const Key('p3-recurrence-interval'),
+                controller: _interval,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Interval (setiap berapa periode)',
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Mulai: ${formatDate(_startsOn)}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _endsOn == null
+                          ? 'Berakhir: tanpa batas'
+                          : 'Berakhir: ${formatDate(_endsOn!)}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  if (_endsOn != null)
+                    TextButton(
+                      onPressed: () => setState(() => _endsOn = null),
+                      child: const Text('Hapus batas'),
+                    ),
+                  TextButton(
+                    key: const Key('p3-recurrence-end'),
+                    onPressed: _pickEnd,
+                    child: const Text('Pilih tanggal'),
+                  ),
+                ],
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  _error!,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AimsColors.nonComply,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              FilledButton(
+                key: const Key('p3-recurrence-submit'),
+                onPressed: _submit,
+                child: const Text('Simpan'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -58,6 +58,27 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
                 onPressed: () => context.push('/audits/checklists'),
                 icon: const Icon(Icons.fact_check_outlined),
               ),
+            if (profile != null && can(profile, 'audit_programs:read'))
+              IconButton(
+                key: const Key('audit-programs-entry'),
+                tooltip: 'Program audit',
+                onPressed: () => context.push('/audits/programs'),
+                icon: const Icon(Icons.rule_folder_outlined),
+              ),
+            if (profile != null && can(profile, 'audit_plans:read'))
+              IconButton(
+                key: const Key('audit-report-entry'),
+                tooltip: 'Laporan audit',
+                onPressed: () => context.push('/audits/report'),
+                icon: const Icon(Icons.summarize_outlined),
+              ),
+            if (profile != null && auditShowsAll(profile))
+              IconButton(
+                key: const Key('audit-dashboard-entry'),
+                tooltip: 'Dashboard audit',
+                onPressed: () => context.push('/audits/dashboard'),
+                icon: const Icon(Icons.insights_outlined),
+              ),
           ],
           bottom: const TabBar(
             tabs: [

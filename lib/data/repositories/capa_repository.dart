@@ -40,6 +40,22 @@ class CapaRepository {
     return result;
   }
 
+  Future<List<CapaSummary>> listAll() async {
+    final items = <CapaSummary>[];
+    var page = 1;
+    while (page <= 20) {
+      final result = await mapDioFailure(
+        () => _api.list(page: page, pageSize: 50),
+      );
+      items.addAll(result.items);
+      if (items.length >= result.total || result.items.isEmpty) {
+        break;
+      }
+      page += 1;
+    }
+    return List.unmodifiable(items);
+  }
+
   Future<CapaSummary> createCapa(
     String findingId,
     Map<String, dynamic> payload,

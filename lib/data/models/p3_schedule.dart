@@ -170,6 +170,40 @@ class P3ScheduleAssessmentRef {
   };
 }
 
+class P3ScheduleRecurrence {
+  const P3ScheduleRecurrence({
+    required this.id,
+    required this.recurrenceRule,
+    required this.startsOn,
+    required this.endsOn,
+    required this.timezone,
+  });
+
+  factory P3ScheduleRecurrence.fromJson(Map<String, dynamic> json) {
+    return P3ScheduleRecurrence(
+      id: json['id'] as String? ?? '',
+      recurrenceRule: json['recurrence_rule'] as String? ?? '',
+      startsOn: _date(json['starts_on']),
+      endsOn: _date(json['ends_on']),
+      timezone: json['timezone'] as String? ?? 'UTC',
+    );
+  }
+
+  final String id;
+  final String recurrenceRule;
+  final DateTime? startsOn;
+  final DateTime? endsOn;
+  final String timezone;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'recurrence_rule': recurrenceRule,
+    'starts_on': startsOn?.toIso8601String(),
+    'ends_on': endsOn?.toIso8601String(),
+    'timezone': timezone,
+  };
+}
+
 class P3ScheduleDetail {
   const P3ScheduleDetail({
     required this.summary,
@@ -179,6 +213,9 @@ class P3ScheduleDetail {
     required this.successCriteria,
     required this.evidenceExpectation,
     required this.riskContext,
+    this.recurrences = const [],
+    this.generatedCount = 0,
+    this.confidentialityLevel,
   });
 
   factory P3ScheduleDetail.fromJson(Map<String, dynamic> json) {
@@ -198,6 +235,15 @@ class P3ScheduleDetail {
       successCriteria: json['success_criteria'] as String?,
       evidenceExpectation: json['evidence_expectation'] as String?,
       riskContext: json['risk_context'] as String?,
+      recurrences: (json['recurrences'] as List? ?? const [])
+          .whereType<Map>()
+          .map(
+            (row) =>
+                P3ScheduleRecurrence.fromJson(Map<String, dynamic>.from(row)),
+          )
+          .toList(growable: false),
+      generatedCount: (json['generated_count'] as num?)?.toInt() ?? 0,
+      confidentialityLevel: json['confidentiality_level'] as String?,
     );
   }
 
@@ -208,6 +254,9 @@ class P3ScheduleDetail {
   final String? successCriteria;
   final String? evidenceExpectation;
   final String? riskContext;
+  final List<P3ScheduleRecurrence> recurrences;
+  final int generatedCount;
+  final String? confidentialityLevel;
 
   String get id => summary.id;
 
@@ -234,6 +283,9 @@ class P3ScheduleDetail {
     'success_criteria': successCriteria,
     'evidence_expectation': evidenceExpectation,
     'risk_context': riskContext,
+    'recurrences': recurrences.map((row) => row.toJson()).toList(),
+    'generated_count': generatedCount,
+    'confidentiality_level': confidentialityLevel,
   };
 }
 

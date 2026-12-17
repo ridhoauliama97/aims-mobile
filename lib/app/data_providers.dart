@@ -5,6 +5,10 @@ import '../core/connectivity/connectivity_monitor.dart';
 import '../core/connectivity/connectivity_plus_monitor.dart';
 import '../data/api/audit_api.dart';
 import '../data/api/audit_checklist_api.dart';
+import '../data/api/audit_program_api.dart';
+import '../data/api/five_s_template_api.dart';
+import '../data/api/module_dashboard_api.dart';
+import '../data/api/p3_record_api.dart';
 import '../data/api/five_s_api.dart';
 import '../data/api/capa_api.dart';
 import '../data/api/home_api.dart';
@@ -30,10 +34,18 @@ import '../data/media/media_picker.dart';
 import '../data/media/media_storage.dart';
 import '../data/outbox/sync_engine.dart';
 import '../data/repositories/evidence_repository.dart';
+import '../data/models/audit_program.dart';
 import '../data/models/checklist_template.dart';
+import '../data/models/five_s_template.dart';
+import '../data/models/module_dashboard.dart';
+import '../data/models/p3_records.dart';
 import '../data/models/five_s_schedule.dart';
 import '../data/models/lookup_option.dart';
 import '../data/repositories/audit_checklist_repository.dart';
+import '../data/repositories/audit_program_repository.dart';
+import '../data/repositories/five_s_template_repository.dart';
+import '../data/repositories/module_dashboard_repository.dart';
+import '../data/repositories/p3_record_repository.dart';
 import '../data/repositories/audit_execution_repository.dart';
 import '../data/repositories/audit_plan_repository.dart';
 import '../data/repositories/five_s_evidence_repository.dart';
@@ -159,6 +171,11 @@ final organizationUnitsProvider = FutureProvider<Map<String, String>>(
   (ref) => ref.watch(lookupRepositoryProvider).organizationUnits(),
 );
 
+final businessProcessesProvider =
+    FutureProvider.autoDispose<List<LookupOption>>(
+      (ref) => ref.watch(lookupRepositoryProvider).options('/business-processes'),
+    );
+
 final usersProvider = FutureProvider<Map<String, String>>(
   (ref) => ref.watch(lookupRepositoryProvider).users(),
 );
@@ -189,6 +206,70 @@ final checklistAdminTemplatesProvider =
     FutureProvider.autoDispose<List<ChecklistTemplate>>(
       (ref) => ref.watch(auditChecklistRepositoryProvider).templates(),
     );
+
+final fiveSTemplateApiProvider = Provider<FiveSTemplateApi>(
+  (ref) => HttpFiveSTemplateApi(ref.watch(apiClientProvider).dio),
+);
+
+final fiveSTemplateRepositoryProvider = Provider<FiveSTemplateRepository>(
+  (ref) => FiveSTemplateRepository(ref.watch(fiveSTemplateApiProvider)),
+);
+
+final fiveSTemplateListProvider = FutureProvider.autoDispose<List<FiveSTemplate>>(
+  (ref) => ref.watch(fiveSTemplateRepositoryProvider).templates(),
+);
+
+final auditProgramApiProvider = Provider<AuditProgramApi>(
+  (ref) => HttpAuditProgramApi(ref.watch(apiClientProvider).dio),
+);
+
+final auditProgramRepositoryProvider = Provider<AuditProgramRepository>(
+  (ref) => AuditProgramRepository(ref.watch(auditProgramApiProvider)),
+);
+
+final auditProgramListProvider =
+    FutureProvider.autoDispose<List<AuditProgram>>(
+      (ref) => ref.watch(auditProgramRepositoryProvider).listAll(),
+    );
+
+final auditQuestionBanksProvider =
+    FutureProvider.autoDispose<List<LookupOption>>(
+      (ref) => ref.watch(lookupRepositoryProvider).options('/audit-question-banks'),
+    );
+
+final isoRequirementsProvider = FutureProvider.autoDispose<List<LookupOption>>(
+  (ref) => ref.watch(lookupRepositoryProvider).options('/iso-requirements'),
+);
+
+final masterActivitiesProvider = FutureProvider.autoDispose<List<LookupOption>>(
+  (ref) => ref.watch(lookupRepositoryProvider).options('/master-activities'),
+);
+
+final moduleDashboardApiProvider = Provider<ModuleDashboardApi>(
+  (ref) => HttpModuleDashboardApi(ref.watch(apiClientProvider).dio),
+);
+
+final moduleDashboardRepositoryProvider = Provider<ModuleDashboardRepository>(
+  (ref) => ModuleDashboardRepository(ref.watch(moduleDashboardApiProvider)),
+);
+
+final fiveSDashboardProvider =
+    FutureProvider.autoDispose.family<FiveSDashboard, int>((ref, year) {
+      final repository = ref.watch(moduleDashboardRepositoryProvider);
+      return repository.fiveSDashboard(
+        periodStart: '$year-01-01',
+        periodEnd: '$year-12-31',
+      );
+    });
+
+final p3DashboardProvider =
+    FutureProvider.autoDispose.family<P3Dashboard, int>((ref, year) {
+      final repository = ref.watch(moduleDashboardRepositoryProvider);
+      return repository.p3Dashboard(
+        periodStart: '$year-01-01',
+        periodEnd: '$year-12-31',
+      );
+    });
 
 final auditExecutionApiProvider = Provider<AuditExecutionApi>(
   (ref) => HttpAuditExecutionApi(ref.watch(apiClientProvider).dio),
@@ -326,6 +407,19 @@ final fiveSEvidenceRepositoryProvider = Provider<FiveSEvidenceRepository?>((
 final p3ApiProvider = Provider<P3Api>(
   (ref) => HttpP3Api(ref.watch(apiClientProvider).dio),
 );
+
+final p3RecordApiProvider = Provider<P3RecordApi>(
+  (ref) => HttpP3RecordApi(ref.watch(apiClientProvider).dio),
+);
+
+final p3RecordRepositoryProvider = Provider<P3RecordRepository>(
+  (ref) => P3RecordRepository(ref.watch(p3RecordApiProvider)),
+);
+
+final p3CoachingListProvider =
+    FutureProvider.autoDispose<List<CoachingRecord>>(
+      (ref) => ref.watch(p3RecordRepositoryProvider).coachingAll(),
+    );
 
 final p3EvidenceApiProvider = Provider<P3EvidenceApi>(
   (ref) => HttpP3EvidenceApi(ref.watch(apiClientProvider).dio),

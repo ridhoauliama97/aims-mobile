@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/data_providers.dart';
 import '../../app/theme.dart';
 import '../../core/format/date_format.dart';
 import '../../data/models/audit_plan_draft.dart';
 import 'audit_detail_controller.dart';
+import 'audit_schedule_conflict.dart';
 
 class ScheduleAuditSheet extends ConsumerStatefulWidget {
   const ScheduleAuditSheet({super.key, required this.planId});
@@ -72,6 +74,62 @@ class _ScheduleAuditSheetState extends ConsumerState<ScheduleAuditSheet> {
     });
   }
 
+  Future<List<AuditScheduleConflict>> _auditorConflicts() async {
+    final plan = ref
+        .read(auditDetailControllerProvider(widget.planId))
+        .value
+        ?.plan;
+    final lead = plan?.summary.leadAuditorUserId;
+    if (plan == null || lead == null) {
+      return const [];
+    }
+    try {
+      final result = await ref
+          .read(auditPlanApiProvider)
+          .listPlans(mine: false, pageSize: 100);
+      return findAuditScheduleConflicts(
+        plans: result.items,
+        currentPlanId: widget.planId,
+        leadAuditorUserId: lead,
+        organizationUnitId: plan.summary.organizationUnitId,
+        start: _start,
+        end: _end,
+      );
+    } catch (_) {
+      // Conflict check is advisory; a lookup failure must not block saving.
+      return const [];
+    }
+  }
+
+  Future<bool> _confirmConflicts(List<AuditScheduleConflict> conflicts) async {
+    final details = conflicts
+        .map(
+          (c) =>
+              '• ${c.planNo} · ${c.title} (${formatDateRange(c.plannedStart, c.plannedEnd)}) — ${c.reason}',
+        )
+        .join('\n');
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Konflik jadwal audit'),
+        content: Text(
+          'Ada rencana audit aktif lain yang bentrok pada tanggal tersebut:\n\n$details\n\nTetap simpan jadwal ini?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Tetap simpan'),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
   Future<void> _submit() async {
     if (_saving) {
       return;
@@ -84,6 +142,20 @@ class _ScheduleAuditSheetState extends ConsumerState<ScheduleAuditSheet> {
       _saving = true;
       _error = null;
     });
+    final conflicts = await _auditorConflicts();
+    if (!mounted) {
+      return;
+    }
+    if (conflicts.isNotEmpty) {
+      final proceed = await _confirmConflicts(conflicts);
+      if (!mounted) {
+        return;
+      }
+      if (!proceed) {
+        setState(() => _saving = false);
+        return;
+      }
+    }
     final ok = await ref
         .read(auditDetailControllerProvider(widget.planId).notifier)
         .schedule(

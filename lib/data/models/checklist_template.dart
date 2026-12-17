@@ -140,6 +140,26 @@ class ChecklistSection {
   final List<ChecklistItem> items;
 }
 
+class ChecklistIsoLink {
+  const ChecklistIsoLink({
+    required this.id,
+    required this.isoRequirementId,
+    required this.isoRequirementVersionId,
+  });
+
+  factory ChecklistIsoLink.fromJson(Map<String, dynamic> json) {
+    return ChecklistIsoLink(
+      id: json['id'] as String? ?? '',
+      isoRequirementId: json['iso_requirement_id'] as String? ?? '',
+      isoRequirementVersionId: json['iso_requirement_version_id'] as String?,
+    );
+  }
+
+  final String id;
+  final String isoRequirementId;
+  final String? isoRequirementVersionId;
+}
+
 class ChecklistItem {
   const ChecklistItem({
     required this.id,
@@ -149,9 +169,12 @@ class ChecklistItem {
     required this.expectedEvidence,
     required this.sequenceNo,
     required this.isRequired,
+    this.masterActivityId,
+    this.isoLinks = const [],
   });
 
   factory ChecklistItem.fromJson(Map<String, dynamic> json) {
+    final rawLinks = json['iso_links'] as List? ?? const [];
     return ChecklistItem(
       id: json['id'] as String,
       itemNo: json['item_no']?.toString(),
@@ -160,6 +183,14 @@ class ChecklistItem {
       expectedEvidence: json['expected_evidence'] as String?,
       sequenceNo: (json['sequence_no'] as num?)?.toInt(),
       isRequired: json['is_required'] as bool? ?? true,
+      masterActivityId: json['master_activity_id'] as String?,
+      isoLinks: rawLinks
+          .whereType<Map>()
+          .map(
+            (row) =>
+                ChecklistIsoLink.fromJson(Map<String, dynamic>.from(row)),
+          )
+          .toList(growable: false),
     );
   }
 
@@ -170,4 +201,6 @@ class ChecklistItem {
   final String? expectedEvidence;
   final int? sequenceNo;
   final bool isRequired;
+  final String? masterActivityId;
+  final List<ChecklistIsoLink> isoLinks;
 }

@@ -2,9 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/audits/audit_dashboard_screen.dart';
 import '../features/audits/audit_detail_screen.dart';
 import '../features/audits/audit_list_screen.dart';
 import '../features/audits/audit_plan_wizard_screen.dart';
+import '../features/audits/audit_programs_screen.dart';
+import '../features/audits/audit_report_screen.dart';
 import '../features/audits/checklist_screen.dart';
 import '../features/audits/checklist_template_detail_screen.dart';
 import '../features/audits/checklist_templates_screen.dart';
@@ -13,16 +16,23 @@ import '../features/auth/login_screen.dart';
 import '../features/capa/capa_create_screen.dart';
 import '../features/capa/capa_detail_screen.dart';
 import '../features/capa/capa_list_screen.dart';
+import '../features/capa/capa_summary_screen.dart';
 import '../features/capa/finding_detail_screen.dart';
 import '../features/capa/finding_edit_screen.dart';
 import '../features/five_s/five_s_assessment_screen.dart';
+import '../features/five_s/five_s_dashboard_screen.dart';
 import '../features/five_s/five_s_list_screen.dart';
+import '../features/five_s/five_s_report_screen.dart';
+import '../features/five_s/five_s_templates_screen.dart';
 import '../features/five_s/five_s_schedule_form_screen.dart';
 import '../features/five_s/five_s_schedule_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/home/module_access.dart';
 import '../features/p3/p3_assessment_screen.dart';
+import '../features/p3/p3_coaching_screen.dart';
+import '../features/p3/p3_dashboard_screen.dart';
 import '../features/p3/p3_list_screen.dart';
+import '../features/p3/p3_report_screen.dart';
 import '../features/p3/p3_schedule_form_screen.dart';
 import '../features/p3/p3_schedule_screen.dart';
 import '../features/profile/profile_screen.dart';
@@ -124,6 +134,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const AuditPlanWizardScreen(),
       ),
       GoRoute(
+        path: '/audits/dashboard',
+        builder: (context, state) => const AuditDashboardScreen(),
+      ),
+      GoRoute(
+        path: '/audits/programs',
+        builder: (context, state) => const AuditProgramsScreen(),
+      ),
+      GoRoute(
+        path: '/audits/report',
+        builder: (context, state) => const AuditReportScreen(),
+      ),
+      GoRoute(
         path: '/audits/checklists',
         builder: (context, state) => const ChecklistTemplatesScreen(),
       ),
@@ -153,6 +175,24 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/five-s/dashboard',
+        builder: (context, state) => const FiveSDashboardScreen(),
+      ),
+      GoRoute(
+        path: '/five-s/report',
+        builder: (context, state) => const FiveSReportScreen(),
+      ),
+      GoRoute(
+        path: '/five-s/templates',
+        builder: (context, state) => const FiveSTemplatesScreen(),
+      ),
+      GoRoute(
+        path: '/five-s/templates/:templateId',
+        builder: (context, state) => FiveSTemplateDetailScreen(
+          templateId: state.pathParameters['templateId']!,
+        ),
+      ),
+      GoRoute(
         path: '/five-s/new',
         builder: (context, state) => const FiveSScheduleFormScreen(),
       ),
@@ -167,6 +207,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => FiveSAssessmentScreen(
           assessmentId: state.pathParameters['id']!,
         ),
+      ),
+      GoRoute(
+        path: '/p3/dashboard',
+        builder: (context, state) => const P3DashboardScreen(),
+      ),
+      GoRoute(
+        path: '/p3/report',
+        builder: (context, state) => const P3ReportScreen(),
+      ),
+      GoRoute(
+        path: '/p3/coaching',
+        builder: (context, state) => const P3CoachingScreen(),
       ),
       GoRoute(
         path: '/p3/new',
@@ -201,6 +253,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => CapaCreateScreen(
           findingId: state.pathParameters['findingId']!,
         ),
+      ),
+      GoRoute(
+        path: '/capa/summary',
+        builder: (context, state) => const CapaSummaryScreen(),
       ),
       GoRoute(
         path: '/capa/:id',

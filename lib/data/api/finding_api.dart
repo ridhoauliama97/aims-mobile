@@ -13,6 +13,7 @@ abstract interface class FindingApi {
     int page = 1,
     int pageSize = 50,
     String? status,
+    String? sourceModule,
   });
 
   Future<List<Finding>> myFindings();
@@ -43,6 +44,7 @@ class HttpFindingApi implements FindingApi {
     int page = 1,
     int pageSize = 50,
     String? status,
+    String? sourceModule,
   }) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/findings',
@@ -50,6 +52,7 @@ class HttpFindingApi implements FindingApi {
         'page': page,
         'page_size': pageSize,
         'status': ?status,
+        'source_module': ?sourceModule,
       },
     );
     final data = response.data!;

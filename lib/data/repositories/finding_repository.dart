@@ -13,8 +13,14 @@ class FindingRepository {
     int page = 1,
     int pageSize = 50,
     String? status,
+    String? sourceModule,
   }) => mapDioFailure(
-    () => _api.list(page: page, pageSize: pageSize, status: status),
+    () => _api.list(
+      page: page,
+      pageSize: pageSize,
+      status: status,
+      sourceModule: sourceModule,
+    ),
   );
 
   Future<List<Finding>> myFindings() =>

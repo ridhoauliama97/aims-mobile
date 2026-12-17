@@ -31,7 +31,21 @@ abstract interface class AuditChecklistApi {
     String? itemNo,
     String? guidance,
     int? sequenceNo,
+    String? questionBankId,
   });
+
+  Future<void> updateItem(
+    String itemId, {
+    String? questionText,
+    String? guidance,
+    String? expectedEvidence,
+    bool? isRequired,
+    String? masterActivityId,
+  });
+
+  Future<void> addIsoLink(String itemId, String isoRequirementId);
+
+  Future<void> removeIsoLink(String linkId);
 
   Future<void> deleteSection(String sectionId);
 
@@ -117,17 +131,20 @@ class HttpAuditChecklistApi implements AuditChecklistApi {
   }
 
   @override
+  @override
   Future<void> createItem({
     required String sectionId,
     required String questionText,
     String? itemNo,
     String? guidance,
     int? sequenceNo,
+    String? questionBankId,
   }) async {
     final data = <String, dynamic>{
       'audit_checklist_section_id': sectionId,
       'question_text': questionText,
       'sequence_no': ?sequenceNo,
+      'audit_question_bank_id': ?questionBankId,
     };
     final trimmedItemNo = itemNo?.trim();
     if (trimmedItemNo != null && trimmedItemNo.isNotEmpty) {
@@ -138,6 +155,50 @@ class HttpAuditChecklistApi implements AuditChecklistApi {
       data['guidance'] = trimmedGuidance;
     }
     await _dio.post<void>('/audit-checklist-items', data: data);
+  }
+
+  @override
+  Future<void> updateItem(
+    String itemId, {
+    String? questionText,
+    String? guidance,
+    String? expectedEvidence,
+    bool? isRequired,
+    String? masterActivityId,
+  }) async {
+    final data = <String, dynamic>{
+      'question_text': ?questionText,
+      'is_required': ?isRequired,
+    };
+    if (guidance != null) {
+      final trimmed = guidance.trim();
+      data['guidance'] = trimmed.isEmpty ? null : trimmed;
+    }
+    if (expectedEvidence != null) {
+      final trimmed = expectedEvidence.trim();
+      data['expected_evidence'] = trimmed.isEmpty ? null : trimmed;
+    }
+    if (masterActivityId != null) {
+      final trimmed = masterActivityId.trim();
+      data['master_activity_id'] = trimmed.isEmpty ? null : trimmed;
+    }
+    await _dio.patch<void>('/audit-checklist-items/$itemId', data: data);
+  }
+
+  @override
+  Future<void> addIsoLink(String itemId, String isoRequirementId) async {
+    await _dio.post<void>(
+      '/audit-checklist-item-iso-links',
+      data: {
+        'audit_checklist_item_id': itemId,
+        'iso_requirement_id': isoRequirementId,
+      },
+    );
+  }
+
+  @override
+  Future<void> removeIsoLink(String linkId) async {
+    await _dio.delete<void>('/audit-checklist-item-iso-links/$linkId');
   }
 
   @override

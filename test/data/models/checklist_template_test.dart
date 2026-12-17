@@ -32,6 +32,13 @@ void main() {
                 'expected_evidence': 'Dokumen',
                 'sequence_no': 1,
                 'is_required': true,
+                'iso_links': [
+                  {
+                    'id': 'link1',
+                    'iso_requirement_id': 'req1',
+                    'iso_requirement_version_id': null,
+                  },
+                ],
               },
             ],
           },
@@ -48,6 +55,8 @@ void main() {
     expect(item.questionText, 'Apakah ada bukti?');
     expect(item.guidance, 'Periksa dokumen');
     expect(item.isRequired, isTrue);
+    expect(item.isoLinks.single.id, 'link1');
+    expect(item.isoLinks.single.isoRequirementId, 'req1');
   });
 
   test('parses missing selected version and null section fields', () {

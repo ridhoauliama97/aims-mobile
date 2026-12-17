@@ -52,6 +52,7 @@ class AuditChecklistRepository {
     String? itemNo,
     String? guidance,
     int? sequenceNo,
+    String? questionBankId,
   }) => mapDioFailure(
     () => _api.createItem(
       sectionId: sectionId,
@@ -59,8 +60,33 @@ class AuditChecklistRepository {
       itemNo: itemNo,
       guidance: guidance,
       sequenceNo: sequenceNo,
+      questionBankId: questionBankId,
     ),
   );
+
+  Future<void> updateItem(
+    String itemId, {
+    String? questionText,
+    String? guidance,
+    String? expectedEvidence,
+    bool? isRequired,
+    String? masterActivityId,
+  }) => mapDioFailure(
+    () => _api.updateItem(
+      itemId,
+      questionText: questionText,
+      guidance: guidance,
+      expectedEvidence: expectedEvidence,
+      isRequired: isRequired,
+      masterActivityId: masterActivityId,
+    ),
+  );
+
+  Future<void> addIsoLink(String itemId, String isoRequirementId) =>
+      mapDioFailure(() => _api.addIsoLink(itemId, isoRequirementId));
+
+  Future<void> removeIsoLink(String linkId) =>
+      mapDioFailure(() => _api.removeIsoLink(linkId));
 
   Future<void> deleteSection(String sectionId) =>
       mapDioFailure(() => _api.deleteSection(sectionId));

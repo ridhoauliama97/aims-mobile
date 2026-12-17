@@ -94,6 +94,7 @@ void main() {
       itemNo: '2.1',
       guidance: 'Lihat dokumen',
       sequenceNo: 1,
+      questionBankId: 'bank1',
     );
     expect(adapter.lastRequest!.path, '/audit-checklist-items');
     final itemBody = _jsonBody(adapter.lastRequest!);
@@ -101,6 +102,34 @@ void main() {
     expect(itemBody, contains('question_text: Apakah sesuai?'));
     expect(itemBody, contains('item_no: 2.1'));
     expect(itemBody, contains('guidance: Lihat dokumen'));
+    expect(itemBody, contains('audit_question_bank_id: bank1'));
+
+    adapter.respond = ResponseBody.fromString('{}', 200);
+    await api.updateItem(
+      'i1',
+      questionText: 'Pertanyaan baru?',
+      guidance: 'Panduan baru',
+      expectedEvidence: 'Dokumen hasil',
+      isRequired: false,
+      masterActivityId: 'act1',
+    );
+    expect(adapter.lastRequest!.method, 'PATCH');
+    expect(adapter.lastRequest!.path, '/audit-checklist-items/i1');
+    final updateBody = _jsonBody(adapter.lastRequest!);
+    expect(updateBody, contains('question_text: Pertanyaan baru?'));
+    expect(updateBody, contains('guidance: Panduan baru'));
+    expect(updateBody, contains('expected_evidence: Dokumen hasil'));
+    expect(updateBody, contains('is_required: false'));
+    expect(updateBody, contains('master_activity_id: act1'));
+
+    await api.addIsoLink('i1', 'iso1');
+    expect(adapter.lastRequest!.method, 'POST');
+    expect(adapter.lastRequest!.path, '/audit-checklist-item-iso-links');
+    expect(_jsonBody(adapter.lastRequest!), contains('iso_requirement_id: iso1'));
+
+    await api.removeIsoLink('link1');
+    expect(adapter.lastRequest!.method, 'DELETE');
+    expect(adapter.lastRequest!.path, '/audit-checklist-item-iso-links/link1');
 
     adapter.respond = ResponseBody.fromString('', 204);
     await api.deleteSection('s1');

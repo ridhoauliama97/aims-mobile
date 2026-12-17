@@ -49,6 +49,29 @@ class _FiveSListScreenState extends ConsumerState<FiveSListScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(profile == null ? '5S Saya' : fiveSListTitle(profile)),
+          actions: [
+            if (profile != null && can(profile, 'five_s_templates:read'))
+              IconButton(
+                key: const Key('five-s-templates-entry'),
+                tooltip: 'Template 5S',
+                onPressed: () => context.push('/five-s/templates'),
+                icon: const Icon(Icons.fact_check_outlined),
+              ),
+            if (profile != null && can(profile, 'five_s_dashboard:read'))
+              IconButton(
+                key: const Key('five-s-report-entry'),
+                tooltip: 'Laporan 5S',
+                onPressed: () => context.push('/five-s/report'),
+                icon: const Icon(Icons.summarize_outlined),
+              ),
+            if (profile != null && can(profile, 'five_s_dashboard:read'))
+              IconButton(
+                key: const Key('five-s-dashboard-entry'),
+                tooltip: 'Dashboard 5S',
+                onPressed: () => context.push('/five-s/dashboard'),
+                icon: const Icon(Icons.insights_outlined),
+              ),
+          ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Akan datang'),

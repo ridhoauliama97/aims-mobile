@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../core/widgets/async_view.dart';
 import '../../data/models/capa_summary.dart';
+import '../auth/permissions.dart';
 import '../home/module_access.dart';
 import '../home/home_providers.dart';
 import '../home/widgets/home_header.dart';
@@ -35,11 +36,21 @@ class _CapaListScreenState extends ConsumerState<CapaListScreen> {
   @override
   Widget build(BuildContext context) {
     final showHeader = ref.watch(accessibleModulesProvider).length == 1;
+    final profile = ref.watch(currentUserProfileProvider);
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Temuan & CAPA'),
+          actions: [
+            if (profile != null && can(profile, 'corrective_actions:read'))
+              IconButton(
+                key: const Key('capa-summary-entry'),
+                tooltip: 'Ringkasan NCR & CAPA',
+                onPressed: () => context.push('/capa/summary'),
+                icon: const Icon(Icons.insights_outlined),
+              ),
+          ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Temuan'),

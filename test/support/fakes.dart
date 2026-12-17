@@ -1198,6 +1198,7 @@ class FakeFindingApi implements FindingApi {
   Object? error;
   Object? detailError;
   int listCalls = 0;
+  String? lastSourceModule;
   int myFindingsCalls = 0;
   int detailCalls = 0;
   int createCalls = 0;
@@ -1218,8 +1219,10 @@ class FakeFindingApi implements FindingApi {
     int page = 1,
     int pageSize = 50,
     String? status,
+    String? sourceModule,
   }) async {
     listCalls += 1;
+    lastSourceModule = sourceModule;
     if (error != null) {
       throw error!;
     }
@@ -1436,6 +1439,12 @@ class FakeAuditChecklistApi implements AuditChecklistApi {
   String? lastGuidance;
   int? lastItemSequence;
   String? lastDeletedId;
+  String? lastQuestionBankId;
+  String? lastUpdatedItemId;
+  String? lastExpectedEvidence;
+  bool? lastIsRequired;
+  String? lastIsoRequirementId;
+  String? lastMasterActivityId;
 
   @override
   Future<List<ChecklistTemplate>> templates() async {
@@ -1498,6 +1507,7 @@ class FakeAuditChecklistApi implements AuditChecklistApi {
     String? itemNo,
     String? guidance,
     int? sequenceNo,
+    String? questionBankId,
   }) async {
     if (error != null) throw error!;
     calls.add('createItem:$sectionId');
@@ -1506,6 +1516,41 @@ class FakeAuditChecklistApi implements AuditChecklistApi {
     lastItemNo = itemNo;
     lastGuidance = guidance;
     lastItemSequence = sequenceNo;
+    lastQuestionBankId = questionBankId;
+  }
+
+  @override
+  Future<void> updateItem(
+    String itemId, {
+    String? questionText,
+    String? guidance,
+    String? expectedEvidence,
+    bool? isRequired,
+    String? masterActivityId,
+  }) async {
+    if (error != null) throw error!;
+    calls.add('updateItem:$itemId');
+    lastUpdatedItemId = itemId;
+    lastQuestionText = questionText;
+    lastGuidance = guidance;
+    lastExpectedEvidence = expectedEvidence;
+    lastIsRequired = isRequired;
+    lastMasterActivityId = masterActivityId;
+  }
+
+  @override
+  Future<void> addIsoLink(String itemId, String isoRequirementId) async {
+    if (error != null) throw error!;
+    calls.add('addIsoLink:$itemId:$isoRequirementId');
+    lastSectionId = itemId;
+    lastIsoRequirementId = isoRequirementId;
+  }
+
+  @override
+  Future<void> removeIsoLink(String linkId) async {
+    if (error != null) throw error!;
+    calls.add('removeIsoLink:$linkId');
+    lastDeletedId = linkId;
   }
 
   @override

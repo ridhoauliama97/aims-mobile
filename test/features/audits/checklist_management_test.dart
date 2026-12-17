@@ -1,6 +1,7 @@
 import 'package:aims_mobile/app/data_providers.dart';
 import 'package:aims_mobile/core/http/app_failure.dart';
 import 'package:aims_mobile/data/models/checklist_template.dart';
+import 'package:aims_mobile/data/models/lookup_option.dart';
 import 'package:aims_mobile/features/audits/checklist_access.dart';
 import 'package:aims_mobile/features/audits/checklist_template_detail_screen.dart';
 import 'package:aims_mobile/features/audits/checklist_templates_screen.dart';
@@ -76,6 +77,9 @@ Widget _app({
   required Widget home,
   required FakeAuditChecklistApi api,
   required List<String> permissions,
+  List<LookupOption> isoOptions = const [],
+  List<LookupOption> bankOptions = const [],
+  List<LookupOption> activityOptions = const [],
 }) {
   return ProviderScope(
     overrides: [
@@ -84,6 +88,9 @@ Widget _app({
         profileWith(roles: const ['AUDIT_MANAGER'], permissions: permissions),
       ),
       checklistTemplatesProvider.overrideWith((ref) async => const []),
+      auditQuestionBanksProvider.overrideWith((ref) async => bankOptions),
+      isoRequirementsProvider.overrideWith((ref) async => isoOptions),
+      masterActivitiesProvider.overrideWith((ref) async => activityOptions),
     ],
     child: MaterialApp(home: home),
   );
@@ -321,6 +328,163 @@ void main() {
     await tester.tap(find.text('Hapus'));
     await tester.pumpAndSettle();
     expect(api.calls, contains('deleteSection:s1'));
+  });
+
+  testWidgets('edits a question and links or unlinks an ISO requirement', (
+    tester,
+  ) async {
+    final api = FakeAuditChecklistApi()
+      ..detailResult = _detail(selected: _draftVersion());
+    const iso = LookupOption(
+      id: 'iso1',
+      label: 'ISO 9001 8.5',
+      raw: {},
+    );
+    const activity = LookupOption(
+      id: 'act1',
+      label: 'MA-001 — Verifikasi dokumen',
+      raw: {},
+    );
+
+    await tester.pumpWidget(
+      _app(
+        home: const ChecklistTemplateDetailScreen(templateId: 't1'),
+        api: api,
+        permissions: _managedPermissions,
+        isoOptions: const [iso],
+        activityOptions: const [activity],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('checklist-edit-item-i1')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('checklist-form-primary')))
+          .controller!
+          .text,
+      'Apakah ada bukti?',
+    );
+    await tester.enterText(
+      find.byKey(const Key('checklist-form-primary')),
+      'Pertanyaan sudah diubah?',
+    );
+    await tester.enterText(
+      find.byKey(const Key('checklist-form-secondary')),
+      'Panduan baru',
+    );
+    await tester.enterText(
+      find.byKey(const Key('checklist-form-expected')),
+      'Dokumen hasil',
+    );
+    await tester.tap(find.byKey(const Key('checklist-form-activity')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('MA-001 — Verifikasi dokumen').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('checklist-form-required')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('checklist-form-submit')));
+    await tester.pumpAndSettle();
+
+    expect(api.calls, contains('updateItem:i1'));
+    expect(api.lastQuestionText, 'Pertanyaan sudah diubah?');
+    expect(api.lastGuidance, 'Panduan baru');
+    expect(api.lastExpectedEvidence, 'Dokumen hasil');
+    expect(api.lastMasterActivityId, 'act1');
+    expect(api.lastIsRequired, isFalse);
+
+    await tester.tap(find.byKey(const Key('checklist-add-iso-i1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('checklist-iso-option-iso1')));
+    await tester.pumpAndSettle();
+    expect(api.calls, contains('addIsoLink:i1:iso1'));
+
+    api.detailResult = _detail(
+      selected: ChecklistTemplateVersion(
+        id: 'v2',
+        versionNo: 2,
+        status: 'draft',
+        sections: const [
+          ChecklistSection(
+            id: 's1',
+            sectionNo: '1',
+            title: 'Kepemimpinan',
+            sequenceNo: 1,
+            items: [
+              ChecklistItem(
+                id: 'i1',
+                itemNo: '1.1',
+                questionText: 'Apakah ada bukti?',
+                guidance: null,
+                expectedEvidence: null,
+                sequenceNo: 1,
+                isRequired: true,
+                isoLinks: [
+                  ChecklistIsoLink(
+                    id: 'link1',
+                    isoRequirementId: 'iso1',
+                    isoRequirementVersionId: null,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    // Reload by switching to the published version and back to draft.
+    await tester.tap(find.byKey(const Key('checklist-version-v1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('checklist-version-v2')));
+    await tester.pumpAndSettle();
+    expect(find.text('ISO 9001 8.5'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('checklist-iso-link-link1')),
+        matching: find.byIcon(Icons.close),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(api.calls, contains('removeIsoLink:link1'));
+  });
+
+  testWidgets('adds a question with a question bank selection', (
+    tester,
+  ) async {
+    final api = FakeAuditChecklistApi()
+      ..detailResult = _detail(selected: _draftVersion());
+    const bank = LookupOption(
+      id: 'bank1',
+      label: 'DEMO-QB — Bank pertanyaan ISO 9001',
+      raw: {},
+    );
+
+    await tester.pumpWidget(
+      _app(
+        home: const ChecklistTemplateDetailScreen(templateId: 't1'),
+        api: api,
+        permissions: _managedPermissions,
+        bankOptions: const [bank],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('checklist-add-item-s1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('checklist-form-bank')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('DEMO-QB — Bank pertanyaan ISO 9001').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('checklist-form-primary')),
+      'Pertanyaan dari bank?',
+    );
+    await tester.tap(find.byKey(const Key('checklist-form-submit')));
+    await tester.pumpAndSettle();
+
+    expect(api.lastQuestionText, 'Pertanyaan dari bank?');
+    expect(api.lastQuestionBankId, 'bank1');
   });
 
   testWidgets('publishes a draft and refreshes to read-only published state', (

@@ -46,6 +46,29 @@ class _P3ListScreenState extends ConsumerState<P3ListScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(profile == null ? 'P3 Saya' : p3ListTitle(profile)),
+          actions: [
+            if (profile != null && can(profile, 'coaching_records:read'))
+              IconButton(
+                key: const Key('p3-coaching-entry'),
+                tooltip: 'Coaching P3',
+                onPressed: () => context.push('/p3/coaching'),
+                icon: const Icon(Icons.record_voice_over_outlined),
+              ),
+            if (profile != null && can(profile, 'p3_dashboard:read'))
+              IconButton(
+                key: const Key('p3-report-entry'),
+                tooltip: 'Laporan P3',
+                onPressed: () => context.push('/p3/report'),
+                icon: const Icon(Icons.summarize_outlined),
+              ),
+            if (profile != null && can(profile, 'p3_dashboard:read'))
+              IconButton(
+                key: const Key('p3-dashboard-entry'),
+                tooltip: 'Dashboard P3',
+                onPressed: () => context.push('/p3/dashboard'),
+                icon: const Icon(Icons.insights_outlined),
+              ),
+          ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Akan datang'),

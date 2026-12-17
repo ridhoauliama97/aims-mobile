@@ -78,6 +78,10 @@ void main() {
       find.byKey(const Key('capa-root-cause')),
       'Standar shift belum diperbarui.',
     );
+    await tester.enterText(
+      find.byKey(const Key('capa-root-cause-method')),
+      '5 Why',
+    );
 
     await tester.tap(find.text('Simpan'));
     await tester.pumpAndSettle();
@@ -96,6 +100,7 @@ void main() {
       result.api.lastRootCause!['cause_description'],
       'Standar shift belum diperbarui.',
     );
+    expect(result.api.lastRootCause!['method'], '5 Why');
     expect(result.controller.refreshCalls, 1);
     expect(find.text('Buka form'), findsOneWidget);
   });

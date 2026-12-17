@@ -6,6 +6,7 @@ import '../../app/theme.dart';
 import '../../core/http/app_failure.dart';
 import '../../core/widgets/sticky_action_bar.dart';
 import '../../data/models/checklist_template.dart';
+import '../../data/models/lookup_option.dart';
 import '../session/session_controller.dart';
 import 'checklist_access.dart';
 
@@ -216,13 +217,40 @@ class _ChecklistTemplateDetailScreenState
     }
   }
 
-  Future<({String primary, String secondary})?> _openForm({
+  Future<
+    ({
+      String primary,
+      String secondary,
+      String? bankId,
+      String expectedEvidence,
+      String? masterActivityId,
+      bool isRequired,
+    })?
+  >
+  _openForm({
     required String title,
     required String primaryLabel,
     String? secondaryLabel,
     required String requiredMessage,
+    String? primaryInitial,
+    String? secondaryInitial,
+    String? expectedEvidenceInitial,
+    String? masterActivityIdInitial,
+    bool isRequiredInitial = true,
+    bool showMetadata = false,
+    List<LookupOption> bankOptions = const [],
+    List<LookupOption> activityOptions = const [],
   }) {
-    return showModalBottomSheet<({String primary, String secondary})>(
+    return showModalBottomSheet<
+      ({
+        String primary,
+        String secondary,
+        String? bankId,
+        String expectedEvidence,
+        String? masterActivityId,
+        bool isRequired,
+      })
+    >(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -232,6 +260,14 @@ class _ChecklistTemplateDetailScreenState
         primaryLabel: primaryLabel,
         secondaryLabel: secondaryLabel,
         requiredMessage: requiredMessage,
+        primaryInitial: primaryInitial,
+        secondaryInitial: secondaryInitial,
+        expectedEvidenceInitial: expectedEvidenceInitial,
+        masterActivityIdInitial: masterActivityIdInitial,
+        isRequiredInitial: isRequiredInitial,
+        showMetadata: showMetadata,
+        bankOptions: bankOptions,
+        activityOptions: activityOptions,
       ),
     );
   }
@@ -277,6 +313,7 @@ class _ChecklistTemplateDetailScreenState
       primaryLabel: 'Pertanyaan',
       secondaryLabel: 'Panduan (opsional)',
       requiredMessage: 'Pertanyaan wajib diisi.',
+      bankOptions: ref.read(auditQuestionBanksProvider).value ?? const [],
     );
     if (result == null || !mounted) {
       return;
@@ -298,8 +335,115 @@ class _ChecklistTemplateDetailScreenState
             itemNo: '$prefix.$next',
             guidance: result.secondary.isEmpty ? null : result.secondary,
             sequenceNo: next,
+            questionBankId: result.bankId,
           ),
       successMessage: 'Pertanyaan ditambahkan.',
+    );
+  }
+
+  Future<void> _editItem(ChecklistItem item) async {
+    final version = _detail?.selectedVersion;
+    if (version == null || !version.isDraft) {
+      return;
+    }
+    final result = await _openForm(
+      title: 'Ubah pertanyaan',
+      primaryLabel: 'Pertanyaan',
+      secondaryLabel: 'Panduan (opsional)',
+      requiredMessage: 'Pertanyaan wajib diisi.',
+      primaryInitial: item.questionText,
+      secondaryInitial: item.guidance ?? '',
+      expectedEvidenceInitial: item.expectedEvidence ?? '',
+      masterActivityIdInitial: item.masterActivityId,
+      isRequiredInitial: item.isRequired,
+      showMetadata: true,
+      activityOptions:
+          ref.read(masterActivitiesProvider).value ?? const [],
+    );
+    if (result == null || !mounted) {
+      return;
+    }
+    await _mutate(
+      () => ref
+          .read(auditChecklistRepositoryProvider)
+          .updateItem(
+            item.id,
+            questionText: result.primary,
+            guidance: result.secondary,
+            expectedEvidence: result.expectedEvidence,
+            isRequired: result.isRequired,
+            masterActivityId: result.masterActivityId ?? '',
+          ),
+      successMessage: 'Pertanyaan diperbarui.',
+    );
+  }
+
+  Future<void> _addIsoLink(ChecklistItem item) async {
+    final version = _detail?.selectedVersion;
+    if (version == null || !version.isDraft) {
+      return;
+    }
+    final options = ref.read(isoRequirementsProvider).value ?? const [];
+    final linked = {for (final link in item.isoLinks) link.isoRequirementId};
+    final available = options
+        .where((option) => !linked.contains(option.id))
+        .toList(growable: false);
+    if (options.isEmpty) {
+      _showError('Data persyaratan ISO belum tersedia.');
+      return;
+    }
+    if (available.isEmpty) {
+      _showError('Semua persyaratan ISO sudah dikaitkan.');
+      return;
+    }
+    final selected = await showModalBottomSheet<LookupOption>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AimsColors.paper,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          children: [
+            Text(
+              'Kaitkan persyaratan ISO',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 12),
+            for (final option in available)
+              ListTile(
+                key: Key('checklist-iso-option-${option.id}'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(option.label),
+                subtitle: option.subtitle == null
+                    ? null
+                    : Text(option.subtitle!),
+                onTap: () => Navigator.of(context).pop(option),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (selected == null || !mounted) {
+      return;
+    }
+    await _mutate(
+      () => ref
+          .read(auditChecklistRepositoryProvider)
+          .addIsoLink(item.id, selected.id),
+      successMessage: 'Persyaratan ISO dikaitkan.',
+    );
+  }
+
+  Future<void> _removeIsoLink(ChecklistIsoLink link) async {
+    final version = _detail?.selectedVersion;
+    if (version == null || !version.isDraft) {
+      return;
+    }
+    await _mutate(
+      () => ref.read(auditChecklistRepositoryProvider).removeIsoLink(link.id),
+      successMessage: 'Kaitan ISO dilepas.',
     );
   }
 
@@ -376,6 +520,12 @@ class _ChecklistTemplateDetailScreenState
     final selected = detail?.selectedVersion;
     final editable =
         selected != null && selected.isDraft && canUpdate && !_busy;
+    final isoOptions = ref.watch(isoRequirementsProvider).value ?? const [];
+    ref.watch(masterActivitiesProvider);
+    ref.watch(auditQuestionBanksProvider);
+    final isoLabels = {
+      for (final option in isoOptions) option.id: option.label,
+    };
 
     return Scaffold(
       appBar: AppBar(title: Text(detail?.code ?? 'Template Checklist')),
@@ -495,11 +645,15 @@ class _ChecklistTemplateDetailScreenState
                               section: selected.sections[index],
                               editable: editable,
                               busy: _busy,
+                              isoLabels: isoLabels,
                               onAddItem: () =>
                                   _addItem(selected.sections[index]),
                               onDeleteSection: () =>
                                   _deleteSection(selected.sections[index]),
                               onDeleteItem: _deleteItem,
+                              onEditItem: _editItem,
+                              onAddIso: _addIsoLink,
+                              onRemoveIso: _removeIsoLink,
                             ),
                           if (editable) ...[
                             const SizedBox(height: 4),
@@ -587,17 +741,25 @@ class _SectionCard extends StatelessWidget {
     required this.section,
     required this.editable,
     required this.busy,
+    required this.isoLabels,
     required this.onAddItem,
     required this.onDeleteSection,
     required this.onDeleteItem,
+    required this.onEditItem,
+    required this.onAddIso,
+    required this.onRemoveIso,
   });
 
   final ChecklistSection section;
   final bool editable;
   final bool busy;
+  final Map<String, String> isoLabels;
   final VoidCallback onAddItem;
   final VoidCallback onDeleteSection;
   final ValueChanged<ChecklistItem> onDeleteItem;
+  final ValueChanged<ChecklistItem> onEditItem;
+  final ValueChanged<ChecklistItem> onAddIso;
+  final ValueChanged<ChecklistIsoLink> onRemoveIso;
 
   @override
   Widget build(BuildContext context) {
@@ -664,10 +826,53 @@ class _SectionCard extends StatelessWidget {
                                 ),
                               ),
                             ),
+                          if (item.isoLinks.isNotEmpty || editable) ...[
+                            const SizedBox(height: 4),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                for (final link in item.isoLinks)
+                                  InputChip(
+                                    key: Key(
+                                      'checklist-iso-link-${link.id}',
+                                    ),
+                                    label: Text(
+                                      isoLabels[link.isoRequirementId] ??
+                                          'ISO',
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                    deleteIcon: editable
+                                        ? const Icon(Icons.close, size: 14)
+                                        : null,
+                                    onDeleted: editable
+                                        ? () => onRemoveIso(link)
+                                        : null,
+                                  ),
+                                if (editable)
+                                  ActionChip(
+                                    key: Key('checklist-add-iso-${item.id}'),
+                                    avatar: const Icon(Icons.add, size: 16),
+                                    label: const Text('Kaitkan ISO'),
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: busy
+                                        ? null
+                                        : () => onAddIso(item),
+                                  ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                     ),
-                    if (editable)
+                    if (editable) ...[
+                      IconButton(
+                        key: Key('checklist-edit-item-${item.id}'),
+                        tooltip: 'Ubah pertanyaan',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: busy ? null : () => onEditItem(item),
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                      ),
                       IconButton(
                         key: Key('checklist-delete-item-${item.id}'),
                         tooltip: 'Hapus pertanyaan',
@@ -679,6 +884,7 @@ class _SectionCard extends StatelessWidget {
                           color: AimsColors.nonComply,
                         ),
                       ),
+                    ],
                   ],
                 ),
               ),
@@ -705,26 +911,59 @@ class _ChecklistFormSheet extends StatefulWidget {
     required this.primaryLabel,
     required this.requiredMessage,
     this.secondaryLabel,
+    this.primaryInitial,
+    this.secondaryInitial,
+    this.expectedEvidenceInitial,
+    this.masterActivityIdInitial,
+    this.isRequiredInitial = true,
+    this.showMetadata = false,
+    this.bankOptions = const [],
+    this.activityOptions = const [],
   });
 
   final String title;
   final String primaryLabel;
   final String? secondaryLabel;
   final String requiredMessage;
+  final String? primaryInitial;
+  final String? secondaryInitial;
+  final String? expectedEvidenceInitial;
+  final String? masterActivityIdInitial;
+  final bool isRequiredInitial;
+  final bool showMetadata;
+  final List<LookupOption> bankOptions;
+  final List<LookupOption> activityOptions;
 
   @override
   State<_ChecklistFormSheet> createState() => _ChecklistFormSheetState();
 }
 
 class _ChecklistFormSheetState extends State<_ChecklistFormSheet> {
-  final _primary = TextEditingController();
-  final _secondary = TextEditingController();
+  late final TextEditingController _primary;
+  late final TextEditingController _secondary;
+  late final TextEditingController _expected;
+  String? _bankId;
+  String? _masterActivityId;
+  late bool _isRequired;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _primary = TextEditingController(text: widget.primaryInitial ?? '');
+    _secondary = TextEditingController(text: widget.secondaryInitial ?? '');
+    _expected = TextEditingController(
+      text: widget.expectedEvidenceInitial ?? '',
+    );
+    _masterActivityId = widget.masterActivityIdInitial;
+    _isRequired = widget.isRequiredInitial;
+  }
 
   @override
   void dispose() {
     _primary.dispose();
     _secondary.dispose();
+    _expected.dispose();
     super.dispose();
   }
 
@@ -734,9 +973,14 @@ class _ChecklistFormSheetState extends State<_ChecklistFormSheet> {
       setState(() => _error = widget.requiredMessage);
       return;
     }
-    Navigator.of(
-      context,
-    ).pop((primary: primary, secondary: _secondary.text.trim()));
+    Navigator.of(context).pop((
+      primary: primary,
+      secondary: _secondary.text.trim(),
+      bankId: _bankId,
+      expectedEvidence: _expected.text.trim(),
+      masterActivityId: _masterActivityId,
+      isRequired: _isRequired,
+    ));
   }
 
   @override
@@ -777,6 +1021,77 @@ class _ChecklistFormSheetState extends State<_ChecklistFormSheet> {
                   decoration: InputDecoration(
                     labelText: widget.secondaryLabel,
                   ),
+                ),
+              ],
+              if (widget.bankOptions.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String?>(
+                  key: const Key('checklist-form-bank'),
+                  initialValue: _bankId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Bank pertanyaan (opsional)',
+                  ),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Tanpa bank pertanyaan'),
+                    ),
+                    for (final option in widget.bankOptions)
+                      DropdownMenuItem<String?>(
+                        value: option.id,
+                        child: Text(
+                          option.label,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() => _bankId = value),
+                ),
+              ],
+              if (widget.showMetadata) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('checklist-form-expected'),
+                  controller: _expected,
+                  maxLines: 2,
+                  minLines: 1,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Bukti yang diharapkan (opsional)',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String?>(
+                  key: const Key('checklist-form-activity'),
+                  initialValue: _masterActivityId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Aktivitas terkait (opsional)',
+                  ),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Semua aktivitas'),
+                    ),
+                    for (final option in widget.activityOptions)
+                      DropdownMenuItem<String?>(
+                        value: option.id,
+                        child: Text(
+                          option.label,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _masterActivityId = value),
+                ),
+                SwitchListTile(
+                  key: const Key('checklist-form-required'),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Wajib dijawab'),
+                  value: _isRequired,
+                  onChanged: (value) => setState(() => _isRequired = value),
                 ),
               ],
               if (_error != null) ...[
