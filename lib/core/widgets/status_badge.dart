@@ -4,6 +4,8 @@ import '../../app/theme.dart';
 
 const _labels = {
   'draft': 'Draft',
+  'active': 'Aktif',
+  'inactive': 'Nonaktif',
   'open': 'Terbuka',
   'assigned': 'Ditugaskan',
   'root_cause_analysis': 'Analisis Akar Masalah',
@@ -53,9 +55,12 @@ Color statusColor(String status) {
       return AimsColors.pending;
     case 'completed':
     case 'gap_evaluated':
+    case 'active':
       return AimsColors.comply;
     case 'closed':
       return AimsColors.nonComply;
+    case 'inactive':
+      return AimsColors.muted;
     case 'rejected':
       return AimsColors.nonComply;
     case 'cancelled':

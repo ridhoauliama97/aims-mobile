@@ -211,6 +211,15 @@ class ProfileScreen extends ConsumerWidget {
             trailing: const Icon(Icons.chevron_right, size: 18),
             onTap: () => context.push('/workspace'),
           ),
+          if (can(profile, 'users:read') ||
+              can(profile, 'organization_units:read'))
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.admin_panel_settings_outlined),
+              title: const Text('Administrasi'),
+              trailing: const Icon(Icons.chevron_right, size: 18),
+              onTap: () => context.push('/admin'),
+            ),
           if (can(profile, 'audit_logs:read'))
             ListTile(
               contentPadding: EdgeInsets.zero,

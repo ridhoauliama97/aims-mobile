@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/storage/user_storage.dart';
 import '../core/connectivity/connectivity_monitor.dart';
 import '../core/connectivity/connectivity_plus_monitor.dart';
+import '../data/api/admin_api.dart';
 import '../data/api/audit_api.dart';
 import '../data/api/audit_checklist_api.dart';
 import '../data/api/audit_log_api.dart';
@@ -39,6 +40,7 @@ import '../data/media/media_picker.dart';
 import '../data/media/media_storage.dart';
 import '../data/outbox/sync_engine.dart';
 import '../data/repositories/evidence_repository.dart';
+import '../data/models/admin.dart';
 import '../data/models/audit_log.dart';
 import '../data/models/audit_program.dart';
 import '../data/models/checklist_template.dart';
@@ -51,6 +53,8 @@ import '../data/models/module_dashboard.dart';
 import '../data/models/p3_records.dart';
 import '../data/models/five_s_schedule.dart';
 import '../data/models/lookup_option.dart';
+import '../data/models/page_result.dart';
+import '../data/repositories/admin_repository.dart';
 import '../data/repositories/audit_checklist_repository.dart';
 import '../data/repositories/audit_log_repository.dart';
 import '../data/repositories/audit_program_repository.dart';
@@ -293,6 +297,47 @@ final savedViewsProvider = FutureProvider.autoDispose
 final favoritesProvider = FutureProvider.autoDispose<List<WorkspaceFavorite>>(
   (ref) => ref.watch(workspaceRepositoryProvider).favorites(),
 );
+
+final adminApiProvider = Provider<AdminApi>(
+  (ref) => HttpAdminApi(ref.watch(apiClientProvider).dio),
+);
+
+final adminRepositoryProvider = Provider<AdminRepository>(
+  (ref) => AdminRepository(ref.watch(adminApiProvider)),
+);
+
+final adminUsersProvider = FutureProvider.autoDispose
+    .family<PageResult<AdminUser>, ({String query, String status})>(
+      (ref, filter) => ref
+          .watch(adminRepositoryProvider)
+          .users(
+            q: filter.query.isEmpty ? null : filter.query,
+            status: filter.status.isEmpty ? null : filter.status,
+          ),
+    );
+
+final adminUserDetailProvider = FutureProvider.autoDispose
+    .family<AdminUser, String>(
+      (ref, id) => ref.watch(adminRepositoryProvider).user(id),
+    );
+
+final adminOrgUnitsProvider = FutureProvider.autoDispose
+    .family<PageResult<AdminOrgUnit>, String>(
+      (ref, query) => ref
+          .watch(adminRepositoryProvider)
+          .orgUnits(q: query.isEmpty ? null : query),
+    );
+
+final adminOrgUnitDetailProvider = FutureProvider.autoDispose
+    .family<AdminOrgUnit, String>(
+      (ref, id) => ref.watch(adminRepositoryProvider).orgUnit(id),
+    );
+
+final adminAllOrgUnitsProvider =
+    FutureProvider.autoDispose<List<AdminOrgUnit>>(
+      (ref) async =>
+          (await ref.watch(adminRepositoryProvider).orgUnits()).items,
+    );
 
 final fiveSTemplateApiProvider = Provider<FiveSTemplateApi>(
   (ref) => HttpFiveSTemplateApi(ref.watch(apiClientProvider).dio),

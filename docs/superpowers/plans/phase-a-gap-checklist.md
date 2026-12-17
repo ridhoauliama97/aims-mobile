@@ -48,11 +48,12 @@ Legend: `[x]` done and verified, `[~]` partial / basic version, `[ ]` not yet.
 - [x] Audit trail — `AuditTrailScreen` (`/audit-trail`) dari `/audit-logs`, hanya muncul untuk permission `audit_logs:read` (akun demo tidak memilikinya)
 - [ ] Komentar/mention — backend hanya menyediakan komentar modul kasus (`/cases/:id/comments`), tidak ada untuk modul mobile (audit/5S/P3/CAPA)
 - [ ] Bulk action — belum ada endpoint backend
-- [ ] Administrasi — tetap web-only (di luar field-capture slice)
+- [x] Administrasi — `AdminScreen` (`/admin`, menu Profil → Layanan): Pengguna (daftar/cari/filter status/detail/tambah/ubah/reset password) dan Unit Organisasi (daftar/cari/detail/tambah/ubah) sesuai izin `users:*` / `organization_units:*`; tidak ada hapus (backend tidak menyediakan), peran/izin/scope & master data lain tetap web-only
 - [x] Role & permission untuk fitur baru + enforcement backend
 - [x] Offline-first + outbox per user, tutorial
 
 ## Slice log
+- Administrasi: `/admin` Pengguna & Unit Organisasi (daftar/cari/filter/detail/tambah/ubah/reset password sesuai izin; hapus tidak tersedia di backend).
 - Lintas modul: Dashboard Eksekutif + export PDF, KPI & Rasio, Notifikasi, Pusat Persetujuan, Pencarian Global, Tersimpan & Favorit, Audit Trail (permission-gated).
 - P3: Laporan P3 (ringkasan, pemimpin, jadwal + LSW terlewat, gap/repeat gap, coaching/masalah, notice privasi), Tren vs tahun lalu, Coaching P3 (list/create/edit/detail/complete follow-up), jadwal berulang LSW (set/edit/delete + generate) di detail jadwal.
 - 5S: Laporan 5S (ringkasan, jadwal, gap/improvement terbuka-terlambat, repeat issue), Tren vs tahun lalu di Dashboard 5S, Template 5S (versi, kriteria/bobot, scoring config, draft/publish).

@@ -2,6 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/admin/admin_org_unit_detail_screen.dart';
+import '../features/admin/admin_org_unit_form_screen.dart';
+import '../features/admin/admin_screen.dart';
+import '../features/admin/admin_user_detail_screen.dart';
+import '../features/admin/admin_user_form_screen.dart';
 import '../features/audits/audit_dashboard_screen.dart';
 import '../features/audits/audit_detail_screen.dart';
 import '../features/audits/audit_list_screen.dart';
@@ -163,6 +168,42 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/audit-trail',
         builder: (context, state) => const AuditTrailScreen(),
+      ),
+      GoRoute(
+        path: '/admin',
+        builder: (context, state) => const AdminScreen(),
+      ),
+      GoRoute(
+        path: '/admin/users/new',
+        builder: (context, state) => const AdminUserFormScreen(),
+      ),
+      GoRoute(
+        path: '/admin/users/:userId',
+        builder: (context, state) => AdminUserDetailScreen(
+          userId: state.pathParameters['userId']!,
+        ),
+      ),
+      GoRoute(
+        path: '/admin/users/:userId/edit',
+        builder: (context, state) => AdminUserFormScreen(
+          userId: state.pathParameters['userId']!,
+        ),
+      ),
+      GoRoute(
+        path: '/admin/organization-units/new',
+        builder: (context, state) => const AdminOrgUnitFormScreen(),
+      ),
+      GoRoute(
+        path: '/admin/organization-units/:unitId',
+        builder: (context, state) => AdminOrgUnitDetailScreen(
+          unitId: state.pathParameters['unitId']!,
+        ),
+      ),
+      GoRoute(
+        path: '/admin/organization-units/:unitId/edit',
+        builder: (context, state) => AdminOrgUnitFormScreen(
+          unitId: state.pathParameters['unitId']!,
+        ),
       ),
       GoRoute(
         path: '/audits/new',
