@@ -40,7 +40,7 @@ abstract interface class CapaApi {
     String? comment,
   });
 
-  Future<void> recordEffectiveness(
+  Future<CapaEffectivenessReview> recordEffectiveness(
     String id, {
     required bool isEffective,
     String? comment,
@@ -180,12 +180,12 @@ class HttpCapaApi implements CapaApi {
   }
 
   @override
-  Future<void> recordEffectiveness(
+  Future<CapaEffectivenessReview> recordEffectiveness(
     String id, {
     required bool isEffective,
     String? comment,
   }) async {
-    await _dio.post<Map<String, dynamic>>(
+    final response = await _dio.post<Map<String, dynamic>>(
       '/corrective-actions/$id/effectiveness-reviews',
       data: {
         'is_effective': isEffective,
@@ -193,6 +193,7 @@ class HttpCapaApi implements CapaApi {
           'comment': comment.trim(),
       },
     );
+    return CapaEffectivenessReview.fromJson(response.data!);
   }
 }
 

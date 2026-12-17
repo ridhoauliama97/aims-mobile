@@ -17,11 +17,13 @@ class HomeUniversalSections extends ConsumerWidget {
     this.showSummary = true,
     this.showTarget = true,
     this.onReturned,
+    this.fallbackTaskCount = 0,
   });
 
   final bool showSummary;
   final bool showTarget;
   final Future<void> Function()? onReturned;
+  final int fallbackTaskCount;
 
   Future<void> _open(
     BuildContext context,
@@ -29,6 +31,12 @@ class HomeUniversalSections extends ConsumerWidget {
     required String label,
     required String? route,
   }) async {
+    final modules = ref.read(accessibleModulesProvider);
+    if (route != null &&
+        route.startsWith('/capa') &&
+        !modules.contains(MobileModule.capa)) {
+      route = null;
+    }
     if (route == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Buka transaksi ini di web AIMS.')),
@@ -74,6 +82,7 @@ class HomeUniversalSections extends ConsumerWidget {
               if (showSummary) ...[
                 _SummaryTiles(
                   data: data,
+                  fallbackTaskCount: fallbackTaskCount,
                   onOpen: (route) => _open(
                     context,
                     ref,
@@ -156,15 +165,24 @@ class _Card extends StatelessWidget {
 }
 
 class _SummaryTiles extends StatelessWidget {
-  const _SummaryTiles({required this.data, required this.onOpen});
+  const _SummaryTiles({
+    required this.data,
+    required this.onOpen,
+    this.fallbackTaskCount = 0,
+  });
 
   final HomeWork data;
   final ValueChanged<String> onOpen;
+  final int fallbackTaskCount;
 
   @override
   Widget build(BuildContext context) {
     final tiles = [
-      ('Tugas Saya', data.summary.myTasks, 'home-tile-tasks'),
+      (
+        'Tugas Saya',
+        data.summary.myTasks > 0 ? data.summary.myTasks : fallbackTaskCount,
+        'home-tile-tasks',
+      ),
       ('Terlambat', data.summary.overdue, 'home-tile-overdue'),
       ('SLA Risk', data.summary.slaRisk, 'home-tile-sla'),
       ('Persetujuan', data.summary.myApprovals, 'home-tile-approval'),

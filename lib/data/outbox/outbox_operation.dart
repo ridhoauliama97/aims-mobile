@@ -1,4 +1,4 @@
-enum OutboxModule { audit, fiveS, p3, capa }
+enum OutboxModule { audit, fiveS, p3, capa, finding }
 
 enum OutboxKind { respond, evidence, finding, fiveSItem, p3Item, capaField }
 

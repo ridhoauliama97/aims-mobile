@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../../core/widgets/lookup_sheet.dart';
 import '../../data/models/finding.dart';
+import '../../data/models/lookup_option.dart';
 import 'finding_controller.dart';
 
 class FindingFormScreen extends ConsumerStatefulWidget {
@@ -28,6 +30,8 @@ class _FindingFormScreenState extends ConsumerState<FindingFormScreen> {
   final _impact = TextEditingController();
   final _recommendation = TextEditingController();
   DateTime? _dueDate;
+  LookupOption? _findingType;
+  LookupOption? _classification;
 
   ({String executionId, String itemId}) get _key =>
       (executionId: widget.executionId, itemId: widget.itemId);
@@ -66,6 +70,28 @@ class _FindingFormScreenState extends ConsumerState<FindingFormScreen> {
     }
   }
 
+  Future<void> _pickFindingType() async {
+    final option = await showLookupSheet(
+      context,
+      path: '/finding-types',
+      title: 'Pilih jenis temuan',
+    );
+    if (option != null && mounted) {
+      setState(() => _findingType = option);
+    }
+  }
+
+  Future<void> _pickClassification() async {
+    final option = await showLookupSheet(
+      context,
+      path: '/finding-classifications',
+      title: 'Pilih klasifikasi temuan',
+    );
+    if (option != null && mounted) {
+      setState(() => _classification = option);
+    }
+  }
+
   Future<void> _submit() async {
     final saved = await ref
         .read(findingControllerProvider(_key).notifier)
@@ -73,6 +99,8 @@ class _FindingFormScreenState extends ConsumerState<FindingFormScreen> {
           FindingDraft(
             title: _title.text,
             description: _description.text,
+            findingTypeId: _findingType?.id,
+            findingClassificationId: _classification?.id,
             conditionFound: _condition.text,
             criteria: _criteria.text,
             causeSummary: _cause.text,
@@ -95,7 +123,7 @@ class _FindingFormScreenState extends ConsumerState<FindingFormScreen> {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           Text(
-            'Temuan akan dikirim dan disinkronkan otomatis.',
+            'Temuan dikirim langsung ke server. Pastikan koneksi tersedia.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
@@ -113,6 +141,18 @@ class _FindingFormScreenState extends ConsumerState<FindingFormScreen> {
             decoration: const InputDecoration(labelText: 'Deskripsi'),
           ),
           const SizedBox(height: 12),
+          _LookupField(
+            label: 'Jenis temuan',
+            value: _findingType?.label,
+            onTap: _pickFindingType,
+          ),
+          const SizedBox(height: 12),
+          _LookupField(
+            label: 'Klasifikasi',
+            value: _classification?.label,
+            onTap: _pickClassification,
+          ),
+          const SizedBox(height: 12),
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
             title: const Text('Detail tambahan (opsional)'),
@@ -120,7 +160,9 @@ class _FindingFormScreenState extends ConsumerState<FindingFormScreen> {
               TextField(
                 controller: _condition,
                 maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Kondisi ditemukan'),
+                decoration: const InputDecoration(
+                  labelText: 'Kondisi ditemukan',
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -153,7 +195,9 @@ class _FindingFormScreenState extends ConsumerState<FindingFormScreen> {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.event_outlined),
             title: const Text('Jatuh tempo'),
-            subtitle: Text(_dueDate == null ? 'Belum ditetapkan' : _formatDate(_dueDate)!),
+            subtitle: Text(
+              _dueDate == null ? 'Belum ditetapkan' : _formatDate(_dueDate)!,
+            ),
             trailing: TextButton(
               onPressed: _pickDueDate,
               child: const Text('Pilih'),
@@ -178,6 +222,33 @@ class _FindingFormScreenState extends ConsumerState<FindingFormScreen> {
                 : const Text('Simpan Temuan'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _LookupField extends StatelessWidget {
+  const _LookupField({
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final String label;
+  final String? value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(4),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          suffixIcon: const Icon(Icons.expand_more, size: 20),
+        ),
+        child: Text(value ?? 'Belum ditetapkan'),
       ),
     );
   }

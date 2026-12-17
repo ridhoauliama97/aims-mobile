@@ -101,7 +101,7 @@ class CapaRepository {
     String? comment,
   }) => mapDioFailure(() => _api.transition(id, action, comment: comment));
 
-  Future<void> recordEffectiveness(
+  Future<CapaEffectivenessReview> recordEffectiveness(
     String id, {
     required bool isEffective,
     String? comment,

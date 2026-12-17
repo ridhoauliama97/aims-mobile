@@ -66,6 +66,11 @@ class FiveSAssessment {
     required this.successCriteria,
     required this.evidenceExpectation,
     required this.riskContext,
+    this.assessedAt,
+    this.verificationSummary,
+    this.effectivenessResult,
+    this.verifiedBy,
+    this.verifiedAt,
   });
 
   factory FiveSAssessment.fromJson(Map<String, dynamic> json) {
@@ -87,6 +92,11 @@ class FiveSAssessment {
       successCriteria: json['success_criteria'] as String?,
       evidenceExpectation: json['evidence_expectation'] as String?,
       riskContext: json['risk_context'] as String?,
+      assessedAt: _date(json['assessed_at']),
+      verificationSummary: json['verification_summary'] as String?,
+      effectivenessResult: json['effectiveness_result'] as String?,
+      verifiedBy: json['verified_by'] as String?,
+      verifiedAt: _date(json['verified_at']),
     );
   }
 
@@ -104,6 +114,11 @@ class FiveSAssessment {
   final String? successCriteria;
   final String? evidenceExpectation;
   final String? riskContext;
+  final DateTime? assessedAt;
+  final String? verificationSummary;
+  final String? effectivenessResult;
+  final String? verifiedBy;
+  final DateTime? verifiedAt;
 
   FiveSAssessment withItem(FiveSItem item) {
     return FiveSAssessment(
@@ -123,6 +138,11 @@ class FiveSAssessment {
       successCriteria: successCriteria,
       evidenceExpectation: evidenceExpectation,
       riskContext: riskContext,
+      assessedAt: assessedAt,
+      verificationSummary: verificationSummary,
+      effectivenessResult: effectivenessResult,
+      verifiedBy: verifiedBy,
+      verifiedAt: verifiedAt,
     );
   }
 
@@ -139,15 +159,19 @@ class FiveSAssessment {
       scores: scores,
       items: items
           .map(
-            (item) => item.id == itemId
-                ? item.copyWith(evidenceCount: count)
-                : item,
+            (item) =>
+                item.id == itemId ? item.copyWith(evidenceCount: count) : item,
           )
           .toList(growable: false),
       assessmentObjective: assessmentObjective,
       successCriteria: successCriteria,
       evidenceExpectation: evidenceExpectation,
       riskContext: riskContext,
+      assessedAt: assessedAt,
+      verificationSummary: verificationSummary,
+      effectivenessResult: effectivenessResult,
+      verifiedBy: verifiedBy,
+      verifiedAt: verifiedAt,
     );
   }
 
@@ -166,10 +190,16 @@ class FiveSAssessment {
     'success_criteria': successCriteria,
     'evidence_expectation': evidenceExpectation,
     'risk_context': riskContext,
+    'assessed_at': assessedAt?.toIso8601String(),
+    'verification_summary': verificationSummary,
+    'effectiveness_result': effectivenessResult,
+    'verified_by': verifiedBy,
+    'verified_at': verifiedAt?.toIso8601String(),
   };
 }
 
-DateTime? _date(Object? value) => value is String ? DateTime.tryParse(value) : null;
+DateTime? _date(Object? value) =>
+    value is String ? DateTime.tryParse(value) : null;
 
 double? _double(Object? value) {
   if (value == null) {

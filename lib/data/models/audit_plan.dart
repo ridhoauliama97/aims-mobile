@@ -47,7 +47,11 @@ class AuditPlanSummary {
 }
 
 class AuditExecutionRef {
-  const AuditExecutionRef({required this.id, required this.executionNo, required this.status});
+  const AuditExecutionRef({
+    required this.id,
+    required this.executionNo,
+    required this.status,
+  });
 
   factory AuditExecutionRef.fromJson(Map<String, dynamic> json) {
     return AuditExecutionRef(
@@ -111,15 +115,22 @@ class AuditScheduleRef {
 }
 
 class AuditScopeRef {
-  const AuditScopeRef({required this.organizationUnitId});
+  const AuditScopeRef({required this.organizationUnitId, this.description});
 
   factory AuditScopeRef.fromJson(Map<String, dynamic> json) {
-    return AuditScopeRef(organizationUnitId: json['organization_unit_id'] as String?);
+    return AuditScopeRef(
+      organizationUnitId: json['organization_unit_id'] as String?,
+      description: json['description'] as String?,
+    );
   }
 
   final String? organizationUnitId;
+  final String? description;
 
-  Map<String, dynamic> toJson() => {'organization_unit_id': organizationUnitId};
+  Map<String, dynamic> toJson() => {
+    'organization_unit_id': organizationUnitId,
+    'description': description,
+  };
 }
 
 class PlanFindingRef {
@@ -210,10 +221,18 @@ class AuditPlanDetail {
     required this.schedules,
     required this.scopes,
     required this.findings,
+    this.programmeName,
+    this.riskBasis,
+    this.processImportance,
+    this.previousResultsSummary,
+    this.scopeBasis,
+    this.changesAffectingQms,
+    this.auditCriteria,
   });
 
   factory AuditPlanDetail.fromJson(Map<String, dynamic> json) {
     final execution = json['execution'];
+    final programme = json['programme'];
     return AuditPlanDetail(
       summary: AuditPlanSummary.fromJson(json),
       objective: json['objective'] as String?,
@@ -226,6 +245,13 @@ class AuditPlanDetail {
       schedules: _list(json['schedules'], AuditScheduleRef.fromJson),
       scopes: _list(json['scopes'], AuditScopeRef.fromJson),
       findings: _list(json['findings'], PlanFindingRef.fromJson),
+      programmeName: programme is Map ? programme['name'] as String? : null,
+      riskBasis: json['risk_basis'] as String?,
+      processImportance: json['process_importance'] as String?,
+      previousResultsSummary: json['previous_results_summary'] as String?,
+      scopeBasis: json['scope_basis'] as String?,
+      changesAffectingQms: json['changes_affecting_qms'] as String?,
+      auditCriteria: json['audit_criteria'] as String?,
     );
   }
 
@@ -238,6 +264,13 @@ class AuditPlanDetail {
   final List<AuditScheduleRef> schedules;
   final List<AuditScopeRef> scopes;
   final List<PlanFindingRef> findings;
+  final String? programmeName;
+  final String? riskBasis;
+  final String? processImportance;
+  final String? previousResultsSummary;
+  final String? scopeBasis;
+  final String? changesAffectingQms;
+  final String? auditCriteria;
 
   String get id => summary.id;
 
@@ -251,10 +284,18 @@ class AuditPlanDetail {
     'schedules': schedules.map((schedule) => schedule.toJson()).toList(),
     'scopes': scopes.map((scope) => scope.toJson()).toList(),
     'findings': findings.map((finding) => finding.toJson()).toList(),
+    'programmeName': programmeName,
+    'risk_basis': riskBasis,
+    'process_importance': processImportance,
+    'previous_results_summary': previousResultsSummary,
+    'scope_basis': scopeBasis,
+    'changes_affecting_qms': changesAffectingQms,
+    'audit_criteria': auditCriteria,
   };
 }
 
-DateTime? _date(Object? value) => value is String ? DateTime.tryParse(value) : null;
+DateTime? _date(Object? value) =>
+    value is String ? DateTime.tryParse(value) : null;
 
 List<T> _list<T>(Object? value, T Function(Map<String, dynamic>) parse) {
   if (value is! List) {

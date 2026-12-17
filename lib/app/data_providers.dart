@@ -4,6 +4,7 @@ import '../core/storage/user_storage.dart';
 import '../core/connectivity/connectivity_monitor.dart';
 import '../core/connectivity/connectivity_plus_monitor.dart';
 import '../data/api/audit_api.dart';
+import '../data/api/audit_checklist_api.dart';
 import '../data/api/five_s_api.dart';
 import '../data/api/capa_api.dart';
 import '../data/api/home_api.dart';
@@ -21,6 +22,7 @@ import '../data/api/finding_api.dart';
 import '../data/api/lookup_api.dart';
 import '../data/cache/audit_cache.dart';
 import '../data/repositories/finding_repository.dart';
+import '../data/repositories/finding_evidence_repository.dart';
 import '../data/cache/five_s_cache.dart';
 import '../data/outbox/outbox_queue.dart';
 import '../data/outbox/outbox_store.dart';
@@ -30,6 +32,8 @@ import '../data/outbox/sync_engine.dart';
 import '../data/repositories/evidence_repository.dart';
 import '../data/models/checklist_template.dart';
 import '../data/models/five_s_schedule.dart';
+import '../data/models/lookup_option.dart';
+import '../data/repositories/audit_checklist_repository.dart';
 import '../data/repositories/audit_execution_repository.dart';
 import '../data/repositories/audit_plan_repository.dart';
 import '../data/repositories/five_s_evidence_repository.dart';
@@ -103,14 +107,53 @@ final lookupRepositoryProvider = Provider<LookupRepository>((ref) {
   return LookupRepository(ref.watch(lookupApiProvider));
 });
 
+final findingTypesProvider = FutureProvider<List<LookupOption>>(
+  (ref) => ref.watch(lookupRepositoryProvider).options('/finding-types'),
+);
+
+final findingClassificationsProvider = FutureProvider<List<LookupOption>>(
+  (ref) =>
+      ref.watch(lookupRepositoryProvider).options('/finding-classifications'),
+);
+
+String? lookupLabelFor(List<LookupOption> options, String? id) {
+  if (id == null) {
+    return null;
+  }
+  for (final option in options) {
+    if (option.id == id) {
+      return option.label;
+    }
+  }
+  return null;
+}
+
 final findingApiProvider = Provider<FindingApi>(
   (ref) => HttpFindingApi(ref.watch(apiClientProvider).dio),
+);
+
+final findingEvidenceApiProvider = Provider<FindingEvidenceApi>(
+  (ref) => HttpFindingEvidenceApi(ref.watch(apiClientProvider).dio),
 );
 
 final findingRepositoryProvider = Provider<FindingRepository>((ref) {
   ref.watch(currentUserIdProvider);
   return FindingRepository(ref.watch(findingApiProvider));
 });
+
+final findingEvidenceRepositoryProvider =
+    Provider<FindingEvidenceRepository?>((ref) {
+      final queue = ref.watch(outboxQueueProvider);
+      final media = ref.watch(mediaStorageProvider);
+      if (queue == null || media == null) {
+        return null;
+      }
+      return FindingEvidenceRepository(
+        api: ref.watch(findingEvidenceApiProvider),
+        queue: queue,
+        media: media,
+      );
+    });
 
 final organizationUnitsProvider = FutureProvider<Map<String, String>>(
   (ref) => ref.watch(lookupRepositoryProvider).organizationUnits(),
@@ -124,7 +167,9 @@ final auditProgramsProvider = FutureProvider<Map<String, String>>(
   (ref) => ref.watch(lookupRepositoryProvider).auditPrograms(),
 );
 
-final checklistTemplatesProvider = FutureProvider<List<ChecklistTemplate>>((ref) async {
+final checklistTemplatesProvider = FutureProvider<List<ChecklistTemplate>>((
+  ref,
+) async {
   final repository = ref.watch(auditPlanRepositoryProvider);
   if (repository == null) {
     return const [];
@@ -132,19 +177,32 @@ final checklistTemplatesProvider = FutureProvider<List<ChecklistTemplate>>((ref)
   return repository.checklistTemplates();
 });
 
+final auditChecklistApiProvider = Provider<AuditChecklistApi>(
+  (ref) => HttpAuditChecklistApi(ref.watch(apiClientProvider).dio),
+);
+
+final auditChecklistRepositoryProvider = Provider<AuditChecklistRepository>(
+  (ref) => AuditChecklistRepository(ref.watch(auditChecklistApiProvider)),
+);
+
+final checklistAdminTemplatesProvider =
+    FutureProvider.autoDispose<List<ChecklistTemplate>>(
+      (ref) => ref.watch(auditChecklistRepositoryProvider).templates(),
+    );
 
 final auditExecutionApiProvider = Provider<AuditExecutionApi>(
   (ref) => HttpAuditExecutionApi(ref.watch(apiClientProvider).dio),
 );
 
-final auditExecutionRepositoryProvider = Provider<AuditExecutionRepository?>((ref) {
+final auditExecutionRepositoryProvider = Provider<AuditExecutionRepository?>((
+  ref,
+) {
   final cache = ref.watch(auditCacheProvider);
   if (cache == null) {
     return null;
   }
   return AuditExecutionRepository(ref.watch(auditExecutionApiProvider), cache);
 });
-
 
 final outboxQueueProvider = Provider<OutboxQueue?>((ref) {
   final cache = ref.watch(auditCacheProvider);
@@ -175,6 +233,7 @@ final syncEngineProvider = Provider<SyncEngine?>((ref) {
     capaApi: ref.watch(capaApiProvider),
     capaEvidenceApi: ref.watch(capaEvidenceApiProvider),
     capaCache: ref.watch(capaCacheProvider),
+    findingEvidenceApi: ref.watch(findingEvidenceApiProvider),
   );
 });
 
@@ -188,8 +247,9 @@ final connectivityOnlineProvider = StreamProvider<bool>((ref) async* {
   yield* monitor.onOnline;
 });
 
-
-final mediaPickerProvider = Provider<MediaPicker>((ref) => ImagePickerMediaPicker());
+final mediaPickerProvider = Provider<MediaPicker>(
+  (ref) => ImagePickerMediaPicker(),
+);
 
 final mediaStorageProvider = Provider<MediaStorage?>((ref) {
   final cache = ref.watch(auditCacheProvider);
@@ -248,19 +308,20 @@ final fiveSAreasProvider = FutureProvider<List<FiveSArea>>((ref) async {
   return repository.areas();
 });
 
-final fiveSEvidenceRepositoryProvider =
-    Provider<FiveSEvidenceRepository?>((ref) {
-      final queue = ref.watch(outboxQueueProvider);
-      final media = ref.watch(mediaStorageProvider);
-      if (queue == null || media == null) {
-        return null;
-      }
-      return FiveSEvidenceRepository(
-        api: ref.watch(fiveSEvidenceApiProvider),
-        queue: queue,
-        media: media,
-      );
-    });
+final fiveSEvidenceRepositoryProvider = Provider<FiveSEvidenceRepository?>((
+  ref,
+) {
+  final queue = ref.watch(outboxQueueProvider);
+  final media = ref.watch(mediaStorageProvider);
+  if (queue == null || media == null) {
+    return null;
+  }
+  return FiveSEvidenceRepository(
+    api: ref.watch(fiveSEvidenceApiProvider),
+    queue: queue,
+    media: media,
+  );
+});
 
 final p3ApiProvider = Provider<P3Api>(
   (ref) => HttpP3Api(ref.watch(apiClientProvider).dio),
@@ -337,16 +398,15 @@ final capaEvidenceRepositoryProvider = Provider<CapaEvidenceRepository?>((ref) {
   );
 });
 
-final p3EvidenceRepositoryProvider =
-    Provider<P3EvidenceRepository?>((ref) {
-      final queue = ref.watch(outboxQueueProvider);
-      final media = ref.watch(mediaStorageProvider);
-      if (queue == null || media == null) {
-        return null;
-      }
-      return P3EvidenceRepository(
-        api: ref.watch(p3EvidenceApiProvider),
-        queue: queue,
-        media: media,
-      );
-    });
+final p3EvidenceRepositoryProvider = Provider<P3EvidenceRepository?>((ref) {
+  final queue = ref.watch(outboxQueueProvider);
+  final media = ref.watch(mediaStorageProvider);
+  if (queue == null || media == null) {
+    return null;
+  }
+  return P3EvidenceRepository(
+    api: ref.watch(p3EvidenceApiProvider),
+    queue: queue,
+    media: media,
+  );
+});

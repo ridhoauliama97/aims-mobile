@@ -17,6 +17,7 @@ import '../p3/p3_assessment_controller.dart';
 import '../p3/widgets/p3_evidence_strip.dart';
 import '../capa/capa_detail_controller.dart';
 import '../capa/widgets/capa_evidence_strip.dart';
+import '../capa/widgets/finding_evidence_strip.dart';
 import '../session/session_controller.dart';
 
 class SyncState {
@@ -134,6 +135,14 @@ class SyncController extends Notifier<SyncState> {
         )
         .map((operation) => operation.entityId)
         .toSet();
+    final findingEvidenceIds = queue.operations
+        .where(
+          (operation) =>
+              operation.module == OutboxModule.finding &&
+              operation.kind == OutboxKind.evidence,
+        )
+        .map((operation) => operation.entityId)
+        .toSet();
 
     state = state.copyWith(
       syncing: true,
@@ -224,6 +233,17 @@ class SyncController extends Notifier<SyncState> {
         ref.invalidate(capaEvidenceListProvider(capaId));
       }
     }
+    for (final findingId in findingEvidenceIds) {
+      final stillPending = queue.operations.any(
+        (operation) =>
+            operation.module == OutboxModule.finding &&
+            operation.kind == OutboxKind.evidence &&
+            operation.entityId == findingId,
+      );
+      if (!stillPending) {
+        ref.invalidate(findingEvidenceListProvider(findingId));
+      }
+    }
     if (outcome.status == SyncStatus.unauthorized) {
       ref.read(sessionControllerProvider.notifier).forceLogout();
     }
@@ -244,6 +264,25 @@ class SyncController extends Notifier<SyncState> {
       return;
     }
     await queue.retry(operation.id);
+    await syncNow();
+  }
+
+  Future<void> retryItem(String executionId, String itemId) async {
+    final queue = ref.read(outboxQueueProvider);
+    if (queue == null) {
+      return;
+    }
+    final failed = queue.operations
+        .where(
+          (operation) =>
+              operation.executionId == executionId &&
+              operation.entityId == itemId &&
+              operation.failed,
+        )
+        .toList(growable: false);
+    for (final operation in failed) {
+      await queue.retry(operation.id);
+    }
     await syncNow();
   }
 
@@ -303,6 +342,15 @@ class SyncController extends Notifier<SyncState> {
           ),
         );
       }
+      return;
+    }
+    if (operation.module == OutboxModule.finding) {
+      if (operation.kind == OutboxKind.evidence && operation.mediaPath != null) {
+        await media?.delete(operation.mediaPath!);
+      }
+      await queue.discard(operation.id);
+      ref.invalidate(findingEvidenceListProvider(operation.entityId));
+      await syncNow();
       return;
     }
     if (operation.module == OutboxModule.capa) {

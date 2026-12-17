@@ -147,8 +147,10 @@ class P3ScheduleController extends AsyncNotifier<P3ScheduleState> {
       ref.invalidate(p3ListControllerProvider);
       return true;
     } on AppFailure catch (failure) {
+      await refresh();
+      final latest = state.value ?? current;
       state = AsyncData(
-        current.copyWith(transitioning: false, transitionError: failure),
+        latest.copyWith(transitioning: false, transitionError: failure),
       );
       return false;
     }
@@ -223,8 +225,6 @@ class P3ScheduleController extends AsyncNotifier<P3ScheduleState> {
 }
 
 final p3ScheduleControllerProvider =
-    AsyncNotifierProvider.family<
-      P3ScheduleController,
-      P3ScheduleState,
-      String
-    >(P3ScheduleController.new);
+    AsyncNotifierProvider.family<P3ScheduleController, P3ScheduleState, String>(
+      P3ScheduleController.new,
+    );

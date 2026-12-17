@@ -6,6 +6,7 @@ import '../../app/theme.dart';
 import '../../core/widgets/async_view.dart';
 import '../../data/models/capa_summary.dart';
 import '../home/module_access.dart';
+import '../home/home_providers.dart';
 import '../home/widgets/home_header.dart';
 import '../session/session_controller.dart';
 import '../sync/sync_banner.dart';
@@ -40,16 +41,17 @@ class _CapaListScreenState extends ConsumerState<CapaListScreen> {
         appBar: AppBar(
           title: const Text('Temuan & CAPA'),
           bottom: const TabBar(
-            tabs: [Tab(text: 'Temuan'), Tab(text: 'CAPA')],
+            tabs: [
+              Tab(text: 'Temuan'),
+              Tab(text: 'CAPA'),
+            ],
           ),
         ),
         body: Column(
           children: [
             if (showHeader) const HomeHeader(),
             const Expanded(
-              child: TabBarView(
-                children: [FindingListView(), _CapaTab()],
-              ),
+              child: TabBarView(children: [FindingListView(), _CapaTab()]),
             ),
           ],
         ),
@@ -113,9 +115,8 @@ class _CapaTab extends ConsumerWidget {
               builder: (state) {
                 Future<void> refresh() async {
                   await ref.read(syncControllerProvider.notifier).syncNow();
-                  await ref
-                      .read(capaListControllerProvider.notifier)
-                      .refresh();
+                  await ref.read(capaListControllerProvider.notifier).refresh();
+                  ref.invalidate(homeDashboardProvider);
                 }
 
                 void loadMore() {

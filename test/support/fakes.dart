@@ -9,6 +9,7 @@ import 'package:aims_mobile/data/api/home_api.dart';
 import 'package:aims_mobile/data/api/lookup_api.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
 import 'package:aims_mobile/data/api/audit_api.dart';
+import 'package:aims_mobile/data/api/audit_checklist_api.dart';
 import 'package:aims_mobile/data/api/finding_api.dart';
 import 'package:aims_mobile/data/api/five_s_api.dart';
 import 'package:aims_mobile/data/api/capa_api.dart';
@@ -849,6 +850,7 @@ class FakeCapaApi implements CapaApi {
   Object? dueDateError;
   Object? transitionError;
   Object? effectivenessError;
+  CapaEffectivenessReview? effectivenessResult;
   int listCalls = 0;
   int detailCalls = 0;
   int updateCalls = 0;
@@ -1005,7 +1007,7 @@ class FakeCapaApi implements CapaApi {
   }
 
   @override
-  Future<void> recordEffectiveness(
+  Future<CapaEffectivenessReview> recordEffectiveness(
     String id, {
     required bool isEffective,
     String? comment,
@@ -1016,6 +1018,14 @@ class FakeCapaApi implements CapaApi {
     if (effectivenessError != null) {
       throw effectivenessError!;
     }
+    return effectivenessResult ??
+        CapaEffectivenessReview(
+          id: 'er-$effectivenessCalls',
+          isEffective: isEffective,
+          comment: comment,
+          reviewerUserId: 'user-1',
+          reviewedAt: DateTime.utc(2026, 12, 12),
+        );
   }
 }
 
@@ -1056,6 +1066,54 @@ class FakeCapaEvidenceApi implements CapaEvidenceApi {
 
   @override
   Future<List<Attachment>> list(String capaId) async {
+    listCalls += 1;
+    return listResult;
+  }
+
+  @override
+  Future<Uint8List> download(String attachmentId) async {
+    downloadCalls += 1;
+    return Uint8List(0);
+  }
+}
+
+class FakeFindingEvidenceApi implements FindingEvidenceApi {
+  Attachment? uploadResult;
+  Object? uploadError;
+  int uploadCalls = 0;
+  final List<String> keys = [];
+  final List<String> roles = [];
+  List<Attachment> listResult = const [];
+  int listCalls = 0;
+  int downloadCalls = 0;
+
+  @override
+  Future<Attachment> upload(
+    String findingId,
+    File file, {
+    required String idempotencyKey,
+    required String fileName,
+    required String contentType,
+    required String role,
+  }) async {
+    uploadCalls += 1;
+    keys.add(idempotencyKey);
+    roles.add(role);
+    if (uploadError != null) {
+      throw uploadError!;
+    }
+    return uploadResult ??
+        Attachment(
+          attachmentId: 'a-$uploadCalls',
+          fileName: fileName,
+          contentType: contentType,
+          sizeBytes: await file.length(),
+          createdAt: DateTime.now().toIso8601String(),
+        );
+  }
+
+  @override
+  Future<List<Attachment>> list(String findingId) async {
     listCalls += 1;
     return listResult;
   }
@@ -1354,4 +1412,121 @@ class FakeHomeApi implements HomeApi {
   @override
   Future<List<Map<String, dynamic>>> correctiveActions() =>
       _rows(capaRows, capaError);
+}
+
+class FakeAuditChecklistApi implements AuditChecklistApi {
+  List<ChecklistTemplate> templatesResult = const [];
+  ChecklistTemplateDetail? detailResult;
+  String draftId = 'v-draft';
+  String newTemplateId = 't-new';
+  Object? error;
+  Object? publishError;
+  Object? createTemplateError;
+  final List<String> calls = [];
+  String? lastTemplateCode;
+  String? lastTemplateName;
+  String? lastTemplateDescription;
+  String? lastVersionId;
+  String? lastSectionTitle;
+  String? lastSectionNo;
+  int? lastSectionSequence;
+  String? lastSectionId;
+  String? lastQuestionText;
+  String? lastItemNo;
+  String? lastGuidance;
+  int? lastItemSequence;
+  String? lastDeletedId;
+
+  @override
+  Future<List<ChecklistTemplate>> templates() async {
+    if (error != null) throw error!;
+    calls.add('templates');
+    return templatesResult;
+  }
+
+  @override
+  Future<ChecklistTemplateDetail> templateDetail(
+    String templateId, {
+    String? versionId,
+  }) async {
+    if (error != null) throw error!;
+    calls.add('detail:$templateId:${versionId ?? ''}');
+    return detailResult!;
+  }
+
+  @override
+  Future<String> createTemplate({
+    required String code,
+    required String name,
+    String? description,
+  }) async {
+    if (createTemplateError != null) throw createTemplateError!;
+    if (error != null) throw error!;
+    calls.add('createTemplate:$code');
+    lastTemplateCode = code;
+    lastTemplateName = name;
+    lastTemplateDescription = description;
+    return newTemplateId;
+  }
+
+  @override
+  Future<String> createDraftVersion(String templateId) async {
+    if (error != null) throw error!;
+    calls.add('createDraft:$templateId');
+    return draftId;
+  }
+
+  @override
+  Future<void> createSection({
+    required String versionId,
+    required String title,
+    String? sectionNo,
+    int? sequenceNo,
+  }) async {
+    if (error != null) throw error!;
+    calls.add('createSection:$versionId');
+    lastVersionId = versionId;
+    lastSectionTitle = title;
+    lastSectionNo = sectionNo;
+    lastSectionSequence = sequenceNo;
+  }
+
+  @override
+  Future<void> createItem({
+    required String sectionId,
+    required String questionText,
+    String? itemNo,
+    String? guidance,
+    int? sequenceNo,
+  }) async {
+    if (error != null) throw error!;
+    calls.add('createItem:$sectionId');
+    lastSectionId = sectionId;
+    lastQuestionText = questionText;
+    lastItemNo = itemNo;
+    lastGuidance = guidance;
+    lastItemSequence = sequenceNo;
+  }
+
+  @override
+  Future<void> deleteSection(String sectionId) async {
+    if (error != null) throw error!;
+    calls.add('deleteSection:$sectionId');
+    lastDeletedId = sectionId;
+  }
+
+  @override
+  Future<void> deleteItem(String itemId) async {
+    if (error != null) throw error!;
+    calls.add('deleteItem:$itemId');
+    lastDeletedId = itemId;
+  }
+
+  @override
+  Future<void> publishVersion(String versionId) async {
+    if (publishError != null) throw publishError!;
+    if (error != null) throw error!;
+    calls.add('publish:$versionId');
+    lastVersionId = versionId;
+  }
 }

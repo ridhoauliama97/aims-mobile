@@ -18,6 +18,11 @@ class P3Assessment {
     required this.domains,
     required this.scores,
     required this.items,
+    this.assessedBy,
+    this.verificationSummary,
+    this.effectivenessResult,
+    this.verifiedBy,
+    this.verifiedAt,
   });
 
   factory P3Assessment.fromJson(Map<String, dynamic> json) {
@@ -38,6 +43,11 @@ class P3Assessment {
       domains: _list(json['domains'], P3Domain.fromJson),
       scores: _list(json['scores'], P3DomainScore.fromJson),
       items: _list(json['items'], P3Item.fromJson),
+      assessedBy: json['assessed_by'] as String?,
+      verificationSummary: json['verification_summary'] as String?,
+      effectivenessResult: json['effectiveness_result'] as String?,
+      verifiedBy: json['verified_by'] as String?,
+      verifiedAt: _date(json['verified_at']),
     );
   }
 
@@ -57,6 +67,11 @@ class P3Assessment {
   final List<P3Domain> domains;
   final List<P3DomainScore> scores;
   final List<P3Item> items;
+  final String? assessedBy;
+  final String? verificationSummary;
+  final String? effectivenessResult;
+  final String? verifiedBy;
+  final DateTime? verifiedAt;
 
   P3Assessment withItem(P3Item item) {
     return P3Assessment(
@@ -78,6 +93,11 @@ class P3Assessment {
       items: items
           .map((current) => current.id == item.id ? item : current)
           .toList(growable: false),
+      assessedBy: assessedBy,
+      verificationSummary: verificationSummary,
+      effectivenessResult: effectivenessResult,
+      verifiedBy: verifiedBy,
+      verifiedAt: verifiedAt,
     );
   }
 
@@ -100,11 +120,15 @@ class P3Assessment {
       scores: scores,
       items: items
           .map(
-            (item) => item.id == itemId
-                ? item.copyWith(evidenceCount: count)
-                : item,
+            (item) =>
+                item.id == itemId ? item.copyWith(evidenceCount: count) : item,
           )
           .toList(growable: false),
+      assessedBy: assessedBy,
+      verificationSummary: verificationSummary,
+      effectivenessResult: effectivenessResult,
+      verifiedBy: verifiedBy,
+      verifiedAt: verifiedAt,
     );
   }
 
@@ -126,6 +150,11 @@ class P3Assessment {
       domains: domains,
       scores: scores,
       items: items,
+      assessedBy: assessedBy,
+      verificationSummary: verificationSummary,
+      effectivenessResult: effectivenessResult,
+      verifiedBy: verifiedBy,
+      verifiedAt: verifiedAt,
     );
   }
 
@@ -146,6 +175,11 @@ class P3Assessment {
     'domains': domains.map((domain) => domain.toJson()).toList(),
     'scores': scores.map((score) => score.toJson()).toList(),
     'items': items.map((item) => item.toJson()).toList(),
+    'assessed_by': assessedBy,
+    'verification_summary': verificationSummary,
+    'effectiveness_result': effectivenessResult,
+    'verified_by': verifiedBy,
+    'verified_at': verifiedAt?.toIso8601String(),
   };
 }
 
@@ -192,10 +226,7 @@ class P3DomainScore {
   final String domainId;
   final double? score;
 
-  Map<String, dynamic> toJson() => {
-    'p3_domain_id': domainId,
-    'score': score,
-  };
+  Map<String, dynamic> toJson() => {'p3_domain_id': domainId, 'score': score};
 }
 
 List<T> _list<T>(Object? value, T Function(Map<String, dynamic>) parse) {

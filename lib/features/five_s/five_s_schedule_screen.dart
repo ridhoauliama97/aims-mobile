@@ -284,9 +284,20 @@ class _FiveSScheduleScreenState extends ConsumerState<FiveSScheduleScreen> {
                                 ),
                               const SizedBox(height: 12),
                               OutlinedButton.icon(
-                                onPressed: () => context.push(
-                                  '/five-s/assessments/${schedule.assessment!.id}',
-                                ),
+                                onPressed: () async {
+                                  await context.push(
+                                    '/five-s/assessments/${schedule.assessment!.id}',
+                                  );
+                                  if (mounted) {
+                                    await ref
+                                        .read(
+                                          fiveSScheduleControllerProvider(
+                                            widget.scheduleId,
+                                          ).notifier,
+                                        )
+                                        .refresh();
+                                  }
+                                },
                                 icon: const Icon(
                                   Icons.assignment_outlined,
                                   size: 18,

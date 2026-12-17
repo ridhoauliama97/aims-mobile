@@ -6,6 +6,8 @@ class Finding {
     required this.title,
     this.dueDate,
     this.sourceModule,
+    this.findingTypeId,
+    this.findingClassificationId,
   });
 
   factory Finding.fromJson(Map<String, dynamic> json) {
@@ -16,6 +18,8 @@ class Finding {
       title: json['title'] as String? ?? '',
       dueDate: _date(json['due_date']),
       sourceModule: json['source_module'] as String?,
+      findingTypeId: json['finding_type_id'] as String?,
+      findingClassificationId: json['finding_classification_id'] as String?,
     );
   }
 
@@ -25,6 +29,8 @@ class Finding {
   final String title;
   final DateTime? dueDate;
   final String? sourceModule;
+  final String? findingTypeId;
+  final String? findingClassificationId;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -33,6 +39,8 @@ class Finding {
     'title': title,
     'due_date': dueDate?.toIso8601String(),
     'source_module': sourceModule,
+    'finding_type_id': findingTypeId,
+    'finding_classification_id': findingClassificationId,
   };
 }
 

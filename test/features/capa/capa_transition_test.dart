@@ -154,6 +154,28 @@ void main() {
     expect(api.lastEffectivenessComment, 'Tidak terulang');
   });
 
+  test('recordEffectiveness keeps the review when the refetch fails', () async {
+    await cache.saveDetail(capaDetailFixture(status: 'verification'));
+    final api = FakeCapaApi()
+      ..detailResult = capaDetailFixture(status: 'verification');
+    final container = makeContainer(api);
+    await container.read(capaDetailControllerProvider('c1').future);
+    api.detailError = const AppFailure(message: 'offline');
+
+    final ok = await container
+        .read(capaDetailControllerProvider('c1').notifier)
+        .recordEffectiveness(isEffective: true, comment: 'Tidak terulang');
+
+    final state = container.read(capaDetailControllerProvider('c1')).value!;
+    expect(ok, isTrue);
+    expect(state.detail.effectivenessReviews, hasLength(1));
+    expect(state.detail.effectivenessReviews.single.isEffective, isTrue);
+    expect(
+      state.actionRefreshError!.message,
+      'Perubahan tersimpan. Muat ulang detail.',
+    );
+  });
+
   test('reject transition forwards the comment', () async {
     await cache.saveDetail(capaDetailFixture(status: 'verification'));
     final api = FakeCapaApi()

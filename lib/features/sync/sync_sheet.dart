@@ -77,6 +77,11 @@ class _OperationTile extends ConsumerWidget {
   final OutboxOperation operation;
 
   String get _label {
+    if (operation.module == OutboxModule.finding) {
+      return operation.kind == OutboxKind.evidence
+          ? 'Foto bukti temuan'
+          : 'Temuan';
+    }
     if (operation.module == OutboxModule.capa) {
       return operation.kind == OutboxKind.evidence
           ? 'Foto bukti CAPA'

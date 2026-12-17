@@ -17,6 +17,86 @@ const _editableStatuses = {
   'reopened',
 };
 
+class FindingAssignmentRef {
+  const FindingAssignmentRef({
+    this.assigneeUserId,
+    this.assigneeEmployeeId,
+    this.assigneeOrganizationUnitId,
+  });
+
+  factory FindingAssignmentRef.fromJson(Map<String, dynamic> json) {
+    return FindingAssignmentRef(
+      assigneeUserId: json['assignee_user_id'] as String?,
+      assigneeEmployeeId: json['assignee_employee_id'] as String?,
+      assigneeOrganizationUnitId:
+          json['assignee_organization_unit_id'] as String?,
+    );
+  }
+
+  final String? assigneeUserId;
+  final String? assigneeEmployeeId;
+  final String? assigneeOrganizationUnitId;
+
+  Map<String, dynamic> toJson() => {
+    'assignee_user_id': assigneeUserId,
+    'assignee_employee_id': assigneeEmployeeId,
+    'assignee_organization_unit_id': assigneeOrganizationUnitId,
+  };
+}
+
+class FindingSourceRef {
+  const FindingSourceRef({required this.sourceType, this.sourceId});
+
+  factory FindingSourceRef.fromJson(Map<String, dynamic> json) {
+    return FindingSourceRef(
+      sourceType: json['source_type'] as String? ?? '',
+      sourceId: json['source_id'] as String?,
+    );
+  }
+
+  final String sourceType;
+  final String? sourceId;
+
+  Map<String, dynamic> toJson() => {
+    'source_type': sourceType,
+    'source_id': sourceId,
+  };
+}
+
+class FindingCapaRef {
+  const FindingCapaRef({
+    required this.id,
+    required this.actionNo,
+    required this.title,
+    required this.status,
+    this.dueDate,
+  });
+
+  factory FindingCapaRef.fromJson(Map<String, dynamic> json) {
+    return FindingCapaRef(
+      id: json['id'] as String,
+      actionNo: json['action_no'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      status: json['status'] as String? ?? '',
+      dueDate: _date(json['due_date']),
+    );
+  }
+
+  final String id;
+  final String actionNo;
+  final String title;
+  final String status;
+  final DateTime? dueDate;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'action_no': actionNo,
+    'title': title,
+    'status': status,
+    'due_date': dueDate?.toIso8601String(),
+  };
+}
+
 class FindingDetail {
   const FindingDetail({
     required this.summary,
@@ -27,11 +107,15 @@ class FindingDetail {
     this.causeSummary,
     this.impact,
     this.recommendation,
+    this.assignment,
+    this.sources = const [],
+    this.correctiveActions = const [],
   });
 
   factory FindingDetail.fromJson(Map<String, dynamic> json) {
     final details = json['details'];
     final row = details is Map ? Map<String, dynamic>.from(details) : null;
+    final assignment = json['assignment'];
     return FindingDetail(
       summary: Finding.fromJson(json),
       actions: _list(json['actions'], WorkflowAction.fromJson),
@@ -41,6 +125,14 @@ class FindingDetail {
       causeSummary: row?['cause_summary'] as String?,
       impact: row?['impact'] as String?,
       recommendation: row?['recommendation'] as String?,
+      assignment: assignment is Map
+          ? FindingAssignmentRef.fromJson(Map<String, dynamic>.from(assignment))
+          : null,
+      sources: _list(json['sources'], FindingSourceRef.fromJson),
+      correctiveActions: _list(
+        json['corrective_actions'],
+        FindingCapaRef.fromJson,
+      ),
     );
   }
 
@@ -52,6 +144,9 @@ class FindingDetail {
   final String? causeSummary;
   final String? impact;
   final String? recommendation;
+  final FindingAssignmentRef? assignment;
+  final List<FindingSourceRef> sources;
+  final List<FindingCapaRef> correctiveActions;
 
   String get id => summary.id;
 
@@ -68,4 +163,11 @@ List<T> _list<T>(Object? value, T Function(Map<String, dynamic>) parse) {
       .whereType<Map>()
       .map((row) => parse(Map<String, dynamic>.from(row)))
       .toList(growable: false);
+}
+
+DateTime? _date(Object? value) {
+  if (value == null) {
+    return null;
+  }
+  return DateTime.tryParse('$value');
 }

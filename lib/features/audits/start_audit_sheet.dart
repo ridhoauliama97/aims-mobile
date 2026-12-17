@@ -51,7 +51,10 @@ class _StartAuditSheetState extends ConsumerState<StartAuditSheet> {
       return;
     }
     if (executionId == null) {
-      final failure = ref.read(auditDetailControllerProvider(widget.planId)).value?.startError;
+      final failure = ref
+          .read(auditDetailControllerProvider(widget.planId))
+          .value
+          ?.startError;
       setState(() {
         _submitting = false;
         _error = failure?.message ?? 'Gagal memulai audit.';
@@ -78,7 +81,9 @@ class _StartAuditSheetState extends ConsumerState<StartAuditSheet> {
     final selectedUnit = _unitId ?? plan?.summary.organizationUnitId;
 
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
         child: Column(
@@ -89,7 +94,7 @@ class _StartAuditSheetState extends ConsumerState<StartAuditSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    'Submit Audit',
+                    'Mulai Audit',
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                 ),
@@ -112,7 +117,9 @@ class _StartAuditSheetState extends ConsumerState<StartAuditSheet> {
                 'Gagal memuat checklist. Tutup dan coba lagi.',
                 style: TextStyle(color: AimsColors.nonComply),
               ),
-            if (!templatesValue.isLoading && !templatesValue.hasError && eligible.isEmpty)
+            if (!templatesValue.isLoading &&
+                !templatesValue.hasError &&
+                eligible.isEmpty)
               const Text(
                 'Belum ada checklist published.',
                 style: TextStyle(color: AimsColors.nonComply),
@@ -122,7 +129,8 @@ class _StartAuditSheetState extends ConsumerState<StartAuditSheet> {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: InkWell(
-                  onTap: () => setState(() => _versionId = template.currentVersionId),
+                  onTap: () =>
+                      setState(() => _versionId = template.currentVersionId),
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
                     padding: const EdgeInsets.all(12),
@@ -142,7 +150,9 @@ class _StartAuditSheetState extends ConsumerState<StartAuditSheet> {
                               ? Icons.radio_button_checked
                               : Icons.radio_button_off,
                           size: 20,
-                          color: isSelected ? AimsColors.blue : AimsColors.muted,
+                          color: isSelected
+                              ? AimsColors.blue
+                              : AimsColors.muted,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -176,11 +186,16 @@ class _StartAuditSheetState extends ConsumerState<StartAuditSheet> {
             TextField(
               controller: _comment,
               maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Catatan (opsional)'),
+              decoration: const InputDecoration(
+                labelText: 'Catatan (opsional)',
+              ),
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: AimsColors.nonComply)),
+              Text(
+                _error!,
+                style: const TextStyle(color: AimsColors.nonComply),
+              ),
             ],
             const SizedBox(height: 20),
             FilledButton(
@@ -193,7 +208,7 @@ class _StartAuditSheetState extends ConsumerState<StartAuditSheet> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Submit'),
+                  : const Text('Mulai'),
             ),
           ],
         ),

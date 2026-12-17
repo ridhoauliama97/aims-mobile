@@ -118,6 +118,29 @@ class CapaDetail {
     );
   }
 
+  CapaDetail withEffectivenessReview(CapaEffectivenessReview review) {
+    return CapaDetail(
+      id: id,
+      actionNo: actionNo,
+      findingId: findingId,
+      title: title,
+      description: description,
+      status: status,
+      actionType: actionType,
+      plannedStart: plannedStart,
+      dueDate: dueDate,
+      completedAt: completedAt,
+      effectivenessReviewRequired: effectivenessReviewRequired,
+      finding: finding,
+      assignment: assignment,
+      rootCauses: rootCauses,
+      verifications: verifications,
+      effectivenessReviews: [...effectivenessReviews, review],
+      dueDateHistory: dueDateHistory,
+      actions: actions,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'action_no': actionNo,

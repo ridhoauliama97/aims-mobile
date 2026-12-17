@@ -8,6 +8,7 @@ import '../../core/widgets/async_view.dart';
 import '../../data/models/five_s_schedule.dart';
 import '../auth/permissions.dart';
 import '../home/module_access.dart';
+import '../home/home_providers.dart';
 import '../home/widgets/home_header.dart';
 import '../session/session_controller.dart';
 import '../sync/sync_banner.dart';
@@ -56,8 +57,8 @@ class _FiveSListScreenState extends ConsumerState<FiveSListScreen> {
             ],
           ),
         ),
-        floatingActionButton: profile != null &&
-                can(profile, 'five_s_schedules:create')
+        floatingActionButton:
+            profile != null && can(profile, 'five_s_schedules:create')
             ? FloatingActionButton.extended(
                 onPressed: () async {
                   final created = await context.push<bool>('/five-s/new');
@@ -65,6 +66,7 @@ class _FiveSListScreenState extends ConsumerState<FiveSListScreen> {
                     await ref
                         .read(fiveSListControllerProvider.notifier)
                         .refresh();
+                    ref.invalidate(homeDashboardProvider);
                   }
                 },
                 icon: const Icon(Icons.add),
@@ -85,6 +87,7 @@ class _FiveSListScreenState extends ConsumerState<FiveSListScreen> {
                     await ref
                         .read(fiveSListControllerProvider.notifier)
                         .refresh();
+                    ref.invalidate(homeDashboardProvider);
                   }
 
                   void loadMore() {
@@ -95,6 +98,13 @@ class _FiveSListScreenState extends ConsumerState<FiveSListScreen> {
                       areaLabels[schedule.fiveSAreaId] ??
                       schedule.title ??
                       'Patroli 5S';
+
+                  Future<void> open(FiveSScheduleSummary schedule) async {
+                    await context.push('/five-s/schedules/${schedule.id}');
+                    if (mounted) {
+                      await refresh();
+                    }
+                  }
 
                   return Column(
                     children: [
@@ -163,6 +173,7 @@ class _FiveSListScreenState extends ConsumerState<FiveSListScreen> {
                               emptyText: 'Belum ada jadwal 5S untuk Anda.',
                               onRefresh: refresh,
                               onLoadMore: loadMore,
+                              onOpen: open,
                             ),
                             _FiveSList(
                               schedules: filterFiveSRunning(state.schedules),
@@ -172,6 +183,7 @@ class _FiveSListScreenState extends ConsumerState<FiveSListScreen> {
                                   'Tidak ada jadwal yang sedang berjalan.',
                               onRefresh: refresh,
                               onLoadMore: loadMore,
+                              onOpen: open,
                             ),
                             _FiveSList(
                               schedules: filterFiveSDone(state.schedules),
@@ -180,6 +192,7 @@ class _FiveSListScreenState extends ConsumerState<FiveSListScreen> {
                               emptyText: 'Belum ada jadwal yang selesai.',
                               onRefresh: refresh,
                               onLoadMore: loadMore,
+                              onOpen: open,
                             ),
                           ],
                         ),
@@ -204,6 +217,7 @@ class _FiveSList extends StatelessWidget {
     required this.emptyText,
     required this.onRefresh,
     required this.onLoadMore,
+    required this.onOpen,
   });
 
   final List<FiveSScheduleSummary> schedules;
@@ -212,6 +226,7 @@ class _FiveSList extends StatelessWidget {
   final String emptyText;
   final Future<void> Function() onRefresh;
   final VoidCallback onLoadMore;
+  final Future<void> Function(FiveSScheduleSummary) onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -277,7 +292,7 @@ class _FiveSList extends StatelessWidget {
             child: FiveSScheduleCard(
               schedule: schedule,
               areaLabel: labelFor(schedule),
-              onTap: () => context.push('/five-s/schedules/${schedule.id}'),
+              onTap: () => onOpen(schedule),
             ),
           );
         },

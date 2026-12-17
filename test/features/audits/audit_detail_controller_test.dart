@@ -161,6 +161,26 @@ void main() {
     expect(state.startError?.message, contains('tidak cocok'));
   });
 
+  test('a start whose request failed after the server applied it recovers execution', () async {
+    api.detailResult = detailFixture();
+    await container.read(auditDetailControllerProvider('p1').future);
+    api.detailResult = detailFixture(
+      status: 'in_progress',
+      withExecution: true,
+      actions: ['submit'],
+    );
+    api.startError = const AppFailure(message: 'network error', isNetwork: true);
+
+    final executionId = await container
+        .read(auditDetailControllerProvider('p1').notifier)
+        .start(versionId: 'v1');
+
+    expect(executionId, 'e1');
+    final state = container.read(auditDetailControllerProvider('p1')).value!;
+    expect(state.plan.execution?.id, 'e1');
+    expect(state.startError, isNull);
+  });
+
   test('checklist picker auto-selects only a single published template', () {
     expect(autoSelectedVersion([templateFixture('a')]), 'v1');
     expect(autoSelectedVersion([templateFixture('a'), templateFixture('b')]), isNull);

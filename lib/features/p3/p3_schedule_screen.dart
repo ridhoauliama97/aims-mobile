@@ -248,9 +248,20 @@ class _P3ScheduleScreenState extends ConsumerState<P3ScheduleScreen> {
                               ),
                             const SizedBox(height: 12),
                             OutlinedButton.icon(
-                              onPressed: () => context.push(
-                                '/p3/assessments/${schedule.assessment!.id}',
-                              ),
+                              onPressed: () async {
+                                await context.push(
+                                  '/p3/assessments/${schedule.assessment!.id}',
+                                );
+                                if (mounted) {
+                                  await ref
+                                      .read(
+                                        p3ScheduleControllerProvider(
+                                          widget.scheduleId,
+                                        ).notifier,
+                                      )
+                                      .refresh();
+                                }
+                              },
                               icon: const Icon(
                                 Icons.assignment_outlined,
                                 size: 18,

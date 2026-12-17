@@ -52,6 +52,15 @@ class HomeScreen extends ConsumerWidget {
       SessionAuthenticated(:final profile) => profile,
       _ => null,
     };
+    final singleModuleFallback = modules.length == 1 &&
+        (modules.single == MobileModule.fiveS ||
+            modules.single == MobileModule.p3);
+    final fallbackTaskCount = singleModuleFallback
+        ? dashboard
+              .expand((snapshot) => snapshot.tasks)
+              .where((task) => !_terminalStatuses.contains(task.status))
+              .length
+        : 0;
 
     bool canAct(MobileModule module) {
       final roles = profile?.roles ?? const <String>{};
@@ -148,6 +157,7 @@ class HomeScreen extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                   child: HomeUniversalSections(
+                    fallbackTaskCount: fallbackTaskCount,
                     onReturned: () async {
                       ref.invalidate(homeDashboardProvider);
                       ref.invalidate(homeWorkProvider);
@@ -159,6 +169,13 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 }
+
+const _terminalStatuses = {
+  'completed',
+  'closed',
+  'cancelled',
+  'gap_evaluated',
+};
 
 class _ModuleCard extends StatelessWidget {
   const _ModuleCard({

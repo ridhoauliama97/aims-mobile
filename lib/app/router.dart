@@ -6,6 +6,8 @@ import '../features/audits/audit_detail_screen.dart';
 import '../features/audits/audit_list_screen.dart';
 import '../features/audits/audit_plan_wizard_screen.dart';
 import '../features/audits/checklist_screen.dart';
+import '../features/audits/checklist_template_detail_screen.dart';
+import '../features/audits/checklist_templates_screen.dart';
 import '../features/audits/item_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/capa/capa_create_screen.dart';
@@ -120,6 +122,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/audits/new',
         builder: (context, state) => const AuditPlanWizardScreen(),
+      ),
+      GoRoute(
+        path: '/audits/checklists',
+        builder: (context, state) => const ChecklistTemplatesScreen(),
+      ),
+      GoRoute(
+        path: '/audits/checklists/:templateId',
+        builder: (context, state) => ChecklistTemplateDetailScreen(
+          templateId: state.pathParameters['templateId']!,
+        ),
       ),
       GoRoute(
         path: '/audits/:planId',

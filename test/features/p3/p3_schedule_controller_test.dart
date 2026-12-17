@@ -113,12 +113,68 @@ void main() {
     expect(ok, isTrue);
     expect(api.scheduleCalls, 1);
     expect(
-      container.read(p3ScheduleControllerProvider('s1')).value!.schedule.summary.status,
+      container
+          .read(p3ScheduleControllerProvider('s1'))
+          .value!
+          .schedule
+          .summary
+          .status,
       'scheduled',
     );
   });
 
-  test('verify chains begin_verification and refreshes a submitted schedule', () async {
+  test(
+    'verify chains begin_verification and refreshes a submitted schedule',
+    () async {
+      final api = FakeP3Api()
+        ..detailResult = p3ScheduleDetailFixture(
+          status: 'submitted',
+          assessmentId: 'a1',
+          actions: const [
+            WorkflowAction(
+              actionCode: 'begin_verification',
+              name: 'Mulai Verifikasi',
+              toStateCode: 'verification',
+              requiresComment: false,
+              requiresEvidence: false,
+            ),
+          ],
+        )
+        ..verifyResult = p3ScheduleDetailFixture(
+          status: 'completed',
+          assessmentId: 'a1',
+        );
+      final repository = P3Repository(api, cache);
+      final container = ProviderContainer(
+        overrides: [p3RepositoryProvider.overrideWithValue(repository)],
+      );
+      addTearDown(container.dispose);
+      await container.read(p3ScheduleControllerProvider('s1').future);
+
+      final ok = await container
+          .read(p3ScheduleControllerProvider('s1').notifier)
+          .verify(
+            verificationSummary: 'Verifikasi lapangan sesuai standar.',
+            effectivenessResult: 'effective',
+          );
+
+      expect(ok, isTrue);
+      expect(api.beginVerificationCalls, 1);
+      expect(api.verifyCalls, 1);
+      expect(api.lastEffectivenessResult, 'effective');
+      expect(
+        container
+            .read(p3ScheduleControllerProvider('s1'))
+            .value!
+            .schedule
+            .summary
+            .status,
+        'completed',
+      );
+    },
+  );
+
+  test('verify partial failure refreshes into verification state', () async {
     final api = FakeP3Api()
       ..detailResult = p3ScheduleDetailFixture(
         status: 'submitted',
@@ -133,9 +189,8 @@ void main() {
           ),
         ],
       )
-      ..verifyResult = p3ScheduleDetailFixture(
-        status: 'completed',
-        assessmentId: 'a1',
+      ..verifyError = const AppFailure(
+        message: 'Ringkasan verifikasi ditolak.',
       );
     final repository = P3Repository(api, cache);
     final container = ProviderContainer(
@@ -143,6 +198,26 @@ void main() {
     );
     addTearDown(container.dispose);
     await container.read(p3ScheduleControllerProvider('s1').future);
+    api.detailResult = p3ScheduleDetailFixture(
+      status: 'verification',
+      assessmentId: 'a1',
+      actions: const [
+        WorkflowAction(
+          actionCode: 'verify',
+          name: 'Verifikasi',
+          toStateCode: 'completed',
+          requiresComment: false,
+          requiresEvidence: false,
+        ),
+        WorkflowAction(
+          actionCode: 'reject',
+          name: 'Tolak',
+          toStateCode: 'in_progress',
+          requiresComment: true,
+          requiresEvidence: false,
+        ),
+      ],
+    );
 
     final ok = await container
         .read(p3ScheduleControllerProvider('s1').notifier)
@@ -151,19 +226,13 @@ void main() {
           effectivenessResult: 'effective',
         );
 
-    expect(ok, isTrue);
+    expect(ok, isFalse);
     expect(api.beginVerificationCalls, 1);
     expect(api.verifyCalls, 1);
-    expect(api.lastEffectivenessResult, 'effective');
-    expect(
-      container
-          .read(p3ScheduleControllerProvider('s1'))
-          .value!
-          .schedule
-          .summary
-          .status,
-      'completed',
-    );
+    final state = container.read(p3ScheduleControllerProvider('s1')).value!;
+    expect(state.schedule.summary.status, 'verification');
+    expect(state.transitioning, isFalse);
+    expect(state.transitionError?.message, 'Ringkasan verifikasi ditolak.');
   });
 
   test('reject sends a comment and refreshes the schedule', () async {
@@ -222,30 +291,31 @@ void main() {
     expect(p3ScheduleDetailFixture(status: 'in_progress').canStart, isFalse);
   });
 
-  test('start success with a failed refresh disables retry and asks to reload', () async {
-    await cache.saveSchedule(
-      p3ScheduleDetailFixture(status: 'scheduled'),
-    );
-    final api = FakeP3Api();
-    final repository = _FailRefreshRepository(api, cache);
-    final container = ProviderContainer(
-      overrides: [p3RepositoryProvider.overrideWithValue(repository)],
-    );
-    addTearDown(container.dispose);
-    await container.read(p3ScheduleControllerProvider('s1').future);
+  test(
+    'start success with a failed refresh disables retry and asks to reload',
+    () async {
+      await cache.saveSchedule(p3ScheduleDetailFixture(status: 'scheduled'));
+      final api = FakeP3Api();
+      final repository = _FailRefreshRepository(api, cache);
+      final container = ProviderContainer(
+        overrides: [p3RepositoryProvider.overrideWithValue(repository)],
+      );
+      addTearDown(container.dispose);
+      await container.read(p3ScheduleControllerProvider('s1').future);
 
-    final id = await container
-        .read(p3ScheduleControllerProvider('s1').notifier)
-        .start();
+      final id = await container
+          .read(p3ScheduleControllerProvider('s1').notifier)
+          .start();
 
-    final state = container.read(p3ScheduleControllerProvider('s1')).value!;
-    expect(id, isNull);
-    expect(api.startCalls, 1);
-    expect(state.startedUnknown, isTrue);
-    expect(state.canStart, isFalse);
-    expect(
-      state.startError!.message,
-      'Penilaian dimulai. Muat ulang detail.',
-    );
-  });
+      final state = container.read(p3ScheduleControllerProvider('s1')).value!;
+      expect(id, isNull);
+      expect(api.startCalls, 1);
+      expect(state.startedUnknown, isTrue);
+      expect(state.canStart, isFalse);
+      expect(
+        state.startError!.message,
+        'Penilaian dimulai. Muat ulang detail.',
+      );
+    },
+  );
 }

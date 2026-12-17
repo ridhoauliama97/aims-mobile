@@ -26,7 +26,18 @@ void main() {
     final detail = AuditPlanDetail.fromJson({
       ...summaryJson,
       'objective': 'Memastikan proses sesuai standar.',
-      'execution': {'id': 'e1', 'execution_no': 'AE-1', 'status': 'in_progress'},
+      'programme': {'name': 'Program Audit 2026'},
+      'risk_basis': 'Risiko proses tinggi.',
+      'process_importance': 'Proses inti.',
+      'previous_results_summary': 'Temuan minor sebelumnya.',
+      'scope_basis': 'Seluruh lini produksi.',
+      'changes_affecting_qms': 'Prosedur shift berubah.',
+      'audit_criteria': 'ISO 9001:2015 klausul 8.1.',
+      'execution': {
+        'id': 'e1',
+        'execution_no': 'AE-1',
+        'status': 'in_progress',
+      },
       'actions': [
         {
           'action_code': 'submit',
@@ -47,7 +58,7 @@ void main() {
         },
       ],
       'scopes': [
-        {'organization_unit_id': 'u1'},
+        {'organization_unit_id': 'u1', 'description': 'Audit dokumentasi.'},
       ],
       'findings': [
         {
@@ -70,15 +81,21 @@ void main() {
     });
 
     expect(detail.execution?.id, 'e1');
+    expect(detail.programmeName, 'Program Audit 2026');
+    expect(detail.riskBasis, 'Risiko proses tinggi.');
+    expect(detail.processImportance, 'Proses inti.');
+    expect(detail.previousResultsSummary, 'Temuan minor sebelumnya.');
+    expect(detail.scopeBasis, 'Seluruh lini produksi.');
+    expect(detail.changesAffectingQms, 'Prosedur shift berubah.');
+    expect(detail.auditCriteria, 'ISO 9001:2015 klausul 8.1.');
+    expect(detail.scopes.single.description, 'Audit dokumentasi.');
     expect(detail.actions.single.actionCode, 'submit');
     expect(detail.auditors.single.isLead, isTrue);
     expect(detail.findings.single.findingNo, 'F-1');
     expect(detail.findings.single.dueDate?.year, 2026);
-    expect(
-      detail.findings.single.correctiveActions.single.status,
-      'open',
-    );
+    expect(detail.findings.single.correctiveActions.single.status, 'open');
     expect(detail.toJson()['execution']['id'], 'e1');
+    expect(detail.toJson()['audit_criteria'], 'ISO 9001:2015 klausul 8.1.');
   });
 
   test('keeps unknown optional fields null', () {

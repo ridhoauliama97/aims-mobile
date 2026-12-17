@@ -102,6 +102,29 @@ void main() {
     expect(assessment.items.single.finding?.findingNo, 'FND-1');
   });
 
+  test('parses verification and effectiveness fields', () {
+    final assessment = P3Assessment.fromJson({
+      'id': 'a1',
+      'assessment_no': 'P3A-1',
+      'status': 'completed',
+      'leader_employee_id': 'emp-leader',
+      'assessed_by': 'user-1',
+      'verification_summary': 'Verifikasi selesai.',
+      'effectiveness_result': 'partially_effective',
+      'verified_by': 'user-2',
+      'verified_at': '2026-12-13T04:00:00.000Z',
+    });
+
+    expect(assessment.assessedBy, 'user-1');
+    expect(assessment.verificationSummary, 'Verifikasi selesai.');
+    expect(assessment.effectivenessResult, 'partially_effective');
+    expect(assessment.verifiedBy, 'user-2');
+    expect(assessment.verifiedAt?.hour, 4);
+    final updated = assessment.withStatus('completed');
+    expect(updated.verificationSummary, 'Verifikasi selesai.');
+    expect(assessment.toJson()['effectiveness_result'], 'partially_effective');
+  });
+
   test('mergePatch keeps criterion/domain/evidence and takes scalars', () {
     final cached = p3ItemFixture(evidenceCount: 3);
     final patch = P3Item.fromJson({

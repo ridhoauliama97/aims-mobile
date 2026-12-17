@@ -30,6 +30,14 @@ const _labels = {
 
 String statusLabel(String status) => _labels[status] ?? status;
 
+String effectivenessLabel(String? value) => switch (value) {
+  'effective' => 'Efektif',
+  'partially_effective' => 'Cukup efektif',
+  'ineffective' => 'Tidak efektif',
+  null => '-',
+  _ => value,
+};
+
 Color statusColor(String status) {
   switch (status) {
     case 'in_progress':

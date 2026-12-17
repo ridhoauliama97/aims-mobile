@@ -26,8 +26,7 @@ class FiveSAssessmentScreen extends ConsumerStatefulWidget {
       _FiveSAssessmentScreenState();
 }
 
-class _FiveSAssessmentScreenState
-    extends ConsumerState<FiveSAssessmentScreen> {
+class _FiveSAssessmentScreenState extends ConsumerState<FiveSAssessmentScreen> {
   final Map<String, GlobalKey> _domainKeys = {};
   final Map<String, GlobalKey> _itemKeys = {};
   final Set<String> _invalidItems = {};
@@ -43,7 +42,9 @@ class _FiveSAssessmentScreenState
       return false;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Ada skor yang tidak valid. Perbaiki dulu.')),
+      const SnackBar(
+        content: Text('Ada skor yang tidak valid. Perbaiki dulu.'),
+      ),
     );
     return true;
   }
@@ -53,9 +54,7 @@ class _FiveSAssessmentScreenState
     super.initState();
     Future.microtask(() async {
       await ref
-          .read(
-            fiveSAssessmentControllerProvider(widget.assessmentId).notifier,
-          )
+          .read(fiveSAssessmentControllerProvider(widget.assessmentId).notifier)
           .refresh();
       await ref.read(syncControllerProvider.notifier).syncNow();
     });
@@ -213,9 +212,7 @@ class _FiveSAssessmentScreenState
         ? null
         : ref.watch(fiveSScheduleControllerProvider(scheduleId));
     final areas = ref.watch(fiveSAreasProvider).value ?? const [];
-    final areaLabels = {
-      for (final area in areas) area.id: area.label,
-    };
+    final areaLabels = {for (final area in areas) area.id: area.label};
     final areaId = scheduleValue?.value?.schedule.summary.fiveSAreaId;
     final areaLabel = areaId == null ? null : areaLabels[areaId];
 
@@ -274,9 +271,9 @@ class _FiveSAssessmentScreenState
                                 Expanded(
                                   child: Text(
                                     assessment.assessmentNo,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.headlineSmall,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .headlineSmall,
                                   ),
                                 ),
                                 StatusBadge(status: assessment.status),
@@ -286,9 +283,7 @@ class _FiveSAssessmentScreenState
                               const SizedBox(height: 2),
                               Text(
                                 areaLabel,
-                                style: Theme.of(
-                                  context,
-                                ).textTheme.bodySmall,
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
                             const SizedBox(height: 8),
@@ -308,6 +303,35 @@ class _FiveSAssessmentScreenState
                           style: const TextStyle(
                             fontSize: 12,
                             color: AimsColors.pending,
+                          ),
+                        ),
+                      ),
+                    if (assessment.verificationSummary != null ||
+                        assessment.effectivenessResult != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: _Card(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Verifikasi',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 6),
+                              if (assessment.effectivenessResult != null)
+                                Text(
+                                  'Efektivitas: ${effectivenessLabel(assessment.effectivenessResult)}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              if (assessment.verificationSummary != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  assessment.verificationSummary!,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       ),
@@ -339,10 +363,7 @@ class _FiveSAssessmentScreenState
                       const SizedBox(height: 8),
                       DomainRail(
                         domains: domains,
-                        activeIndex: _activeDomain.clamp(
-                          0,
-                          domains.length - 1,
-                        ),
+                        activeIndex: _activeDomain.clamp(0, domains.length - 1),
                         progressFor: progressFor,
                         onSelected: (index) => _selectDomain(index, domains),
                       ),
@@ -371,7 +392,10 @@ class _FiveSAssessmentScreenState
                                       item.id,
                                     ),
                                     failed:
-                                        _itemOperation(queue, item.id)?.failed ??
+                                        _itemOperation(
+                                          queue,
+                                          item.id,
+                                        )?.failed ??
                                         false,
                                     onChanged: (update) =>
                                         controller.saveItem(item.id, update),
@@ -511,10 +535,7 @@ class _BottomBar extends StatelessWidget {
                     ? 'Penilaian selesai.'
                     : statusLabel(status),
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AimsColors.muted,
-                ),
+                style: const TextStyle(fontSize: 13, color: AimsColors.muted),
               ),
             if (!online && (canAssess || canCalculate))
               const Padding(
@@ -522,10 +543,7 @@ class _BottomBar extends StatelessWidget {
                 child: Text(
                   'Butuh koneksi untuk melanjutkan.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AimsColors.pending,
-                  ),
+                  style: TextStyle(fontSize: 12, color: AimsColors.pending),
                 ),
               )
             else if (pending > 0)
@@ -534,10 +552,7 @@ class _BottomBar extends StatelessWidget {
                 child: Text(
                   'Sinkronkan dulu sebelum melanjutkan.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AimsColors.pending,
-                  ),
+                  style: TextStyle(fontSize: 12, color: AimsColors.pending),
                 ),
               ),
             if (invalidScores)
@@ -546,10 +561,7 @@ class _BottomBar extends StatelessWidget {
                 child: Text(
                   'Ada skor yang tidak valid.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AimsColors.nonComply,
-                  ),
+                  style: TextStyle(fontSize: 12, color: AimsColors.nonComply),
                 ),
               ),
             if (error != null)
@@ -642,10 +654,8 @@ FiveSStage _stageFor(String status) {
 
 String _stageMessage(String status) {
   return switch (status) {
-    'in_progress' =>
-      'Tahap patroli. Catat kondisi dan foto. Skor diisi pada tahap penilaian lima domain.',
-    'assessment' =>
-      'Tahap penilaian lima domain. Isi skor dan hasil kesesuaian tiap kriteria.',
+    'in_progress' => 'Tahap patroli. Catat kondisi dan foto. Skor diisi pada tahap penilaian lima domain.',
+    'assessment' => 'Tahap penilaian lima domain. Isi skor dan hasil kesesuaian tiap kriteria.',
     'score_calculation' =>
       'Skor sudah dihitung. Menunggu verifikasi koordinator.',
     'completed' => 'Penilaian selesai.',

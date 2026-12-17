@@ -28,7 +28,9 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
   void initState() {
     super.initState();
     Future.microtask(
-      () => ref.read(auditDetailControllerProvider(widget.planId).notifier).refresh(),
+      () => ref
+          .read(auditDetailControllerProvider(widget.planId).notifier)
+          .refresh(),
     );
   }
 
@@ -44,13 +46,13 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
     }
     final submitted = await showDialog<bool>(
       context: context,
-      builder: (context) => SubmitDialog(
-        planId: widget.planId,
-        executionId: executionId,
-      ),
+      builder: (context) =>
+          SubmitDialog(planId: widget.planId, executionId: executionId),
     );
     if (submitted == true && mounted) {
-      await ref.read(auditDetailControllerProvider(widget.planId).notifier).refresh();
+      await ref
+          .read(auditDetailControllerProvider(widget.planId).notifier)
+          .refresh();
     }
   }
 
@@ -63,7 +65,9 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
       builder: (context) => StartAuditSheet(planId: widget.planId),
     );
     if (executionId != null && mounted) {
-      await ref.read(auditDetailControllerProvider(widget.planId).notifier).refresh();
+      await ref
+          .read(auditDetailControllerProvider(widget.planId).notifier)
+          .refresh();
       if (mounted) {
         await context.push('/executions/$executionId');
       }
@@ -179,18 +183,17 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
       return;
     }
     if (ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Status audit diperbarui.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Status audit diperbarui.')));
     } else {
       final failure = ref
           .read(auditDetailControllerProvider(widget.planId))
           .value
           ?.transitionError;
       if (failure != null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(failure.message)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(failure.message)));
       }
     }
   }
@@ -198,7 +201,8 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(auditDetailControllerProvider(widget.planId));
-    final units = ref.watch(organizationUnitsProvider).value ?? const <String, String>{};
+    final units =
+        ref.watch(organizationUnitsProvider).value ?? const <String, String>{};
     final users = ref.watch(usersProvider).value ?? const <String, String>{};
     final detail = value.value;
     final extraActions = <PopupMenuEntry<String>>[
@@ -246,108 +250,181 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
           const SyncBanner(),
           Expanded(
             child: AsyncView<AuditDetailState>(
-        value: value,
-        onRetry: () =>
-            ref.read(auditDetailControllerProvider(widget.planId).notifier).refresh(),
-        builder: (state) {
-          final plan = state.plan;
-          final unitName =
-              units[plan.summary.organizationUnitId] ??
-              plan.summary.organizationUnitId ??
-              '-';
-          final auditors = plan.auditors
-              .map((auditor) {
-                return users[auditor.userId] ?? auditor.userId;
-              })
-              .join(', ');
-          final scopes = plan.scopes
-              .map((scope) => units[scope.organizationUnitId] ?? scope.organizationUnitId ?? '-')
-              .join(', ');
+              value: value,
+              onRetry: () => ref
+                  .read(auditDetailControllerProvider(widget.planId).notifier)
+                  .refresh(),
+              builder: (state) {
+                final plan = state.plan;
+                final unitName =
+                    units[plan.summary.organizationUnitId] ??
+                    plan.summary.organizationUnitId ??
+                    '-';
+                final auditors = plan.auditors
+                    .map((auditor) {
+                      return users[auditor.userId] ?? auditor.userId;
+                    })
+                    .join(', ');
+                final scopes = plan.scopes
+                    .map((scope) {
+                      final unit =
+                          units[scope.organizationUnitId] ??
+                          scope.organizationUnitId ??
+                          '-';
+                      final description = scope.description?.trim() ?? '';
+                      return description.isEmpty
+                          ? unit
+                          : '$unit — $description';
+                    })
+                    .join('\n');
 
-          return RefreshIndicator(
-            onRefresh: () =>
-                ref.read(auditDetailControllerProvider(widget.planId).notifier).refresh(),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-              children: [
-                if (state.refreshError != null)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AimsColors.pending.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.wifi_off_outlined, size: 16, color: AimsColors.pending),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Menampilkan data tersimpan. ${state.refreshError!.message}',
-                            style: const TextStyle(fontSize: 13),
+                return RefreshIndicator(
+                  onRefresh: () => ref
+                      .read(
+                        auditDetailControllerProvider(widget.planId).notifier,
+                      )
+                      .refresh(),
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                    children: [
+                      if (state.refreshError != null)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AimsColors.pending.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.wifi_off_outlined,
+                                size: 16,
+                                color: AimsColors.pending,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Menampilkan data tersimpan. ${state.refreshError!.message}',
+                                  style: const TextStyle(fontSize: 13),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Text(
+                        plan.summary.planNo,
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        plan.summary.title,
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: StatusBadge(status: plan.summary.status),
+                      ),
+                      const SizedBox(height: 20),
+                      _InfoBlock(label: 'Tujuan', value: plan.objective),
+                      _InfoBlock(label: 'Jenis audit', value: plan.auditType),
+                      if (plan.programmeName != null)
+                        _InfoBlock(
+                          label: 'Programme',
+                          value: plan.programmeName,
+                        ),
+                      _InfoBlock(label: 'Unit', value: unitName),
+                      _InfoBlock(
+                        label: 'Jadwal',
+                        value: formatDateRange(
+                          plan.summary.plannedStart,
+                          plan.summary.plannedEnd,
+                        ),
+                      ),
+                      _InfoBlock(
+                        label: 'Tim auditor',
+                        value: auditors.isEmpty ? '-' : auditors,
+                      ),
+                      _InfoBlock(
+                        label: 'Scope',
+                        value: scopes.isEmpty ? '-' : scopes,
+                      ),
+                      _InfoBlock(
+                        label: 'Kriteria audit',
+                        value: plan.auditCriteria,
+                      ),
+                      _InfoBlock(label: 'Dasar risiko', value: plan.riskBasis),
+                      _InfoBlock(
+                        label: 'Kepentingan proses',
+                        value: plan.processImportance,
+                      ),
+                      _InfoBlock(
+                        label: 'Hasil audit sebelumnya',
+                        value: plan.previousResultsSummary,
+                      ),
+                      _InfoBlock(label: 'Dasar scope', value: plan.scopeBasis),
+                      _InfoBlock(
+                        label: 'Perubahan yang memengaruhi QMS',
+                        value: plan.changesAffectingQms,
+                      ),
+                      if (plan.schedules.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          'Jadwal audit',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        ...plan.schedules.map(
+                          (schedule) => Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              '${formatDateRange(schedule.scheduledStart, schedule.scheduledEnd)} · ${schedule.status}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                Text(plan.summary.planNo, style: Theme.of(context).textTheme.labelSmall),
-                const SizedBox(height: 4),
-                Text(plan.summary.title, style: Theme.of(context).textTheme.headlineSmall),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: StatusBadge(status: plan.summary.status),
-                ),
-                const SizedBox(height: 20),
-                _InfoBlock(label: 'Tujuan', value: plan.objective),
-                _InfoBlock(label: 'Jenis audit', value: plan.auditType),
-                _InfoBlock(label: 'Unit', value: unitName),
-                _InfoBlock(
-                  label: 'Jadwal',
-                  value: formatDateRange(plan.summary.plannedStart, plan.summary.plannedEnd),
-                ),
-                _InfoBlock(label: 'Tim auditor', value: auditors.isEmpty ? '-' : auditors),
-                _InfoBlock(label: 'Scope', value: scopes.isEmpty ? '-' : scopes),
-                if (plan.schedules.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Text('Jadwal audit', style: Theme.of(context).textTheme.titleMedium),
-                  ...plan.schedules.map(
-                    (schedule) => Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        '${formatDateRange(schedule.scheduledStart, schedule.scheduledEnd)} · ${schedule.status}',
-                        style: Theme.of(context).textTheme.bodySmall,
+                      const SizedBox(height: 16),
+                      Text(
+                        'Temuan',
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
-                    ),
+                      if (plan.findings.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            'Belum ada temuan.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        )
+                      else
+                        ...plan.findings.map(
+                          (finding) => Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: PlanFindingCard(
+                              finding: finding,
+                              onTap: () async {
+                                await context.push(
+                                  '/capa/findings/${finding.id}',
+                                );
+                                if (mounted) {
+                                  await ref
+                                      .read(
+                                        auditDetailControllerProvider(
+                                          widget.planId,
+                                        ).notifier,
+                                      )
+                                      .refresh();
+                                }
+                              },
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                ],
-                const SizedBox(height: 16),
-                Text('Temuan', style: Theme.of(context).textTheme.titleMedium),
-                if (plan.findings.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      'Belum ada temuan.',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  )
-                else
-                  ...plan.findings.map(
-                    (finding) => Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: PlanFindingCard(
-                        finding: finding,
-                        onTap: () =>
-                            context.push('/capa/findings/${finding.id}'),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          );
-        },
+                );
+              },
             ),
           ),
         ],
@@ -357,7 +434,9 @@ class _AuditDetailScreenState extends ConsumerState<AuditDetailScreen> {
           : _ActionBar(
               state: value.value!,
               onStart: _startAudit,
-              onOpen: () => context.push('/executions/${value.value!.plan.execution!.id}'),
+              onOpen: () => context.push(
+                '/executions/${value.value!.plan.execution!.id}',
+              ),
               onSubmit: _submitAudit,
               onClose: _close,
             ),
@@ -453,10 +532,7 @@ class _CommentDialogState extends State<_CommentDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Batal'),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: Text(widget.confirmLabel),
-        ),
+        FilledButton(onPressed: _submit, child: Text(widget.confirmLabel)),
       ],
     );
   }
@@ -503,7 +579,7 @@ class _ActionBar extends StatelessWidget {
                 height: 20,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            : const Text('Submit'),
+            : const Text('Mulai Audit'),
       );
     } else if (plan.execution != null) {
       action = Row(

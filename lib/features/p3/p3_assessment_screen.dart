@@ -75,7 +75,9 @@ class _P3AssessmentScreenState extends ConsumerState<P3AssessmentScreen> {
       return false;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Ada skor yang tidak valid. Perbaiki dulu.')),
+      const SnackBar(
+        content: Text('Ada skor yang tidak valid. Perbaiki dulu.'),
+      ),
     );
     return true;
   }
@@ -133,9 +135,7 @@ class _P3AssessmentScreenState extends ConsumerState<P3AssessmentScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Kirim penilaian?'),
-        content: const Text(
-          'Penilaian tidak dapat diubah setelah dikirim.',
-        ),
+        content: const Text('Penilaian tidak dapat diubah setelah dikirim.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -231,8 +231,7 @@ class _P3AssessmentScreenState extends ConsumerState<P3AssessmentScreen> {
                 .toList(growable: false);
             final done = items
                 .where(
-                  (item) =>
-                      item.score != null || item.conformityResult != null,
+                  (item) => item.score != null || item.conformityResult != null,
                 )
                 .length;
             return (done: done, total: items.length);
@@ -257,9 +256,9 @@ class _P3AssessmentScreenState extends ConsumerState<P3AssessmentScreen> {
                                 Expanded(
                                   child: Text(
                                     assessment.assessmentNo,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.headlineSmall,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .headlineSmall,
                                   ),
                                 ),
                                 StatusBadge(status: assessment.status),
@@ -269,9 +268,7 @@ class _P3AssessmentScreenState extends ConsumerState<P3AssessmentScreen> {
                               const SizedBox(height: 2),
                               Text(
                                 leader,
-                                style: Theme.of(
-                                  context,
-                                ).textTheme.bodySmall,
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
                             const SizedBox(height: 8),
@@ -291,6 +288,35 @@ class _P3AssessmentScreenState extends ConsumerState<P3AssessmentScreen> {
                           style: const TextStyle(
                             fontSize: 12,
                             color: AimsColors.pending,
+                          ),
+                        ),
+                      ),
+                    if (assessment.verificationSummary != null ||
+                        assessment.effectivenessResult != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: _Card(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Verifikasi',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 6),
+                              if (assessment.effectivenessResult != null)
+                                Text(
+                                  'Efektivitas: ${effectivenessLabel(assessment.effectivenessResult)}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              if (assessment.verificationSummary != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  assessment.verificationSummary!,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       ),
@@ -322,10 +348,7 @@ class _P3AssessmentScreenState extends ConsumerState<P3AssessmentScreen> {
                       const SizedBox(height: 8),
                       P3DomainRail(
                         domains: domains,
-                        activeIndex: _activeDomain.clamp(
-                          0,
-                          domains.length - 1,
-                        ),
+                        activeIndex: _activeDomain.clamp(0, domains.length - 1),
                         progressFor: progressFor,
                         onSelected: (index) => _selectDomain(index, domains),
                       ),
@@ -354,7 +377,10 @@ class _P3AssessmentScreenState extends ConsumerState<P3AssessmentScreen> {
                                       item.id,
                                     ),
                                     failed:
-                                        _itemOperation(queue, item.id)?.failed ??
+                                        _itemOperation(
+                                          queue,
+                                          item.id,
+                                        )?.failed ??
                                         false,
                                     onChanged: (update) =>
                                         controller.saveItem(item.id, update),
@@ -461,8 +487,7 @@ class _SubmitBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final editable = status == 'in_progress';
-    final blocked =
-        pending > 0 || submitting || !online || submitUnknown;
+    final blocked = pending > 0 || submitting || !online || submitUnknown;
 
     return SafeArea(
       top: false,
@@ -494,10 +519,7 @@ class _SubmitBar extends StatelessWidget {
                     ? 'Penilaian selesai.'
                     : _stageMessage(status),
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AimsColors.muted,
-                ),
+                style: const TextStyle(fontSize: 13, color: AimsColors.muted),
               ),
             if (editable && !online)
               const Padding(
@@ -505,10 +527,7 @@ class _SubmitBar extends StatelessWidget {
                 child: Text(
                   'Butuh koneksi untuk mengirim.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AimsColors.pending,
-                  ),
+                  style: TextStyle(fontSize: 12, color: AimsColors.pending),
                 ),
               )
             else if (editable && pending > 0)
@@ -517,10 +536,7 @@ class _SubmitBar extends StatelessWidget {
                 child: Text(
                   'Sinkronkan dulu sebelum mengirim.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AimsColors.pending,
-                  ),
+                  style: TextStyle(fontSize: 12, color: AimsColors.pending),
                 ),
               ),
             if (submitUnknown)
@@ -529,10 +545,7 @@ class _SubmitBar extends StatelessWidget {
                 child: Text(
                   'Status pengiriman tidak diketahui. Muat ulang.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AimsColors.pending,
-                  ),
+                  style: TextStyle(fontSize: 12, color: AimsColors.pending),
                 ),
               ),
             if (refreshError != null)

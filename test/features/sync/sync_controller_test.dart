@@ -658,6 +658,32 @@ void main() {
     detailSubscription.close();
   });
 
+  test('retryItem clears a failed audit item operation and syncs it', () async {
+    final auditApi = FakeAuditExecutionApi()
+      ..respondResult = const AuditResponse(
+        id: 'r1',
+        response: 'comply',
+        remarks: null,
+        respondedAt: null,
+      );
+    final engine = SyncEngine(
+      queue: queue,
+      executionApi: auditApi,
+      cache: cache,
+    );
+    final container = containerWith(engine);
+    await queue.enqueueRespond('e1', 'i1', 'comply', null);
+    await queue.markFailed(queue.operations.single.id, 'failed');
+
+    await container
+        .read(syncControllerProvider.notifier)
+        .retryItem('e1', 'i1');
+
+    expect(queue.pendingCount, 0);
+    expect(auditApi.respondCalls, 1);
+    expect(container.read(syncControllerProvider).lastStatus, SyncStatus.done);
+  });
+
   test('publishes pending CAPA ids', () async {
     final engine = _BlockingEngine(
       queue: queue,

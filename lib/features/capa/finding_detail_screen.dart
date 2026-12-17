@@ -13,13 +13,15 @@ import '../../core/widgets/scrollable_page.dart';
 import '../../core/widgets/status_badge.dart';
 import '../../core/widgets/sticky_action_bar.dart';
 import '../../data/models/finding_detail.dart';
+import '../../data/models/lookup_option.dart';
 import '../../data/models/workflow_action.dart';
 import '../auth/permissions.dart';
 import '../session/session_controller.dart';
 import 'finding_list_view.dart';
+import 'widgets/finding_evidence_strip.dart';
 
-final findingDetailProvider =
-    FutureProvider.autoDispose.family<FindingDetail, String>(
+final findingDetailProvider = FutureProvider.autoDispose
+    .family<FindingDetail, String>(
       (ref, id) => ref.watch(findingRepositoryProvider).detail(id),
     );
 
@@ -29,7 +31,8 @@ class FindingDetailScreen extends ConsumerStatefulWidget {
   final String findingId;
 
   @override
-  ConsumerState<FindingDetailScreen> createState() => _FindingDetailScreenState();
+  ConsumerState<FindingDetailScreen> createState() =>
+      _FindingDetailScreenState();
 }
 
 class _FindingDetailScreenState extends ConsumerState<FindingDetailScreen> {
@@ -41,6 +44,17 @@ class _FindingDetailScreenState extends ConsumerState<FindingDetailScreen> {
       '/capa/findings/${widget.findingId}/edit',
     );
     if (updated == true && mounted) {
+      ref.invalidate(findingDetailProvider(widget.findingId));
+      ref.invalidate(findingListProvider);
+      await ref.read(findingDetailProvider(widget.findingId).future);
+    }
+  }
+
+  Future<void> _createCapa() async {
+    final created = await context.push<bool>(
+      '/capa/findings/${widget.findingId}/capa/new',
+    );
+    if (created == true && mounted) {
       ref.invalidate(findingDetailProvider(widget.findingId));
       ref.invalidate(findingListProvider);
       await ref.read(findingDetailProvider(widget.findingId).future);
@@ -67,9 +81,8 @@ class _FindingDetailScreenState extends ConsumerState<FindingDetailScreen> {
     if (action.requiresComment) {
       comment = await showDialog<String>(
         context: context,
-        builder: (_) => _FindingCommentDialog(
-          title: findingActionLabel(action.actionCode),
-        ),
+        builder: (_) =>
+            _FindingCommentDialog(title: findingActionLabel(action.actionCode)),
       );
       if (comment == null || !mounted) {
         return;
@@ -170,11 +183,7 @@ class _FindingDetailScreenState extends ConsumerState<FindingDetailScreen> {
       'unit' => ('/organization-units', 'Pilih unit organisasi'),
       _ => ('/users', 'Pilih pengguna'),
     };
-    final option = await showLookupSheet(
-      context,
-      path: path,
-      title: title,
-    );
+    final option = await showLookupSheet(context, path: path, title: title);
     if (option == null) {
       return null;
     }
@@ -190,6 +199,16 @@ class _FindingDetailScreenState extends ConsumerState<FindingDetailScreen> {
     final value = ref.watch(findingDetailProvider(widget.findingId));
     final profile = ref.watch(currentUserProfileProvider);
     final online = ref.watch(connectivityOnlineProvider).value ?? true;
+    final types =
+        ref.watch(findingTypesProvider).value ?? const <LookupOption>[];
+    final classifications =
+        ref.watch(findingClassificationsProvider).value ??
+        const <LookupOption>[];
+    final users = ref.watch(usersProvider).value ?? const <String, String>{};
+    final employees =
+        ref.watch(employeesProvider).value ?? const <String, String>{};
+    final units =
+        ref.watch(organizationUnitsProvider).value ?? const <String, String>{};
     final canEdit =
         profile != null &&
         can(profile, 'findings:update') &&
@@ -215,6 +234,25 @@ class _FindingDetailScreenState extends ConsumerState<FindingDetailScreen> {
               profile != null &&
               can(profile, 'corrective_actions:create') &&
               detail.canAddCapa;
+          final typeLabel = lookupLabelFor(types, detail.summary.findingTypeId);
+          final classificationLabel = lookupLabelFor(
+            classifications,
+            detail.summary.findingClassificationId,
+          );
+          final assignment = detail.assignment;
+          final pic = assignment?.assigneeUserId != null
+              ? users[assignment!.assigneeUserId] ?? assignment.assigneeUserId
+              : assignment?.assigneeEmployeeId != null
+              ? employees[assignment!.assigneeEmployeeId] ??
+                    assignment.assigneeEmployeeId
+              : assignment?.assigneeOrganizationUnitId != null
+              ? units[assignment!.assigneeOrganizationUnitId] ??
+                    assignment.assigneeOrganizationUnitId
+              : null;
+          final sourceTypes = detail.sources
+              .map((source) => findingSourceLabel(source.sourceType))
+              .toSet()
+              .join(', ');
           return Column(
             children: [
               Expanded(
@@ -247,14 +285,27 @@ class _FindingDetailScreenState extends ConsumerState<FindingDetailScreen> {
                                   const SizedBox(width: 5),
                                   Text(
                                     'Jatuh tempo ${formatDate(detail.summary.dueDate!)}',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodySmall,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
                                   ),
                                 ],
                               ],
                             ),
                             const SizedBox(height: 14),
+                            if (typeLabel != null)
+                              _Block(label: 'Jenis temuan', value: typeLabel),
+                            if (classificationLabel != null)
+                              _Block(
+                                label: 'Klasifikasi',
+                                value: classificationLabel,
+                              ),
+                            if (pic != null) _Block(label: 'PIC', value: pic),
+                            if (sourceTypes.isNotEmpty)
+                              _Block(
+                                label: 'Sumber transaksi',
+                                value: sourceTypes,
+                              ),
                             if (detail.description != null)
                               _Block(
                                 label: 'Deskripsi',
@@ -282,6 +333,67 @@ class _FindingDetailScreenState extends ConsumerState<FindingDetailScreen> {
                                 label: 'Rekomendasi',
                                 value: detail.recommendation!,
                               ),
+                            if (detail.correctiveActions.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                'Tindakan CAPA',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 8),
+                              for (final capa in detail.correctiveActions)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: InkWell(
+                                    key: ValueKey('finding-capa-${capa.id}'),
+                                    borderRadius: BorderRadius.circular(10),
+                                    onTap: () =>
+                                        context.push('/capa/${capa.id}'),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: AimsColors.surface,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: AimsColors.border,
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  capa.actionNo,
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .labelSmall,
+                                                ),
+                                              ),
+                                              StatusBadge(status: capa.status),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            capa.title,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodyMedium,
+                                          ),
+                                          if (capa.dueDate != null)
+                                            Text(
+                                              'Jatuh tempo ${formatDate(capa.dueDate!)}',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall,
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                             if (_error != null) ...[
                               const SizedBox(height: 4),
                               Text(
@@ -292,6 +404,19 @@ class _FindingDetailScreenState extends ConsumerState<FindingDetailScreen> {
                                 ),
                               ),
                             ],
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AimsColors.surface,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: AimsColors.border),
+                              ),
+                              child: FindingEvidenceStrip(
+                                findingId: detail.id,
+                                enabled: canEdit,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -324,9 +449,7 @@ class _FindingDetailScreenState extends ConsumerState<FindingDetailScreen> {
                         const SizedBox(height: 8),
                       if (canCreate)
                         FilledButton.icon(
-                          onPressed: () => context.push(
-                            '/capa/findings/${widget.findingId}/capa/new',
-                          ),
+                          onPressed: _createCapa,
                           icon: const Icon(Icons.add, size: 18),
                           label: const Text('Buat CAPA'),
                         ),
@@ -352,6 +475,15 @@ class _FindingDetailScreenState extends ConsumerState<FindingDetailScreen> {
     );
   }
 }
+
+String findingSourceLabel(String type) => switch (type) {
+  'audit_plan' => 'Rencana audit',
+  'audit_response' => 'Checklist audit',
+  'five_s_assessment_item' => 'Penilaian 5S',
+  'p3_assessment_item' => 'Penilaian P3',
+  'manual' => 'Manual',
+  _ => type,
+};
 
 String findingActionLabel(String code) => switch (code) {
   'assign' => 'Tugaskan',
@@ -404,10 +536,7 @@ class _FindingCommentDialogState extends State<_FindingCommentDialog> {
         controller: _comment,
         maxLines: 3,
         autofocus: true,
-        decoration: InputDecoration(
-          labelText: 'Komentar',
-          errorText: _error,
-        ),
+        decoration: InputDecoration(labelText: 'Komentar', errorText: _error),
       ),
       actions: [
         TextButton(

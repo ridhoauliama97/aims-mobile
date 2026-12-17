@@ -6,10 +6,12 @@ import '../../app/theme.dart';
 import '../../core/format/date_format.dart';
 import '../../core/http/app_failure.dart';
 import '../../core/widgets/async_view.dart';
+import '../../core/widgets/lookup_sheet.dart';
 import '../../core/widgets/mobile_page_header.dart';
 import '../../core/widgets/scrollable_page.dart';
 import '../../core/widgets/sticky_action_bar.dart';
 import '../../data/models/finding_detail.dart';
+import '../../data/models/lookup_option.dart';
 import 'finding_detail_screen.dart';
 
 class FindingEditScreen extends ConsumerWidget {
@@ -49,6 +51,10 @@ class _FindingEditFormState extends ConsumerState<_FindingEditForm> {
   late final TextEditingController _impact;
   late final TextEditingController _recommendation;
   DateTime? _dueDate;
+  String? _findingTypeId;
+  String? _classificationId;
+  LookupOption? _findingType;
+  LookupOption? _classification;
   String? _error;
   bool _saving = false;
 
@@ -62,10 +68,38 @@ class _FindingEditFormState extends ConsumerState<_FindingEditForm> {
     _criteria = TextEditingController(text: detail.criteria ?? '');
     _cause = TextEditingController(text: detail.causeSummary ?? '');
     _impact = TextEditingController(text: detail.impact ?? '');
-    _recommendation = TextEditingController(
-      text: detail.recommendation ?? '',
-    );
+    _recommendation = TextEditingController(text: detail.recommendation ?? '');
     _dueDate = detail.summary.dueDate;
+    _findingTypeId = detail.summary.findingTypeId;
+    _classificationId = detail.summary.findingClassificationId;
+  }
+
+  Future<void> _pickFindingType() async {
+    final option = await showLookupSheet(
+      context,
+      path: '/finding-types',
+      title: 'Pilih jenis temuan',
+    );
+    if (option != null && mounted) {
+      setState(() {
+        _findingType = option;
+        _findingTypeId = option.id;
+      });
+    }
+  }
+
+  Future<void> _pickClassification() async {
+    final option = await showLookupSheet(
+      context,
+      path: '/finding-classifications',
+      title: 'Pilih klasifikasi temuan',
+    );
+    if (option != null && mounted) {
+      setState(() {
+        _classification = option;
+        _classificationId = option.id;
+      });
+    }
   }
 
   @override
@@ -111,6 +145,8 @@ class _FindingEditFormState extends ConsumerState<_FindingEditForm> {
     try {
       await repository.update(widget.detail.id, {
         'title': title,
+        'finding_type_id': _findingTypeId,
+        'finding_classification_id': _classificationId,
         'description': description,
         'condition_found': _nullable(_condition.text),
         'criteria': _nullable(_criteria.text),
@@ -122,9 +158,8 @@ class _FindingEditFormState extends ConsumerState<_FindingEditForm> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Temuan diperbarui.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Temuan diperbarui.')));
       Navigator.of(context).pop(true);
     } on AppFailure catch (failure) {
       if (mounted) {
@@ -143,6 +178,16 @@ class _FindingEditFormState extends ConsumerState<_FindingEditForm> {
 
   @override
   Widget build(BuildContext context) {
+    final types =
+        ref.watch(findingTypesProvider).value ?? const <LookupOption>[];
+    final classifications =
+        ref.watch(findingClassificationsProvider).value ??
+        const <LookupOption>[];
+    final typeLabel =
+        _findingType?.label ?? lookupLabelFor(types, _findingTypeId);
+    final classificationLabel =
+        _classification?.label ??
+        lookupLabelFor(classifications, _classificationId);
     return Column(
       children: [
         Expanded(
@@ -154,8 +199,7 @@ class _FindingEditFormState extends ConsumerState<_FindingEditForm> {
                 MobilePageHeader(
                   eyebrow: widget.detail.summary.findingNo ?? 'TEMUAN',
                   title: 'Ubah temuan',
-                  description:
-                      'Perubahan disimpan langsung ke server dan tetap mengikuti aturan status temuan.',
+                  description: 'Perubahan disimpan langsung ke server dan tetap mengikuti aturan status temuan.',
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -178,6 +222,20 @@ class _FindingEditFormState extends ConsumerState<_FindingEditForm> {
                           label: 'Judul',
                           hint: 'Mis. Log shift belum lengkap',
                         ),
+                      ),
+                      const SizedBox(height: 14),
+                      _LookupField(
+                        key: const Key('finding-edit-type'),
+                        label: 'Jenis temuan',
+                        value: typeLabel,
+                        onTap: _pickFindingType,
+                      ),
+                      const SizedBox(height: 14),
+                      _LookupField(
+                        key: const Key('finding-edit-classification'),
+                        label: 'Klasifikasi',
+                        value: classificationLabel,
+                        onTap: _pickClassification,
                       ),
                       const SizedBox(height: 14),
                       TextField(
@@ -239,26 +297,24 @@ class _FindingEditFormState extends ConsumerState<_FindingEditForm> {
                         onTap: _pickDueDate,
                         borderRadius: BorderRadius.circular(10),
                         child: InputDecorator(
-                          decoration: _decoration(
-                            label: 'Jatuh tempo',
-                            hint: '',
-                          ).copyWith(
-                            suffixIcon: _dueDate == null
-                                ? const Icon(
-                                    Icons.event_outlined,
-                                    size: 18,
-                                    color: AimsColors.muted,
-                                  )
-                                : IconButton(
-                                    tooltip: 'Kosongkan jatuh tempo',
-                                    onPressed: () =>
-                                        setState(() => _dueDate = null),
-                                    icon: const Icon(
-                                      Icons.close,
-                                      size: 18,
-                                    ),
-                                  ),
-                          ),
+                          decoration:
+                              _decoration(
+                                label: 'Jatuh tempo',
+                                hint: '',
+                              ).copyWith(
+                                suffixIcon: _dueDate == null
+                                    ? const Icon(
+                                        Icons.event_outlined,
+                                        size: 18,
+                                        color: AimsColors.muted,
+                                      )
+                                    : IconButton(
+                                        tooltip: 'Kosongkan jatuh tempo',
+                                        onPressed: () =>
+                                            setState(() => _dueDate = null),
+                                        icon: const Icon(Icons.close, size: 18),
+                                      ),
+                              ),
                           child: Text(
                             _dueDate == null
                                 ? 'Belum ditetapkan'
@@ -301,6 +357,37 @@ class _FindingEditFormState extends ConsumerState<_FindingEditForm> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _LookupField extends StatelessWidget {
+  const _LookupField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final String label;
+  final String? value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: InputDecorator(
+        decoration: _decoration(label: label, hint: '').copyWith(
+          suffixIcon: const Icon(
+            Icons.expand_more,
+            size: 18,
+            color: AimsColors.muted,
+          ),
+        ),
+        child: Text(value ?? 'Belum ditetapkan'),
+      ),
     );
   }
 }

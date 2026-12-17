@@ -8,6 +8,7 @@ import '../../core/widgets/async_view.dart';
 import '../../data/models/p3_schedule.dart';
 import '../auth/permissions.dart';
 import '../home/module_access.dart';
+import '../home/home_providers.dart';
 import '../home/widgets/home_header.dart';
 import '../session/session_controller.dart';
 import '../sync/sync_banner.dart';
@@ -53,15 +54,14 @@ class _P3ListScreenState extends ConsumerState<P3ListScreen> {
             ],
           ),
         ),
-        floatingActionButton: profile != null &&
-                can(profile, 'p3_schedules:create')
+        floatingActionButton:
+            profile != null && can(profile, 'p3_schedules:create')
             ? FloatingActionButton.extended(
                 onPressed: () async {
                   final created = await context.push<bool>('/p3/new');
                   if (created == true) {
-                    await ref
-                        .read(p3ListControllerProvider.notifier)
-                        .refresh();
+                    await ref.read(p3ListControllerProvider.notifier).refresh();
+                    ref.invalidate(homeDashboardProvider);
                   }
                 },
                 icon: const Icon(Icons.add),
@@ -80,6 +80,7 @@ class _P3ListScreenState extends ConsumerState<P3ListScreen> {
                   Future<void> refresh() async {
                     await ref.read(syncControllerProvider.notifier).syncNow();
                     await ref.read(p3ListControllerProvider.notifier).refresh();
+                    ref.invalidate(homeDashboardProvider);
                   }
 
                   void loadMore() {

@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import '../../core/http/app_failure.dart';
 import '../api/audit_api.dart';
 import '../api/capa_api.dart';
+import '../api/finding_api.dart';
 import '../api/five_s_api.dart';
 import '../api/p3_api.dart';
 import '../cache/audit_cache.dart';
@@ -25,6 +26,7 @@ class SyncOutcome {
     this.changedFiveSAssessmentIds = const {},
     this.changedP3AssessmentIds = const {},
     this.changedCapaIds = const {},
+    this.changedFindingIds = const {},
     this.operation,
     this.failure,
   });
@@ -34,6 +36,7 @@ class SyncOutcome {
   final Set<String> changedFiveSAssessmentIds;
   final Set<String> changedP3AssessmentIds;
   final Set<String> changedCapaIds;
+  final Set<String> changedFindingIds;
   final OutboxOperation? operation;
   final AppFailure? failure;
 }
@@ -54,6 +57,7 @@ class SyncEngine {
     this.capaApi,
     this.capaEvidenceApi,
     this.capaCache,
+    this.findingEvidenceApi,
   });
 
   final OutboxQueue queue;
@@ -70,6 +74,7 @@ class SyncEngine {
   final CapaApi? capaApi;
   final CapaEvidenceApi? capaEvidenceApi;
   final CapaCache? capaCache;
+  final FindingEvidenceApi? findingEvidenceApi;
 
   Future<SyncOutcome> flush({bool Function()? shouldContinue}) async {
     bool alive() => shouldContinue?.call() ?? true;
@@ -85,7 +90,8 @@ class SyncEngine {
     final fiveS = await _flushFiveS(alive);
     final p3 = await _flushP3(alive);
     final capa = await _flushCapa(alive);
-    return _merge(_merge(_merge(audit, fiveS), p3), capa);
+    final finding = await _flushFinding(alive);
+    return _merge(_merge(_merge(_merge(audit, fiveS), p3), capa), finding);
   }
 
   Future<SyncOutcome> _flushAudit(bool Function() alive) async {
@@ -843,6 +849,117 @@ class SyncEngine {
     );
   }
 
+  Future<SyncOutcome> _flushFinding(bool Function() alive) async {
+    final operations = queue.operations
+        .where((operation) => operation.module == OutboxModule.finding)
+        .toList(growable: false);
+    if (operations.isEmpty) {
+      return const SyncOutcome(status: SyncStatus.idle);
+    }
+    final head = operations.first;
+    if (head.failed) {
+      return SyncOutcome(
+        status: SyncStatus.failed,
+        operation: head,
+        failure: AppFailure(message: head.lastError ?? 'Sinkronisasi gagal.'),
+      );
+    }
+
+    final changed = <String>{};
+    for (final operation in operations) {
+      if (!alive()) {
+        return SyncOutcome(
+          status: SyncStatus.idle,
+          changedFindingIds: changed,
+        );
+      }
+      queue.markInFlight(operation.id);
+      try {
+        if (operation.kind != OutboxKind.evidence) {
+          continue;
+        }
+        final api = findingEvidenceApi;
+        final media = mediaStorage;
+        final path = operation.mediaPath;
+        final key = operation.idempotencyKey;
+        if (api == null || media == null || path == null || key == null) {
+          await queue.markFailed(
+            operation.id,
+            'Bukti foto tidak dapat diunggah.',
+          );
+          return SyncOutcome(
+            status: SyncStatus.failed,
+            operation: operation,
+            failure: const AppFailure(
+              message: 'Bukti foto tidak dapat diunggah.',
+            ),
+            changedFindingIds: changed,
+          );
+        }
+        final file = await media.file(path);
+        if (file == null) {
+          await queue.markFailed(operation.id, 'File foto tidak ditemukan.');
+          return SyncOutcome(
+            status: SyncStatus.failed,
+            operation: operation,
+            failure: const AppFailure(message: 'File foto tidak ditemukan.'),
+            changedFindingIds: changed,
+          );
+        }
+        await api.upload(
+          operation.entityId,
+          file,
+          idempotencyKey: key,
+          fileName: operation.fileName ?? p.basename(path),
+          contentType: operation.contentType ?? 'image/jpeg',
+          role: operation.evidenceRole ?? 'evidence',
+        );
+        if (!alive()) {
+          return SyncOutcome(
+            status: SyncStatus.idle,
+            changedFindingIds: changed,
+          );
+        }
+        await media.delete(path);
+        changed.add(operation.entityId);
+        await queue.remove(operation.id);
+      } on AppFailure catch (failure) {
+        final outcome = await _handleFailure(
+          failure,
+          operation,
+          changed,
+          alive,
+        );
+        if (outcome != null) {
+          return SyncOutcome(
+            status: outcome.status,
+            changedFindingIds: changed,
+            operation: outcome.operation,
+            failure: outcome.failure,
+          );
+        }
+      } on DioException catch (error) {
+        final outcome = await _handleFailure(
+          AppFailure.fromDio(error),
+          operation,
+          changed,
+          alive,
+        );
+        if (outcome != null) {
+          return SyncOutcome(
+            status: outcome.status,
+            changedFindingIds: changed,
+            operation: outcome.operation,
+            failure: outcome.failure,
+          );
+        }
+      } finally {
+        queue.clearInFlight(operation.id);
+      }
+    }
+    return SyncOutcome(status: SyncStatus.done, changedFindingIds: changed);
+  }
+
   SyncOutcome _merge(SyncOutcome first, SyncOutcome second) {
     final changedAudit = {
       ...first.changedExecutionIds,
@@ -860,6 +977,10 @@ class SyncEngine {
       ...first.changedCapaIds,
       ...second.changedCapaIds,
     };
+    final changedFinding = {
+      ...first.changedFindingIds,
+      ...second.changedFindingIds,
+    };
     final source = _severity(first.status) >= _severity(second.status)
         ? first
         : second;
@@ -869,6 +990,7 @@ class SyncEngine {
       changedFiveSAssessmentIds: changedFiveS,
       changedP3AssessmentIds: changedP3,
       changedCapaIds: changedCapa,
+      changedFindingIds: changedFinding,
       operation: source.operation,
       failure: source.failure,
     );

@@ -29,6 +29,11 @@ void main() {
       'status': 'assessment',
       'total_score': '82.5',
       'five_s_schedule_id': 's1',
+      'assessed_at': '2026-12-12T02:00:00.000Z',
+      'verification_summary': 'Sudah diverifikasi koordinator.',
+      'effectiveness_result': 'effective',
+      'verified_by': 'user-2',
+      'verified_at': '2026-12-12T03:00:00.000Z',
       'domains': [
         {'id': 'd1', 'code': 'SORT', 'name': 'Sort', 'sequence_no': 1},
       ],
@@ -61,9 +66,19 @@ void main() {
       ],
     });
     expect(assessment.totalScore, 82.5);
+    expect(assessment.assessedAt?.hour, 2);
+    expect(assessment.verificationSummary, 'Sudah diverifikasi koordinator.');
+    expect(assessment.effectivenessResult, 'effective');
+    expect(assessment.verifiedBy, 'user-2');
+    expect(assessment.verifiedAt?.hour, 3);
     expect(assessment.items.single.criterion.maxScore, 4);
     expect(assessment.items.single.score, 3);
     expect(assessment.items.single.finding?.findingNo, 'FND-1');
+    final updated = assessment.withItem(
+      assessment.items.single.copyWith(remarks: 'Baru'),
+    );
+    expect(updated.verificationSummary, 'Sudah diverifikasi koordinator.');
+    expect(assessment.toJson()['effectiveness_result'], 'effective');
   });
 
   test('fiveSItemUpdate merges and applies only provided fields', () {

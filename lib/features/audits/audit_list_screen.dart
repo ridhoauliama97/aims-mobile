@@ -11,6 +11,7 @@ import '../session/session_controller.dart';
 import '../sync/sync_banner.dart';
 import '../sync/sync_controller.dart';
 import 'audit_list_controller.dart';
+import 'checklist_access.dart';
 import 'widgets/audit_card.dart';
 
 class AuditListScreen extends ConsumerStatefulWidget {
@@ -49,6 +50,15 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(profile == null ? 'Audit Saya' : auditListTitle(profile)),
+          actions: [
+            if (profile != null && canManageChecklists(profile))
+              IconButton(
+                key: const Key('checklist-templates-entry'),
+                tooltip: 'Template checklist',
+                onPressed: () => context.push('/audits/checklists'),
+                icon: const Icon(Icons.fact_check_outlined),
+              ),
+          ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Semua'),

@@ -180,6 +180,18 @@ class AuditDetailController extends AsyncNotifier<AuditDetailState> {
       await ref.read(auditListControllerProvider.notifier).refresh(silent: true);
       return plan.execution?.id;
     } on AppFailure catch (failure) {
+      try {
+        final fresh = await repository.detail(planId);
+        if (fresh.execution != null) {
+          state = AsyncData(AuditDetailState(plan: fresh));
+          await ref
+              .read(auditListControllerProvider.notifier)
+              .refresh(silent: true);
+          return fresh.execution?.id;
+        }
+      } catch (_) {
+        // Keep the server error when the plan cannot be refreshed.
+      }
       state = AsyncData(current.copyWith(starting: false, startError: failure));
       return null;
     }

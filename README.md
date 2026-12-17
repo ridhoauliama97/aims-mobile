@@ -1,6 +1,6 @@
 # AIMS Mobile
 
-Android field app for **AIMS Internal Audit**. Covers four modules: Audit Internal (create a startable plan, checklist, findings, evidence, submit), 5S (create a schedule, patrol and assessment), P3 (create a schedule from Leader Standard Work, field leader assessment), and Temuan & CAPA (findings plus owner execution: create, root cause, plan, due date, evidence, submit). Answers, assessments, plan text, and photos are kept locally when the company WiFi drops and are synced when it returns. A Beranda / Laporan / Profil bottom bar links the module hub, the external report catalog for the user's module, and the profile.
+Android field app for **AIMS — Audit Improvement Management System** (see `PRD_AIMS_Audit_Improvement_Management_System_v4.0.pdf`). Covers four modules: Audit Internal (create a startable plan, checklist, findings, evidence, submit), 5S (create a schedule, patrol and assessment), P3 (create a schedule from Leader Standard Work, field leader assessment), and Temuan & CAPA (findings plus owner execution: create, root cause, plan, due date, evidence, submit). Answers, assessments, plan text, and photos are kept locally when the company WiFi drops and are synced when it returns. A Beranda / Laporan / Profil bottom bar links the module hub, the external report catalog for the user's module, and the profile.
 
 The UI uses Plus Jakarta Sans with a warm editorial palette (paper background, navy ink, blue actions), a custom bottom bar, and a home dashboard with a status chart and the previous workday's last task. Lists and forms use a shared page header, visible scrollbar with a “Gulir” cue, and a sticky action bar. A five-step guided tutorial runs once per user on Beranda and can be replayed from Profil. Current release: `1.0.0+6`.
 
@@ -122,7 +122,7 @@ Auditors install the APK manually:
 
 ## Storage layout
 
-```
+```text
 <app support>/users/<userId>/
   cache/...
   lists/plans.json
@@ -159,7 +159,7 @@ Cache and outbox are per user. Logging out keeps them; the login screen never mi
 
 ## Project layout
 
-```
+```text
 lib/app/            bootstrap, router, theme, DI providers
 lib/core/           config, HTTP/session, storage, connectivity, shared widgets
 lib/data/           API clients, models, cache, outbox, repositories

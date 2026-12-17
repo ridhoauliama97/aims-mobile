@@ -337,16 +337,46 @@ class CapaDetailController extends AsyncNotifier<CapaDetailState> {
       current.copyWith(transitioning: true, clearActionError: true),
     );
     try {
-      await repository.recordEffectiveness(
+      final review = await repository.recordEffectiveness(
         capaId,
         isEffective: isEffective,
         comment: comment,
       );
-      final fresh = await repository.refreshDetail(capaId);
-      state = AsyncData(CapaDetailState(detail: fresh));
+      final optimistic = current.detail.withEffectivenessReview(review);
+      try {
+        final fresh = await repository.refreshDetail(capaId);
+        state = AsyncData(CapaDetailState(detail: fresh));
+      } catch (_) {
+        state = AsyncData(
+          CapaDetailState(
+            detail: optimistic,
+            actionRefreshError: const AppFailure(
+              message: 'Perubahan tersimpan. Muat ulang detail.',
+            ),
+          ),
+        );
+      }
       await _refreshList();
       return true;
     } on AppFailure catch (failure) {
+      try {
+        final fresh = await repository.refreshDetail(capaId);
+        if (fresh.effectivenessReviews.length >
+            current.detail.effectivenessReviews.length) {
+          state = AsyncData(CapaDetailState(detail: fresh));
+          await _refreshList();
+          return true;
+        }
+      } catch (_) {
+        state = AsyncData(
+          current.copyWith(
+            transitioning: false,
+            actionError: failure,
+            actionUnknown: true,
+          ),
+        );
+        return false;
+      }
       state = AsyncData(
         current.copyWith(transitioning: false, actionError: failure),
       );

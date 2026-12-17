@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:aims_mobile/app/data_providers.dart';
+import 'package:aims_mobile/app/providers.dart';
 import 'package:aims_mobile/core/storage/local_store.dart';
 import 'package:aims_mobile/data/cache/capa_cache.dart';
 import 'package:aims_mobile/data/models/finding.dart';
@@ -94,6 +95,8 @@ Future<void> pumpTabs(
         findingRepositoryProvider.overrideWithValue(
           FindingRepository(findings),
         ),
+        findingEvidenceApiProvider.overrideWithValue(FakeFindingEvidenceApi()),
+        appSupportDirProvider.overrideWithValue(dir),
         lookupRepositoryProvider.overrideWithValue(LookupRepository(lookups)),
         capaRepositoryProvider.overrideWithValue(
           CapaRepository(capaApi, CapaCache(LocalStore(dir))),

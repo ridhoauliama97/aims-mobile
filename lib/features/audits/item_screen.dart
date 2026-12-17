@@ -278,8 +278,9 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                       failed: failed,
                       hasResponse: item.response != null,
                       hasDraft: state.draftRemarks != null,
-                      onRetry: () =>
-                          ref.read(syncControllerProvider.notifier).syncNow(),
+                      onRetry: () => ref
+                          .read(syncControllerProvider.notifier)
+                          .retryItem(widget.executionId, item.id),
                     ),
                   ],
                 );
