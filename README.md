@@ -94,11 +94,18 @@ Before each release, raise the build number in `pubspec.yaml` (for example `1.0.
 
 ## Distribution
 
+Stable download link for users (always points to the latest GitHub Release asset named `aims-mobile.apk`):
+
+- Download APK: https://github.com/ridhoauliama97/aims-mobile/releases/latest/download/aims-mobile.apk
+- Release notes: https://github.com/ridhoauliama97/aims-mobile/releases/latest
+
 Auditors install the APK manually:
 
-1. Send the versioned APK file (or a LAN share link) with the version name.
-2. Allow "Install from unknown sources" for the file manager/browser and dismiss the Play Protect warning.
+1. Open the download link on the Android device (or send the versioned APK file / LAN share link).
+2. Allow "Install from unknown sources" for the browser/file manager and dismiss the Play Protect warning.
 3. Install over the previous version; keep the previous APK until the new one is confirmed working.
+
+When publishing a new release, upload the built APK as an asset named `aims-mobile.apk` on a new GitHub Release (tag e.g. `v1.0.0-build.19`) so the stable link above keeps working.
 
 ## Navigation and reports
 
