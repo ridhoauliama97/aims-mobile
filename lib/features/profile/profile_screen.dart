@@ -15,6 +15,7 @@ import '../auth/permissions.dart';
 import '../home/module_access.dart';
 import '../session/session_controller.dart';
 import '../sync/sync_controller.dart';
+import '../sync/sync_sheet.dart';
 import '../tutorial/tutorial_controller.dart';
 import 'profile_controller.dart';
 
@@ -92,6 +93,50 @@ class ProfileScreen extends ConsumerWidget {
           .read(profileControllerProvider.notifier)
           .logout(discardPending: false);
     }
+  }
+
+  Future<void> _syncNow(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final initial = ref.read(syncControllerProvider);
+    if (initial.syncing) {
+      return;
+    }
+    if (initial.pending == 0) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Tidak ada perubahan tertunda untuk disinkronkan.'),
+        ),
+      );
+      return;
+    }
+    final outcome = await ref.read(syncControllerProvider.notifier).syncNow();
+    if (!context.mounted || outcome == null) {
+      return;
+    }
+    final sync = ref.read(syncControllerProvider);
+    final failureMessage = sync.failure?.message ?? outcome.failure?.message;
+    final message = switch (outcome.status) {
+      SyncStatus.done =>
+        sync.pending == 0
+            ? 'Sinkronisasi selesai.'
+            : '${sync.pending} perubahan masih tertunda.',
+      SyncStatus.idle => 'Tidak ada perubahan tertunda.',
+      SyncStatus.offline => 'Offline — perubahan tetap tersimpan di perangkat.',
+      SyncStatus.transient =>
+        'Server sedang memproses. Sinkronisasi dicoba lagi otomatis.',
+      SyncStatus.failed =>
+        'Sinkronisasi gagal${failureMessage == null ? '.' : ': $failureMessage'}',
+      SyncStatus.unauthorized => 'Sesi berakhir. Silakan masuk lagi.',
+    };
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: switch (outcome.status) {
+          SyncStatus.failed || SyncStatus.unauthorized => AimsColors.nonComply,
+          _ => null,
+        },
+      ),
+    );
   }
 
   @override
@@ -175,14 +220,49 @@ class ProfileScreen extends ConsumerWidget {
               'Offline. Data tersimpan di perangkat.',
               style: textTheme.bodySmall?.copyWith(color: AimsColors.pending),
             ),
+          if (sync.lastStatus == SyncStatus.transient)
+            Text(
+              'Server sedang memproses. Sinkronisasi dicoba lagi otomatis.',
+              style: textTheme.bodySmall?.copyWith(color: AimsColors.pending),
+            ),
+          if (sync.lastStatus == SyncStatus.failed)
+            Text(
+              'Gagal: ${sync.failure?.message ?? 'Sinkronisasi gagal.'}',
+              style: textTheme.bodySmall?.copyWith(color: AimsColors.nonComply),
+            ),
+          if (sync.lastStatus == SyncStatus.unauthorized)
+            Text(
+              'Sesi berakhir. Silakan masuk lagi.',
+              style: textTheme.bodySmall?.copyWith(color: AimsColors.nonComply),
+            ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
-            onPressed: sync.syncing
-                ? null
-                : () => ref.read(syncControllerProvider.notifier).syncNow(),
-            icon: const Icon(Icons.sync, size: 18),
-            label: const Text('Sinkron sekarang'),
+            key: const Key('profile-sync-now'),
+            onPressed: sync.syncing ? null : () => _syncNow(context, ref),
+            icon: sync.syncing
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.sync, size: 18),
+            label: Text(sync.syncing ? 'Menyinkronkan...' : 'Sinkron sekarang'),
           ),
+          if (sync.pending > 0)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('profile-sync-detail'),
+                onPressed: () => showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  useSafeArea: true,
+                  backgroundColor: AimsColors.paper,
+                  builder: (context) => const SyncSheet(),
+                ),
+                child: const Text('Lihat antrean'),
+              ),
+            ),
           const SizedBox(height: 20),
           const Divider(),
           const SizedBox(height: 12),

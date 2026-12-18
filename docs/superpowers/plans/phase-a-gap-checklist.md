@@ -53,6 +53,7 @@ Legend: `[x]` done and verified, `[~]` partial / basic version, `[ ]` not yet.
 - [x] Offline-first + outbox per user, tutorial
 
 ## Slice log
+- Sinkronisasi: tombol `Sinkron sekarang` di Profil kini memberi umpan balik (SnackBar saat tidak ada perubahan tertunda/selesai/gagal/offline, label progres `Menyinkronkan...`), menampilkan pesan gagal/sesi/transient di bagian Sinkronisasi, dan tombol `Lihat antrean` untuk membuka sheet retry/buang saat ada perubahan tertunda.
 - UX Admin: kartu pintasan `Mode Administrator` di Beranda (khusus `SYSTEM_ADMIN`, permission-gated), ringkasan metrik di Administrasi, kartu pengguna ringkas dengan overflow peran, pohon Unit Organisasi (indentasi, expand/collapse, filter tipe, cari), label induk `nama — kode` di form unit; perbaikan tombol Tambah di baris filter yang melebar karena `minimumSize` tema.
 - Kolaborasi & aksi massal: backend `comments` + migrasi `entity_comments` + notifikasi mention; endpoint bulk cancel temuan/CAPA; mobile `CommentsSection` di detail temuan/CAPA/audit/5S/P3, tap notifikasi mention ke detail, layar Aksi Massal (`/capa/bulk-actions`).
 - Administrasi: `/admin` Pengguna & Unit Organisasi (daftar/cari/filter/detail/tambah/ubah/reset password sesuai izin; hapus tidak tersedia di backend).
