@@ -17,6 +17,7 @@ class SyncBanner extends ConsumerWidget {
         sync.lastStatus == SyncStatus.unauthorized ||
         sync.lastStatus == SyncStatus.transient;
     final visible =
+        sync.syncing ||
         sync.pending > 0 ||
         sync.lastStatus == SyncStatus.offline ||
         sync.lastStatus == SyncStatus.failed ||
@@ -26,14 +27,25 @@ class SyncBanner extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    final color = problem ? AimsColors.nonComply : AimsColors.pending;
-    final label = switch (sync.lastStatus) {
-      SyncStatus.offline => 'Offline — ${sync.pending} perubahan tersimpan',
-      SyncStatus.failed => 'Sinkronisasi gagal — ${sync.pending} perubahan tertunda',
-      SyncStatus.unauthorized => 'Sesi berakhir — masuk ulang untuk sinkron',
-      SyncStatus.transient => 'Sedang diproses — mencoba lagi',
-      _ => '${sync.pending} perubahan menunggu sinkron',
-    };
+    final color = sync.syncing
+        ? AimsColors.blue
+        : problem
+        ? AimsColors.nonComply
+        : AimsColors.pending;
+    final label = sync.syncing
+        ? (sync.pending > 0
+              ? 'Menyinkronkan ${sync.pending} perubahan...'
+              : 'Menyinkronkan...')
+        : switch (sync.lastStatus) {
+            SyncStatus.offline =>
+              'Offline — ${sync.pending} perubahan tersimpan',
+            SyncStatus.failed =>
+              'Sinkronisasi gagal — ${sync.pending} perubahan tertunda',
+            SyncStatus.unauthorized =>
+              'Sesi berakhir — masuk ulang untuk sinkron',
+            SyncStatus.transient => 'Sedang diproses — mencoba lagi',
+            _ => '${sync.pending} perubahan menunggu sinkron',
+          };
 
     return Material(
       color: color.withValues(alpha: 0.1),
@@ -45,32 +57,54 @@ class SyncBanner extends ConsumerWidget {
           backgroundColor: AimsColors.paper,
           builder: (context) => const SyncSheet(),
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            children: [
-              Icon(
-                problem ? Icons.error_outline : Icons.cloud_upload_outlined,
-                size: 18,
-                color: color,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(
+                    sync.syncing
+                        ? Icons.sync
+                        : problem
+                        ? Icons.error_outline
+                        : Icons.cloud_upload_outlined,
+                    size: 18,
+                    color: color,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AimsColors.ink,
+                      ),
+                    ),
+                  ),
+                  if (sync.syncing)
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: color,
+                      ),
+                    )
+                  else
+                    Icon(Icons.chevron_right, size: 18, color: color),
+                ],
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  label,
-                  style: const TextStyle(fontSize: 13, color: AimsColors.ink),
-                ),
+            ),
+            if (sync.syncing)
+              LinearProgressIndicator(
+                key: const Key('sync-banner-progress'),
+                minHeight: 2,
+                color: AimsColors.blue,
+                backgroundColor: AimsColors.blue.withValues(alpha: 0.12),
               ),
-              if (sync.syncing)
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              else
-                Icon(Icons.chevron_right, size: 18, color: color),
-            ],
-          ),
+          ],
         ),
       ),
     );

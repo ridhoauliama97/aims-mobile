@@ -126,6 +126,8 @@ void main() {
 
     expect(controller.syncCalls, 1);
     expect(find.text('Menyinkronkan...'), findsOneWidget);
+    expect(find.text('Menyinkronkan 1 perubahan...'), findsOneWidget);
+    expect(find.byKey(const Key('profile-sync-progress')), findsOneWidget);
 
     completer.complete(const SyncOutcome(status: SyncStatus.done));
     await tester.pump();
@@ -134,6 +136,8 @@ void main() {
     expect(find.text('Sinkronisasi selesai.'), findsOneWidget);
     expect(find.text('0 perubahan tertunda'), findsOneWidget);
     expect(find.text('Sinkron sekarang'), findsOneWidget);
+    expect(find.byKey(const Key('profile-sync-progress')), findsNothing);
+    expect(find.text('Menyinkronkan 1 perubahan...'), findsNothing);
   });
 
   testWidgets('failed sync shows the error and opens the retry queue', (

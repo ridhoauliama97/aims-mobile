@@ -41,16 +41,50 @@ class SyncSheet extends ConsumerWidget {
               '${operations.length} perubahan tertunda',
               style: Theme.of(context).textTheme.bodySmall,
             ),
+            if (sync.syncing) ...[
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: const LinearProgressIndicator(
+                  key: Key('sync-sheet-progress'),
+                  minHeight: 5,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Menyinkronkan ${operations.length} perubahan...',
+                key: const Key('sync-sheet-progress-label'),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: AimsColors.navy),
+              ),
+            ],
             const SizedBox(height: 12),
             FilledButton(
+              key: const Key('sync-sheet-now'),
               onPressed: sync.syncing
                   ? null
                   : () => ref.read(syncControllerProvider.notifier).syncNow(),
+              style: sync.syncing
+                  ? FilledButton.styleFrom(
+                      disabledBackgroundColor: AimsColors.blue,
+                      disabledForegroundColor: Colors.white,
+                    )
+                  : null,
               child: sync.syncing
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                  ? const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        ),
+                        SizedBox(width: 8),
+                        Text('Menyinkronkan...'),
+                      ],
                     )
                   : const Text('Sinkron sekarang'),
             ),
@@ -149,7 +183,10 @@ class _OperationTile extends ConsumerWidget {
                 ),
               ),
               Text(
-                operation.entityId.substring(0, operation.entityId.length < 8 ? operation.entityId.length : 8),
+                operation.entityId.substring(
+                  0,
+                  operation.entityId.length < 8 ? operation.entityId.length : 8,
+                ),
                 style: Theme.of(context).textTheme.labelSmall,
               ),
             ],
@@ -169,8 +206,9 @@ class _OperationTile extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 TextButton(
-                  onPressed: () =>
-                      ref.read(syncControllerProvider.notifier).retry(operation),
+                  onPressed: () => ref
+                      .read(syncControllerProvider.notifier)
+                      .retry(operation),
                   child: const Text('Coba lagi'),
                 ),
                 TextButton(

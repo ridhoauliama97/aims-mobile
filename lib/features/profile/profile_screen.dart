@@ -248,6 +248,24 @@ class ProfileScreen extends ConsumerWidget {
                 : const Icon(Icons.sync, size: 18),
             label: Text(sync.syncing ? 'Menyinkronkan...' : 'Sinkron sekarang'),
           ),
+          if (sync.syncing) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: const LinearProgressIndicator(
+                key: Key('profile-sync-progress'),
+                minHeight: 5,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              sync.pending > 0
+                  ? 'Menyinkronkan ${sync.pending} perubahan...'
+                  : 'Menyinkronkan...',
+              key: const Key('profile-sync-progress-label'),
+              style: textTheme.bodySmall?.copyWith(color: AimsColors.navy),
+            ),
+          ],
           if (sync.pending > 0)
             Align(
               alignment: Alignment.centerLeft,
