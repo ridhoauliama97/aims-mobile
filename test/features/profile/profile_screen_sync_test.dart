@@ -12,6 +12,7 @@ import 'package:aims_mobile/data/outbox/sync_engine.dart';
 import 'package:aims_mobile/features/profile/profile_screen.dart';
 import 'package:aims_mobile/features/session/session_controller.dart';
 import 'package:aims_mobile/features/sync/sync_controller.dart';
+import 'package:aims_mobile/features/update/update_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -61,6 +62,7 @@ Future<StubSyncController> pumpProfile(
               const NotificationSummaryData(unreadCount: 0, items: []),
         ),
         syncControllerProvider.overrideWith(() => controller),
+        updateServiceProvider.overrideWithValue(FakeUpdateService()),
         if (queue != null) outboxQueueProvider.overrideWithValue(queue),
       ],
       child: MaterialApp(theme: AppTheme.light(), home: const ProfileScreen()),

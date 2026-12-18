@@ -16,6 +16,7 @@ import '../home/module_access.dart';
 import '../session/session_controller.dart';
 import '../sync/sync_controller.dart';
 import '../sync/sync_sheet.dart';
+import '../update/update_section.dart';
 import '../tutorial/tutorial_controller.dart';
 import 'profile_controller.dart';
 
@@ -374,6 +375,8 @@ class ProfileScreen extends ConsumerWidget {
           Text('Tentang', style: textTheme.titleMedium),
           const SizedBox(height: 4),
           Text('AIMS Mobile $version', style: textTheme.bodySmall),
+          const SizedBox(height: 8),
+          const UpdateSection(),
           const SizedBox(height: 2),
           Text(ApiConfig.baseUrl, style: textTheme.labelSmall),
           const SizedBox(height: 20),

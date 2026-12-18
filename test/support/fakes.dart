@@ -8,6 +8,8 @@ import 'package:aims_mobile/data/api/auth_api.dart';
 import 'package:aims_mobile/data/api/home_api.dart';
 import 'package:aims_mobile/data/api/lookup_api.dart';
 import 'package:aims_mobile/data/models/user_profile.dart';
+import 'package:aims_mobile/data/models/app_release.dart';
+import 'package:aims_mobile/features/update/update_service.dart';
 import 'package:aims_mobile/data/api/audit_api.dart';
 import 'package:aims_mobile/data/api/audit_checklist_api.dart';
 import 'package:aims_mobile/data/api/comment_api.dart';
@@ -45,9 +47,11 @@ import 'package:dio/dio.dart';
 import 'fixtures.dart';
 
 class InMemorySessionStore implements SessionStore {
-  InMemorySessionStore({String? initialCookie, Map<String, dynamic>? initialProfile})
-    : _cookie = initialCookie,
-      _profile = initialProfile;
+  InMemorySessionStore({
+    String? initialCookie,
+    Map<String, dynamic>? initialProfile,
+  }) : _cookie = initialCookie,
+       _profile = initialProfile;
 
   String? _cookie;
   Map<String, dynamic>? _profile;
@@ -354,7 +358,11 @@ class FakeAuditExecutionApi implements AuditExecutionApi {
   }
 
   @override
-  Future<AuditResponse> respond(String itemId, String response, String? remarks) async {
+  Future<AuditResponse> respond(
+    String itemId,
+    String response,
+    String? remarks,
+  ) async {
     respondCalls += 1;
     final gate = respondGate;
     if (gate != null) {
@@ -383,7 +391,12 @@ class FakeAuditExecutionApi implements AuditExecutionApi {
       throw findingError!;
     }
     return findingResult ??
-        const Finding(id: 'f1', findingNo: 'F-1', status: 'open', title: 'Temuan');
+        const Finding(
+          id: 'f1',
+          findingNo: 'F-1',
+          status: 'open',
+          title: 'Temuan',
+        );
   }
 }
 
@@ -401,7 +414,8 @@ class FakeSessionController extends SessionController {
   final SessionState? session;
 
   @override
-  SessionState build() => session ?? SessionAuthenticated(profile: profileFixture);
+  SessionState build() =>
+      session ?? SessionAuthenticated(profile: profileFixture);
 }
 
 class FakeEvidenceApi implements EvidenceApi {
@@ -590,7 +604,10 @@ class FakeFiveSApi implements FiveSApi {
   }
 
   @override
-  Future<FiveSItem> updateItem(String itemId, Map<String, dynamic> payload) async {
+  Future<FiveSItem> updateItem(
+    String itemId,
+    Map<String, dynamic> payload,
+  ) async {
     updateCalls += 1;
     lastUpdate = payload;
     if (updateError != null) {
@@ -812,10 +829,7 @@ class FakeP3Api implements P3Api {
   }
 
   @override
-  Future<P3Item> updateItem(
-    String itemId,
-    Map<String, dynamic> payload,
-  ) async {
+  Future<P3Item> updateItem(String itemId, Map<String, dynamic> payload) async {
     updateCalls += 1;
     lastUpdate = payload;
     if (updateError != null) {
@@ -1299,10 +1313,7 @@ class FakeFindingApi implements FindingApi {
   }
 
   @override
-  Future<Finding> update(
-    String id,
-    Map<String, dynamic> payload,
-  ) async {
+  Future<Finding> update(String id, Map<String, dynamic> payload) async {
     updateCalls += 1;
     lastUpdate = payload;
     if (updateError != null) {
@@ -1623,5 +1634,76 @@ class FakeAuditChecklistApi implements AuditChecklistApi {
     if (error != null) throw error!;
     calls.add('publish:$versionId');
     lastVersionId = versionId;
+  }
+}
+
+class FakeUpdateService implements UpdateService {
+  AppVersionInfo current = const AppVersionInfo(
+    versionName: '1.0.0',
+    buildNumber: 19,
+  );
+  AppReleaseInfo? latest;
+  Object? latestError;
+  bool canInstall = true;
+  Object? downloadError;
+  Object? openError;
+  String downloadPath = 'aims-mobile.apk';
+  int installSettingsCalls = 0;
+  int downloadCalls = 0;
+  final List<String> openedPaths = [];
+  Future<void> Function(
+    AppReleaseInfo release,
+    String path,
+    void Function(int received, int total)? onProgress,
+  )?
+  onDownload;
+
+  @override
+  Future<AppVersionInfo> currentVersion() async => current;
+
+  @override
+  Future<AppReleaseInfo?> latestRelease() async {
+    if (latestError != null) {
+      throw latestError!;
+    }
+    return latest;
+  }
+
+  @override
+  Future<bool> canInstallPackages() async => canInstall;
+
+  @override
+  Future<void> openInstallSettings() async {
+    installSettingsCalls += 1;
+  }
+
+  @override
+  Future<String> prepareDownloadPath(AppReleaseInfo release) async =>
+      downloadPath;
+
+  @override
+  Future<void> downloadUpdate(
+    AppReleaseInfo release,
+    String path, {
+    void Function(int received, int total)? onProgress,
+  }) async {
+    downloadCalls += 1;
+    if (downloadError != null) {
+      throw downloadError!;
+    }
+    final handler = onDownload;
+    if (handler != null) {
+      await handler(release, path, onProgress);
+    } else {
+      onProgress?.call(100, 100);
+    }
+  }
+
+  @override
+  Future<void> openInstaller(String path) async {
+    if (openError != null) {
+      throw openError!;
+    }
+    openedPaths.add(path);
   }
 }
