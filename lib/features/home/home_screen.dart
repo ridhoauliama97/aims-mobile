@@ -8,6 +8,7 @@ import 'audit_home_screen.dart';
 import 'home_personal.dart';
 import 'home_providers.dart';
 import 'module_access.dart';
+import 'widgets/admin_shortcut_card.dart';
 import 'widgets/home_header.dart';
 import 'widgets/home_universal.dart';
 
@@ -107,6 +108,12 @@ class HomeScreen extends ConsumerWidget {
           : ListView(
               padding: EdgeInsets.zero,
               children: [
+                if (profile != null &&
+                    profile.roles.contains('SYSTEM_ADMIN'))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    child: AdminShortcutCard(profile: profile),
+                  ),
                 const HomeHeader(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),

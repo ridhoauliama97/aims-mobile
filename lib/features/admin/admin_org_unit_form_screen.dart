@@ -280,7 +280,10 @@ class _OrgUnitFormState extends ConsumerState<_OrgUnitForm> {
                     ),
                   ),
                   for (final unit in parentOptions)
-                    DropdownMenuItem(value: unit.id, child: Text(unit.name)),
+                    DropdownMenuItem(
+                      value: unit.id,
+                      child: Text('${unit.name} — ${unit.code}'),
+                    ),
                 ],
                 onChanged: (value) {
                   setState(() {

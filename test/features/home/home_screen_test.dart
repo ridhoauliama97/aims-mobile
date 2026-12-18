@@ -239,6 +239,30 @@ final auditorProfile = UserProfile(
 );
 
 void main() {
+  testWidgets('admin with permissions sees administrator shortcut card', (
+    tester,
+  ) async {
+    await pumpHome(
+      tester,
+      session: SessionAuthenticated(
+        profile: profileWith(
+          roles: const ['SYSTEM_ADMIN'],
+          permissions: const [
+            'users:read',
+            'organization_units:read',
+            'findings:cancel',
+            'reports:read',
+          ],
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('admin-shortcut-card')), findsOneWidget);
+    expect(find.text('Mode Administrator'), findsOneWidget);
+    expect(find.byKey(const Key('admin-open-entry')), findsOneWidget);
+    expect(find.byKey(const Key('admin-shortcut-units')), findsOneWidget);
+  });
+
   testWidgets('admin sees the header and four modules, and opens 5S', (
     tester,
   ) async {

@@ -150,9 +150,9 @@ void main() {
 
     await tester.tap(find.byKey(const Key('admin-unit-parent')));
     await tester.pumpAndSettle();
-    expect(find.text('Pabrik Satu'), findsWidgets);
+    expect(find.textContaining('Pabrik Satu'), findsWidgets);
     expect(find.text('PT Contoh'), findsNothing);
-    await tester.tap(find.text('Pabrik Satu').last);
+    await tester.tap(find.textContaining('Pabrik Satu').last);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('admin-unit-save')));
     await tester.pumpAndSettle();
