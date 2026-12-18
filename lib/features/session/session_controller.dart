@@ -27,7 +27,8 @@ class SessionUnauthenticated extends SessionState {
   final String? message;
 }
 
-class SessionController extends Notifier<SessionState> {  @override
+class SessionController extends Notifier<SessionState> {
+  @override
   SessionState build() {
     ref.read(sessionInterceptorProvider).onUnauthorized = forceLogout;
     return const SessionRestoring();
@@ -64,17 +65,29 @@ class SessionController extends Notifier<SessionState> {  @override
     }
   }
 
-  Future<void> login(String username, String password) async {
+  Future<UserProfile> authenticateLogin(
+    String username,
+    String password,
+  ) async {
     try {
       await mapDioFailure(
         () => ref.read(authApiProvider).login(username, password),
       );
       final profile = await mapDioFailure(() => ref.read(authApiProvider).me());
       await ref.read(sessionStoreProvider).writeProfile(profile.toJson());
-      state = SessionAuthenticated(profile: profile);
+      return profile;
     } on AppFailure {
       rethrow;
     }
+  }
+
+  void completeLogin(UserProfile profile) {
+    state = SessionAuthenticated(profile: profile);
+  }
+
+  Future<void> login(String username, String password) async {
+    final profile = await authenticateLogin(username, password);
+    completeLogin(profile);
   }
 
   Future<void> logout() async {
@@ -94,7 +107,9 @@ class SessionController extends Notifier<SessionState> {  @override
     ref.read(sessionInterceptorProvider).setToken(null);
     unawaited(ref.read(sessionStoreProvider).clearCookie());
     unawaited(ref.read(sessionStoreProvider).clearProfile());
-    state = const SessionUnauthenticated(message: 'Sesi berakhir. Silakan masuk lagi.');
+    state = const SessionUnauthenticated(
+      message: 'Sesi berakhir. Silakan masuk lagi.',
+    );
   }
 
   Future<void> _restoreOffline(String message) async {
@@ -103,13 +118,15 @@ class SessionController extends Notifier<SessionState> {  @override
       state = SessionUnauthenticated(message: message);
       return;
     }
-    state = SessionAuthenticated(profile: UserProfile.fromJson(cached), offline: true);
+    state = SessionAuthenticated(
+      profile: UserProfile.fromJson(cached),
+      offline: true,
+    );
   }
 }
 
-final sessionControllerProvider = NotifierProvider<SessionController, SessionState>(
-  SessionController.new,
-);
+final sessionControllerProvider =
+    NotifierProvider<SessionController, SessionState>(SessionController.new);
 
 final currentUserProfileProvider = Provider<UserProfile?>((ref) {
   final session = ref.watch(sessionControllerProvider);

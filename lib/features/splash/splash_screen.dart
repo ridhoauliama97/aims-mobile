@@ -3,35 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../app/theme.dart';
+import '../../data/models/branding.dart';
 import '../session/session_controller.dart';
 
-class SplashScreen extends ConsumerStatefulWidget {
-  const SplashScreen({super.key});
+class SplashView extends StatelessWidget {
+  const SplashView({super.key, this.branding});
 
-  @override
-  ConsumerState<SplashScreen> createState() => _SplashScreenState();
-}
-
-class _SplashScreenState extends ConsumerState<SplashScreen> {
-  bool _started = false;
-
-  @override
-  void initState() {
-    super.initState();
-    Future.microtask(_restore);
-  }
-
-  Future<void> _restore() async {
-    if (_started) {
-      return;
-    }
-    _started = true;
-    await ref.read(sessionControllerProvider.notifier).restore();
-  }
+  final Branding? branding;
 
   @override
   Widget build(BuildContext context) {
-    final branding = ref.watch(brandingProvider).value;
     return Scaffold(
       backgroundColor: AimsColors.navy,
       body: Center(
@@ -62,11 +43,45 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
             const SizedBox(
               width: 22,
               height: 22,
-              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
             ),
           ],
         ),
       ),
     );
+  }
+}
+
+class SplashScreen extends ConsumerStatefulWidget {
+  const SplashScreen({super.key});
+
+  @override
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends ConsumerState<SplashScreen> {
+  bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_restore);
+  }
+
+  Future<void> _restore() async {
+    if (_started) {
+      return;
+    }
+    _started = true;
+    await ref.read(sessionControllerProvider.notifier).restore();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final branding = ref.watch(brandingProvider).value;
+    return SplashView(branding: branding);
   }
 }

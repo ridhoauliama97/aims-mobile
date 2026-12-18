@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +8,7 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../data/models/branding.dart';
 import '../session/session_controller.dart';
+import '../splash/splash_screen.dart';
 import 'login_controller.dart';
 import 'login_preferences.dart';
 
@@ -22,6 +24,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _nik = TextEditingController();
   final _password = TextEditingController();
   bool _obscure = true;
+  bool _showSplash = false;
+  Timer? _splashTimer;
 
   @override
   void initState() {
@@ -40,19 +44,64 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   void dispose() {
+    _splashTimer?.cancel();
     _nik.dispose();
     _password.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) {
+    if (ref.read(loginControllerProvider).busy ||
+        !_formKey.currentState!.validate()) {
       return;
     }
     FocusScope.of(context).unfocus();
     await ref
         .read(loginControllerProvider.notifier)
         .submit(_nik.text.trim(), _password.text);
+    if (!mounted) {
+      return;
+    }
+    final pending = ref.read(loginControllerProvider).pendingProfile;
+    if (pending == null) {
+      return;
+    }
+    final name = pending.fullname.trim().isEmpty
+        ? pending.username
+        : pending.fullname.trim();
+    final acknowledged = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          key: const Key('login-success-dialog'),
+          title: const Text('Login berhasil'),
+          content: Text('Selamat datang kembali, $name!'),
+          actions: [
+            FilledButton(
+              key: const Key('login-success-continue'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Lanjut'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) {
+      return;
+    }
+    if (acknowledged != true) {
+      ref.read(loginControllerProvider.notifier).cancelPending();
+      return;
+    }
+    setState(() => _showSplash = true);
+    _splashTimer = Timer(const Duration(seconds: 1), () {
+      if (!mounted) {
+        return;
+      }
+      ref.read(loginControllerProvider.notifier).completeLogin();
+    });
   }
 
   @override
@@ -64,6 +113,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         : null;
     final branding = ref.watch(brandingProvider).value ?? Branding.fallback;
     final logo = ref.watch(brandingLogoProvider).value;
+
+    if (_showSplash) {
+      return SplashView(key: const Key('login-splash'), branding: branding);
+    }
+    if (login.busy) {
+      return _LoginLoadingScreen(
+        key: const Key('login-loading'),
+        branding: branding,
+        logo: logo,
+      );
+    }
 
     return Scaffold(
       body: SafeArea(
@@ -131,6 +191,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             const SizedBox(height: 16),
                             Text(
                               login.error ?? sessionError!,
+                              key: const Key('login-error'),
                               style: const TextStyle(
                                 color: AimsColors.nonComply,
                               ),
@@ -138,16 +199,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ],
                           const SizedBox(height: 24),
                           FilledButton(
-                            onPressed: login.loading ? null : _submit,
-                            child: login.loading
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Text('Masuk'),
+                            key: const Key('login-submit'),
+                            onPressed: _submit,
+                            child: const Text('Masuk'),
                           ),
                         ],
                       ),
@@ -161,6 +215,52 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ],
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LoginLoadingScreen extends StatelessWidget {
+  const _LoginLoadingScreen({
+    super.key,
+    required this.branding,
+    required this.logo,
+  });
+
+  final Branding branding;
+  final Uint8List? logo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _BrandHeader(branding: branding, logo: logo),
+                const SizedBox(height: 32),
+                const SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(strokeWidth: 3),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Memproses login...',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Mohon tunggu sebentar.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
             ),
           ),
         ),

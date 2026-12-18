@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:showcaseview/showcaseview.dart';
 
 import '../core/widgets/notification_badge.dart';
+import '../features/home/home_providers.dart';
 import '../features/tutorial/tutorial_content.dart';
 import '../features/tutorial/tutorial_controller.dart';
 import '../features/tutorial/tutorial_keys.dart';
@@ -130,10 +131,16 @@ class _AimsBottomBar extends ConsumerWidget {
                     active: shell.currentIndex == index,
                     badgeCount: items[index].badgeCount,
                     badgeKey: items[index].badgeKey,
-                    onTap: () => shell.goBranch(
-                      index,
-                      initialLocation: index == shell.currentIndex,
-                    ),
+                    onTap: () {
+                      if (index == 0) {
+                        ref.invalidate(homeDashboardProvider);
+                        ref.invalidate(homeWorkProvider);
+                      }
+                      shell.goBranch(
+                        index,
+                        initialLocation: index == shell.currentIndex,
+                      );
+                    },
                   ),
                 ),
               ),

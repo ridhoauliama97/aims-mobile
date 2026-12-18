@@ -6,6 +6,7 @@ import '../../app/theme.dart';
 import '../../core/widgets/async_view.dart';
 import '../../data/models/audit_plan.dart';
 import '../auth/permissions.dart';
+import '../home/home_providers.dart';
 import '../home/module_access.dart';
 import '../session/session_controller.dart';
 import '../sync/sync_banner.dart';
@@ -31,6 +32,16 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
           .refresh(silent: true);
       await ref.read(syncControllerProvider.notifier).syncNow();
     });
+  }
+
+  Future<void> _refresh() async {
+    await ref.read(syncControllerProvider.notifier).syncNow();
+    await ref.read(auditListControllerProvider.notifier).refresh();
+    if (!mounted) {
+      return;
+    }
+    ref.invalidate(homeDashboardProvider);
+    ref.invalidate(homeWorkProvider);
   }
 
   @override
@@ -89,15 +100,13 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
             ],
           ),
         ),
-        floatingActionButton: profile != null &&
-                can(profile, 'audit_plans:create')
+        floatingActionButton:
+            profile != null && can(profile, 'audit_plans:create')
             ? FloatingActionButton.extended(
                 onPressed: () async {
                   final created = await context.push<String>('/audits/new');
                   if (created != null) {
-                    await ref
-                        .read(auditListControllerProvider.notifier)
-                        .refresh();
+                    await _refresh();
                   }
                 },
                 icon: const Icon(Icons.add),
@@ -109,16 +118,8 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
             Expanded(
               child: AsyncView<AuditListState>(
                 value: value,
-                onRetry: () =>
-                    ref.read(auditListControllerProvider.notifier).refresh(),
+                onRetry: _refresh,
                 builder: (state) {
-                  Future<void> refresh() async {
-                    await ref.read(syncControllerProvider.notifier).syncNow();
-                    await ref
-                        .read(auditListControllerProvider.notifier)
-                        .refresh();
-                  }
-
                   void loadMore() {
                     ref.read(auditListControllerProvider.notifier).loadMore();
                   }
@@ -174,7 +175,7 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
                                 ),
                               ),
                               TextButton(
-                                onPressed: refresh,
+                                onPressed: _refresh,
                                 child: const Text('Coba'),
                               ),
                             ],
@@ -187,28 +188,28 @@ class _AuditListScreenState extends ConsumerState<AuditListScreen> {
                               plans: state.plans,
                               hasMore: state.hasMore,
                               canVerify: canVerify,
-                              onRefresh: refresh,
+                              onRefresh: _refresh,
                               onLoadMore: loadMore,
                             ),
                             _PlanList(
                               plans: filterUpcoming(state.plans),
                               hasMore: state.hasMore,
                               canVerify: canVerify,
-                              onRefresh: refresh,
+                              onRefresh: _refresh,
                               onLoadMore: loadMore,
                             ),
                             _PlanList(
                               plans: filterRunning(state.plans),
                               hasMore: state.hasMore,
                               canVerify: canVerify,
-                              onRefresh: refresh,
+                              onRefresh: _refresh,
                               onLoadMore: loadMore,
                             ),
                             _PlanList(
                               plans: filterDone(state.plans),
                               hasMore: state.hasMore,
                               canVerify: canVerify,
-                              onRefresh: refresh,
+                              onRefresh: _refresh,
                               onLoadMore: loadMore,
                             ),
                           ],
@@ -304,9 +305,13 @@ class _PlanList extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: AuditCard(
               plan: plan,
-              needsVerification:
-                  canVerify && plan.status == 'completed',
-              onTap: () => context.push('/audits/${plan.id}'),
+              needsVerification: canVerify && plan.status == 'completed',
+              onTap: () async {
+                await context.push('/audits/${plan.id}');
+                if (context.mounted) {
+                  await onRefresh();
+                }
+              },
             ),
           );
         },
